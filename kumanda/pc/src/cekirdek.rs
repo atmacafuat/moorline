@@ -603,10 +603,6 @@ fn eylem_dosyasi_hazirla() {
     let adaylar = [
         r"claude|Claude|sparkle|C:\Windows\explorer.exe|shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude|Claude.exe|1",
         r"anydesk|AnyDesk|display.2|C:\Program Files (x86)\AnyDesk\AnyDesk.exe||AnyDesk.exe|",
-        r#"goz|Göz|eye|%LOCALAPPDATA%\Programs\Python\Python311\pythonw.exe|"C:\AI\Projeler\goz\goz.py"|Göz|"#,
-        r"minedesk|MineDesk|cube|C:\AI\Projeler\MineDesk\src-tauri\target\release\minedesk.exe||minedesk.exe|",
-        r"flux|Flux|iphone|C:\AI\Projeler\flux\pc\bin\Release\net10.0-windows\Flux.exe||Flux.exe|",
-        r"odak|Odak|camera|C:\AI\Projeler\telefon-kamera\panel\bin\Release\net10.0-windows\Odak.exe||Odak.exe|",
     ];
     let mut s = String::from(
         "# id|ad|simge|exe|argüman|süreç adı|one\n\

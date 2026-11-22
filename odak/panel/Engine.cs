@@ -176,7 +176,7 @@ public sealed unsafe class Engine
     {
         var d = new DirectoryInfo(AppContext.BaseDirectory);
         while (d != null && !File.Exists(Path.Combine(d.FullName, "vcam", "bin", "telkam-host.exe"))) d = d.Parent;
-        root = d?.FullName ?? @"C:\AI\Projeler\telefon-kamera";
+        root = d?.FullName ?? AppContext.BaseDirectory;
     }
 
     public void Start()

@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 KOK = pathlib.Path(__file__).resolve().parents[2]
 CIKTI = pathlib.Path(__file__).with_name("test-cikti.txt")
-KILIT = pathlib.Path(r"C:\AI\Projeler\olcum.kilit")
+KILIT = pathlib.Path(os.environ.get("OLCUM_KILIT") or pathlib.Path(__import__("tempfile").gettempdir()) / "olcum.kilit")
 ILK = "20261111-000729"  # ornek.js[0]: konu'da [m:ss], doğru'da Kaynaklar + Devamı, yarar var
 SONUC, SAYFA_HATA, KAYNAK_YOK = [], [], []
 B = None

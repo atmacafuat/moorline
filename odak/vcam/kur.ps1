@@ -1,5 +1,5 @@
 # TelKam sanal kamera DLL'ini kaydeder. Bir kez, YONETICI PowerShell'de:
-#   powershell -ExecutionPolicy Bypass -File C:\AI\Projeler\telefon-kamera\vcam\kur.ps1
+#   powershell -ExecutionPolicy Bypass -File odak\vcam\kur.ps1
 # Kayit DLL'in bin\ icindeki yerini gosterir; build.bat sonrasi tekrar gerekmez.
 #Requires -RunAsAdministrator
 $ErrorActionPreference = 'Stop'

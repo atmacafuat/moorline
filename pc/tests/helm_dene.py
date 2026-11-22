@@ -434,7 +434,7 @@ def ekran_sayfa(out):
         ekran_js("document.querySelector('.sayfa[data-sayfa=ekran] [data-e=ac]').click();1")
         log("8 Kapat → süreç yok:", ekran_bekle(lambda: not ekran_fluxlar()), "sn"); time.sleep(.8); log("  ", ekran_js(EKRAN_D))
         # ikinci Flux
-        dis = subprocess.Popen([r"C:\AI\Projeler\uygulamalar\flux\cikti\pc\Flux.exe", "--headless"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+        dis = subprocess.Popen([str(GOZ.parent / "flux" / "pc" / "bin" / "Release" / "net10.0-windows" / "Flux.exe"), "--headless"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
         time.sleep(1.5)
         ekran_js("document.querySelector('.sayfa[data-sayfa=ekran] [data-e=ac]').click();1"); time.sleep(2.5)
         cek("ekran-gercek-zaten", out); log("9 ikinci Flux açıkken:", ekran_js(EKRAN_D))
@@ -454,7 +454,7 @@ def ekran_sayfa(out):
 
 # ---------------------------------------------------------------- Kamera (B4, Odak)
 KAMERA_H264 = os.environ.get("KAMERA_H264") or str(pathlib.Path(tempfile.gettempdir()) / "deneme.h264")  # örnek H.264 akışı
-KAMERA_EXE = r"C:\AI\Projeler\telefon-kamera\panel\bin\Release\net10.0-windows\Odak.exe"
+KAMERA_EXE = str(GOZ.parent / "odak" / "panel" / "bin" / "Release" / "net10.0-windows" / "Odak.exe")
 KAMERA_AYAR = [pathlib.Path(os.environ["APPDATA"]) / "Odak",  # bu Python'un gördüğü dosya (Store Python ile Claude kabuğu farklı kopya görür)
                pathlib.Path(os.environ["LOCALAPPDATA"]) / "Packages" / "PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0" / "LocalCache" / "Roaming" / "Odak"]
 KAMERA_D = ("JSON.stringify((()=>{const k=document.querySelector('.sayfa[data-sayfa=kamera]'),q=s=>k.querySelector(s);"
@@ -655,7 +655,7 @@ def kamera_sayfa(out):
 # py -3.13 tasarim/helm/helm_dene.py kumanda [cikti]
 # Yalıtık çekirdek: target\release exe'si yerinde (eylemler.txt yanında, sonda geri yazılır), APPDATA geçici, KUMANDA_KURU=1, Helm 8801.
 # Sayfa Başlat → kod → sahte telefon eşleşir → cihaz → eylem ekle/düzenle/sırala/sil → dene → hatalar → kaldır → görünürlük.
-KUMANDA_EXE = pathlib.Path(r"C:\AI\Projeler\kumanda\pc\target\release\kumanda.exe")
+KUMANDA_EXE = GOZ.parent / "kumanda" / "pc" / "target" / "release" / "kumanda.exe"
 KUMANDA_TXT = """# id|ad|simge|exe|argüman|süreç adı|one
 # deneme dosyası: bu yorum .yedek'te kalmalı
 claude|Claude|sparkle|C:\\Windows\\explorer.exe|shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude|Claude.exe|1

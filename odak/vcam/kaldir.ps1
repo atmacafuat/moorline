@@ -1,5 +1,5 @@
 # TelKam sanal kamera kaydini siler. YONETICI PowerShell'de:
-#   powershell -ExecutionPolicy Bypass -File C:\AI\Projeler\telefon-kamera\vcam\kaldir.ps1
+#   powershell -ExecutionPolicy Bypass -File odak\vcam\kaldir.ps1
 #Requires -RunAsAdministrator
 $ErrorActionPreference = 'Stop'
 $bin = Join-Path $PSScriptRoot 'bin'

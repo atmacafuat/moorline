@@ -1,5 +1,5 @@
 # Kayittan sonra (yonetici gerekmez): gercek "TelKam" kamerasindan kare alip piksellerini kontrol eder.
-#   powershell -ExecutionPolicy Bypass -File C:\AI\Projeler\telefon-kamera\vcam\dogrula.ps1
+#   powershell -ExecutionPolicy Bypass -File odak\vcam\dogrula.ps1
 # Beklenen: MF ve ffmpeg yolunda "desen ... uyum=100%" + "kareler farkli", yazici durunca "kart".
 $bin = Join-Path $PSScriptRoot 'bin'
 $out = Join-Path $env:TEMP 'telkam-dogrula'

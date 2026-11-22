@@ -5,7 +5,7 @@ import win32api, win32clipboard, win32con, win32gui
 from PIL import ImageGrab
 
 ctypes.windll.user32.SetProcessDPIAware()
-GOZ = pathlib.Path(r"C:\AI\Projeler\uygulamalar\goz")
+GOZ = pathlib.Path(__file__).resolve().parents[1]  # pc/
 OUT = pathlib.Path(sys.argv[1]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="goz-deneme-"))
 PORT = 8799
