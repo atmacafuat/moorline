@@ -1,5 +1,7 @@
 # Göz protokolü (iPhone uygulaması ↔ PC)
 
+> **v2 (2026-11-23):** taşıma, eşleşme ve kimlik doğrulama `PROTOCOL-V2.md`'de (TLS + sabitlenmiş sertifika, QR eşleşme, Bearer jeton; `X-Cihaz`, ilk-gelen eşleşme ve Wake'in 8791 portu kalktı, yerel uçlar 127.0.0.1:8788 + `X-Yerel-Jeton`). Aşağıdaki uç gövdeleri geçerli.
+
 IP yok: PC kendini yerel ağda Bonjour ile duyurur, telefon adıyla bulur. Aynı ağda değilse sıra telefonda bekler.
 
 ## Keşif
