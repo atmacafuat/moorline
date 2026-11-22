@@ -36,11 +36,7 @@ pub fn kur() {
     let kullanici = format!("{}\\{}", std::env::var("USERDOMAIN").unwrap_or_default(), std::env::var("USERNAME").unwrap_or_default());
     let g = calistir("schtasks.exe", &format!(r#"/Create /F /TN {GOREV} /SC ONLOGON /RL LIMITED /IT /RU "{kullanici}" /TR "\"{exe}\"""#));
     calistir("netsh.exe", &format!("advfirewall firewall delete rule name={GOREV}"));
-    let f = calistir(
-        "netsh.exe",
-        &format!(r#"advfirewall firewall add rule name={GOREV} dir=in action=allow protocol=TCP localport=8790 remoteip=LocalSubnet profile=any program="{exe}""#),
-    );
-    bildir(g && f, "Kurulum");
+    bildir(g, "Kurulum");
 }
 
 pub fn kaldir() {

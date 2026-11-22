@@ -50,7 +50,6 @@ static FONTLAR: [&[u8]; 6] = [
 
 // tasarim/pc-sekmesi.html'deki simgeler (24x24 SVG yolları)
 const I_PC: &str = "M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 20h8M12 16v4";
-const I_TEL: &str = "M9.5 3h5A2.5 2.5 0 0 1 17 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 18.5v-13A2.5 2.5 0 0 1 9.5 3zM11 18h2";
 const I_GIZLE: &str = "M3 12s3.5-6 9-6c1.6 0 3 .5 4.2 1.2M21 12s-3.5 6-9 6c-1.6 0-3-.5-4.2-1.2M4 20 20 4";
 const I_ASAGI: &str = "M5 19h14M12 4v11M7.5 10.5 12 15l4.5-4.5";
 const I_GUC: &str = "M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0";
@@ -65,7 +64,6 @@ const SECENEKLER: [(&str, &str, &str, &str); 3] = [
 #[derive(Clone, Copy, PartialEq)]
 enum Hedef {
     Yok,
-    Kaldir(usize),
     Secenek(usize),
     Kutu,
     Perde,
@@ -251,12 +249,8 @@ impl Ui {
         }
     }
 
-    /// Pencere açıkken eşleşme kodu hep geçerli: çekirdek GET'te kod üretmez, yoksa POST /yerel/kod ister.
     fn cek(&mut self) {
         self.veri = istek("GET", "/yerel/durum", "");
-        if self.veri.as_ref().is_some_and(|v| v["kod"] == "") && istek("POST", "/yerel/kod", "").is_some() {
-            self.veri = istek("GET", "/yerel/durum", "");
-        }
     }
 
     fn cihaz_sayisi(&self) -> usize {
@@ -303,7 +297,7 @@ impl Ui {
                 (tamam, Sonra::Yok)
             }
             WM_SETCURSOR if (l.0 & 0xFFFF) as u32 == HTCLIENT => {
-                if matches!(self.ustte, Hedef::Kaldir(_) | Hedef::Secenek(_) | Hedef::Kutu) {
+                if matches!(self.ustte, Hedef::Secenek(_) | Hedef::Kutu) {
                     unsafe { SetCursor(LoadCursorW(None, IDC_HAND).ok()) };
                     return (Some(LRESULT(1)), Sonra::Yok);
                 }
@@ -312,12 +306,6 @@ impl Ui {
             WM_LBUTTONUP => {
                 let (x, y) = fare();
                 let sonra = match self.vur(x, y) {
-                    Hedef::Kaldir(i) => {
-                        let id = self.veri.as_ref().map(|v| v["cihazlar"][i]["id"].as_str().unwrap_or("").to_string()).unwrap_or_default();
-                        istek("POST", "/yerel/kaldir", &serde_json::json!({ "id": id }).to_string());
-                        self.cek();
-                        Sonra::Boyut
-                    }
                     Hedef::Secenek(i) => {
                         self.secim = i;
                         self.kapanis()
@@ -525,31 +513,16 @@ impl Ui {
         self.yazi(rt, &buyuk(&alt), MONO, 11.0, 500, GRI, tx + 13.0, gy + 48.0, 400.0, 13.0, 0.08, false)?;
         y += 52.0 + 16.0;
 
-        // eşleşme kodu
+        // eşleşme: artık Helm'den
         self.kutu(rt, dik(x0, y, en, 96.0), 16.0, BEYAZ, 1.0)?;
-        let kalan = v.as_ref().and_then(|v| v["kalan"].as_u64()).unwrap_or(0);
-        let sure = if bagli { format!("{}:{:02}", kalan / 60, kalan % 60) } else { String::new() };
-        self.etiket(rt, x0 + 18.0, y + 16.0, en - 36.0, "Eşleşme kodu", &sure)?;
-        let kod = v.as_ref().and_then(|v| v["kod"].as_str()).unwrap_or("");
-        let kod = if kod.len() == 6 { format!("{} · {}", &kod[..3], &kod[3..]) } else { "— · —".into() };
-        self.yazi(rt, &kod, MONO, 40.0, 500, MUREKKEP, x0 + 18.0, y + 36.0, en - 36.0, 46.0, 0.18, false)?;
+        self.etiket(rt, x0 + 18.0, y + 16.0, en - 36.0, "Telefon", "")?;
+        self.yazi(rt, "Helm ▸ Cihazlar", MONO, 26.0, 500, MUREKKEP, x0 + 18.0, y + 40.0, en - 36.0, 40.0, 0.0, false)?;
         y += 96.0 + 16.0;
 
         // cihazlar
         let n = self.cihaz_sayisi();
         self.kutu(rt, dik(x0, y, en, 46.0 + 46.0 * n as f32), 16.0, BEYAZ, 1.0)?;
         self.etiket(rt, x0 + 18.0, y + 16.0, en - 36.0, "Cihazlar", &n.to_string())?;
-        for i in 0..n {
-            let c = &v.as_ref().unwrap()["cihazlar"][i];
-            let ry = y + 42.0 + 46.0 * i as f32;
-            self.ikon(rt, I_TEL, x0 + 18.0, ry + 6.0, 22.0, MUREKKEP)?;
-            self.yazi(rt, c["cihaz"].as_str().unwrap_or(""), SANS, 14.0, 600, MUREKKEP, x0 + 52.0, ry, 360.0, 18.0, 0.0, false)?;
-            self.yazi(rt, &format!("Son: {}", c["son"].as_str().unwrap_or("—")), MONO, 11.0, 400, GRI, x0 + 52.0, ry + 18.0, 360.0, 15.0, 0.0, false)?;
-            let sag = x0 + en - 18.0;
-            let alti = self.ustte == Hedef::Kaldir(i);
-            let tw = self.yazi(rt, "Kaldır", SANS, 12.0, if alti { 600 } else { 500 }, VURGU, sag - 120.0, ry + 9.0, 120.0, 16.0, 0.0, true)?;
-            self.hedefler.push((dik(sag - tw - 8.0, ry + 2.0, tw + 16.0, 30.0), Hedef::Kaldir(i)));
-        }
         y += 46.0 + 46.0 * n as f32 + 16.0;
 
         // sayaçlar

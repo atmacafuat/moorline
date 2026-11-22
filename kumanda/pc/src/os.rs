@@ -10,7 +10,6 @@ use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::*;
-use windows::Win32::NetworkManagement::Dns::*;
 use windows::Win32::Security::Cryptography::*;
 use windows::Win32::Security::*;
 use windows::Win32::System::Com::*;
@@ -405,37 +404,6 @@ pub fn parlaklik_ayarla(p: u32) -> bool {
         (SetMonitorBrightness(h, a + (b - a) * p.min(100) / 100) != 0).then_some(())
     })
     .is_some()
-}
-
-// ---------- mDNS ----------
-
-pub fn mdns(port: u16) {
-    unsafe {
-        let ad = pc_adi();
-        let ornek = wide(&format!("{ad}._kumanda._tcp.local"));
-        let host = wide(&format!("{ad}.local"));
-        // IP verilmez: Windows kendi host.local kaydını yanıtlar, DHCP değişse de doğru kalır.
-        let i = DnsServiceConstructInstance(PCWSTR(ornek.as_ptr()), PCWSTR(host.as_ptr()), None, None, port, 0, 0, 0, std::ptr::null(), std::ptr::null());
-        if i.is_null() {
-            return;
-        }
-        let r = Box::leak(Box::new(DNS_SERVICE_REGISTER_REQUEST {
-            Version: DNS_QUERY_REQUEST_VERSION1.0,
-            InterfaceIndex: 0,
-            pServiceInstance: i,
-            pRegisterCompletionCallback: Some(mdns_cb),
-            pQueryContext: std::ptr::null_mut(),
-            hCredentials: HANDLE::default(),
-            unicastEnabled: false.into(),
-        }));
-        DnsServiceRegister(r, None);
-    }
-}
-
-unsafe extern "system" fn mdns_cb(_s: u32, _c: *const c_void, i: *const DNS_SERVICE_INSTANCE) {
-    if !i.is_null() {
-        DnsServiceFreeInstance(i);
-    }
 }
 
 // ---------- tepsi ----------

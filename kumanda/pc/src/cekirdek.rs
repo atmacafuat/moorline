@@ -1,28 +1,16 @@
 // Çekirdek: tek bloklayan istek döngüsü, timer yok. Durum bu döngünün sahibidir.
 use crate::os;
-use hmac::{Hmac, Mac};
 use serde_json::{json, Value};
-use sha2::Sha256;
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::os::windows::process::CommandExt;
+use std::time::{Duration, Instant};
 use tiny_http::{Header, Response, Server};
 
 pub const PORT: u16 = 8790;
-const KOD_OMRU: u64 = 60;
-const KILIT: u64 = 60;
-const PENCERE_SN: i64 = 30;
 const ONAY_SN: u64 = 5;
-
-struct Cihaz {
-    id: String,
-    anahtar: Vec<u8>,
-    ad: String,
-    son: Option<(String, Instant)>,
-}
 
 struct Eylem {
     id: String,
@@ -34,19 +22,7 @@ struct Eylem {
     one: bool,
 }
 
-struct Basliklar {
-    cihaz: String,
-    zaman: String,
-    nonce: String,
-    imza: String,
-}
-
 struct Durum {
-    cihazlar: Vec<Cihaz>,
-    kod: Option<(String, Instant)>,
-    yanlis: u32,
-    kilit: Option<Instant>,
-    nonce: HashMap<String, Instant>,
     uyanma: Vec<Instant>,
     cpu_son: (u64, Instant),
     bekleyen: Arc<Mutex<Option<(String, u64)>>>,
@@ -57,8 +33,8 @@ struct Durum {
 
 /// `hub`: Helm'in alt süreci. Tepsi yok; stdin kapanınca (ebeveyn öldü) çıkar.
 pub fn calis(hub: bool) {
-    let Ok(server) = Server::http(("0.0.0.0", PORT)) else { return };
-    os::mdns(PORT);
+    let Ok(server) = Server::http(("127.0.0.1", PORT)) else { return };
+    let jeton = jeton_hazirla(); // bağlandıktan sonra: çalışan örneğin jetonu ezilmesin
     eylem_dosyasi_hazirla();
     if hub {
         // Accept döngüsüne dokunmadan: ayrı iş parçacığı stdin EOF/hatasında süreci bitirir.
@@ -71,11 +47,6 @@ pub fn calis(hub: bool) {
         os::tepsi(true);
     }
     let mut d = Durum {
-        cihazlar: cihazlari_yukle(),
-        kod: None,
-        yanlis: 0,
-        kilit: None,
-        nonce: HashMap::new(),
         uyanma: Vec::new(),
         cpu_son: (os::bellek_cpu().1, Instant::now()),
         bekleyen: Arc::new(Mutex::new(None)),
@@ -85,9 +56,9 @@ pub fn calis(hub: bool) {
     };
     let json_baslik = Header::from_bytes("Content-Type", "application/json; charset=utf-8").unwrap();
 
+    let host_ok = [format!("127.0.0.1:{PORT}"), format!("localhost:{PORT}")];
     for mut istek in server.incoming_requests() {
-        let ip = istek.remote_addr().map(|a| a.ip());
-        if !ip.is_some_and(ozel) {
+        if !istek.remote_addr().is_some_and(|a| a.ip().is_loopback()) {
             continue; // yanıtsız düşür
         }
         let yol = istek.url().split('?').next().unwrap_or("").to_string();
@@ -95,32 +66,27 @@ pub fn calis(hub: bool) {
         let b = |ad: &'static str| {
             istek.headers().iter().find(|h| h.field.equiv(ad)).map(|h| h.value.as_str().to_string()).unwrap_or_default()
         };
-        let h = Basliklar { cihaz: b("X-Cihaz"), zaman: b("X-Zaman"), nonce: b("X-Nonce"), imza: b("X-Imza") };
-        // Host da yerel olmalı: DNS rebinding ile aynı kökene geçen sayfa X-Yerel'i gönderebilir.
-        let host = b("Host");
-        let host_yerel = matches!(host.rsplit_once(':').map_or(host.as_str(), |(a, _)| a), "127.0.0.1" | "localhost" | "[::1]");
-        let yerel_baslik = b("X-Yerel") == "1" && host_yerel;
-        let mut ham = Vec::new();
-        let _ = istek.as_reader().take(8193).read_to_end(&mut ham);
-        let buyuk = ham.len() > 8192;
-        ham.truncate(8192); // imzalı uçlar için eski davranış: 8192'de kes
-        let govde = String::from_utf8(ham).unwrap_or_default();
+        let (host, tok, ad) = (b("Host"), b("X-Yerel"), b("X-Cihaz-Ad"));
+        let kim: String = ad.chars().filter(|c| !c.is_control() && *c != '|').take(40).collect();
+        let kim = (!kim.is_empty()).then_some(kim);
 
         let mut cik = false;
-        let (kod, cevap) = if let Some(y) = yol.strip_prefix("/yerel/") {
-            if !ip.is_some_and(|i| i.is_loopback()) {
-                (404, json!({"hata":"yok"}))
-            } else if !yerel_baslik {
-                // Tarayıcı sayfası özel başlığı ön istek olmadan gönderemez.
-                (403, json!({"hata":"baslik"}))
-            } else if buyuk {
+        let (kod, cevap) = if !host_ok.contains(&host) {
+            (403, json!({"hata":"host"})) // DNS rebinding
+        } else if !esit(tok.as_bytes(), jeton.as_bytes()) {
+            (403, json!({"hata":"jeton"}))
+        } else if let Some(y) = yol.strip_prefix("/yerel/") {
+            // Gövde yalnız doğrulamadan sonra okunur.
+            let mut ham = Vec::new();
+            let _ = istek.as_reader().take(8193).read_to_end(&mut ham);
+            if ham.len() > 8192 {
                 (413, json!({"hata":"buyuk","sinir":8192}))
             } else {
                 cik = y == "cik" && m == "POST";
-                d.yerel(&m, y, &govde)
+                d.yerel(kim.as_deref(), &m, y, &String::from_utf8(ham).unwrap_or_default())
             }
         } else {
-            d.uzak(&m, &yol, &h, &govde)
+            (404, json!({"hata":"yok"}))
         };
         let r = Response::from_string(cevap.to_string()).with_status_code(kod).with_header(json_baslik.clone());
         let _ = istek.respond(r);
@@ -132,120 +98,28 @@ pub fn calis(hub: bool) {
     }
 }
 
-fn ozel(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(a) => {
-            let o = a.octets();
-            o[0] == 10 || o[0] == 127 || (o[0] == 172 && (16..32).contains(&o[1])) || (o[0] == 192 && o[1] == 168) || (o[0] == 169 && o[1] == 254)
-        }
-        IpAddr::V6(a) => a.is_loopback() || a.to_ipv4_mapped().is_some_and(|v| ozel(IpAddr::V4(v))),
-    }
+/// Sabit zamanlı karşılaştırma.
+fn esit(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |r, (x, y)| r | (x ^ y)) == 0
+}
+
+/// 32 rastgele bayt → hex → yerel.jeton (yalnız bu kullanıcı okuyabilir).
+fn jeton_hazirla() -> String {
+    let mut r = [0u8; 32];
+    os::rastgele(&mut r);
+    let jeton = hex(&r);
+    let d = os::veri_dizini();
+    let _ = std::fs::create_dir_all(&d);
+    let _ = std::fs::remove_file(d.join("cihazlar")); // eski uzak eşleşmeler: herkes yeniden eşleşir
+    let f = d.join("yerel.jeton");
+    let _ = std::fs::write(&f, &jeton);
+    let kul = format!(r"{}\{}:F",std::env::var("USERDOMAIN").unwrap_or_default(), std::env::var("USERNAME").unwrap_or_default());
+    let _ = std::process::Command::new("icacls").arg(&f).args(["/inheritance:r", "/grant:r", &kul]).creation_flags(0x0800_0000).status();
+    jeton
 }
 
 impl Durum {
-    fn uzak(&mut self, m: &str, yol: &str, h: &Basliklar, govde: &str) -> (u16, Value) {
-        let simdi = Instant::now();
-        self.uyanma.retain(|t| simdi - *t < Duration::from_secs(60));
-        self.uyanma.push(simdi);
-        if m == "POST" && yol == "/eslestir" {
-            return self.eslestir(govde);
-        }
-        let ci = match self.dogrula(m, yol, h, govde) {
-            Ok(i) => i,
-            Err(e) => return (401, json!({ "hata": e })),
-        };
-        let j: Value = serde_json::from_str(govde).unwrap_or(Value::Null);
-        let s = |k: &str| j[k].as_str().unwrap_or("").to_string();
-        match (m, yol) {
-            ("GET", "/durum") => (200, self.durum()),
-            ("POST", "/calistir") => (200, self.calistir(Some(ci), &s("id"))),
-            ("POST", "/vazgec") => {
-                let mut b = self.bekleyen.lock().unwrap();
-                if b.as_ref().is_some_and(|(id, _)| *id == s("id")) {
-                    *b = None;
-                    drop(b);
-                    self.kaydet(Some(ci), &format!("{} · vazgeçildi", s("id")));
-                    (200, json!({"durum":"iptal"}))
-                } else {
-                    (200, json!({"durum":"hata","neden":"bekleyen yok"}))
-                }
-            }
-            ("POST", "/ses") => {
-                let islem = s("islem");
-                if !matches!(islem.as_str(), "+" | "-" | "sessiz") {
-                    return (400, json!({"hata":"islem"}));
-                }
-                self.kaydet(Some(ci), &format!("ses {islem}"));
-                if !self.kuru {
-                    os::ses_tus(&islem);
-                    std::thread::sleep(Duration::from_millis(60)); // seviye tuştan sonra güncellenir
-                }
-                (200, ses_json())
-            }
-            _ => (404, json!({"hata":"yok"})),
-        }
-    }
-
-    fn dogrula(&mut self, m: &str, yol: &str, h: &Basliklar, govde: &str) -> Result<usize, &'static str> {
-        let i = self.cihazlar.iter().position(|c| c.id == h.cihaz && !h.cihaz.is_empty()).ok_or("cihaz")?;
-        let z: i64 = h.zaman.parse().map_err(|_| "zaman")?;
-        if (unix() - z).abs() > PENCERE_SN {
-            return Err("zaman");
-        }
-        if h.nonce.len() != 32 || !h.nonce.bytes().all(|c| c.is_ascii_hexdigit()) {
-            return Err("nonce");
-        }
-        let imza = hex_coz(&h.imza).ok_or("imza")?;
-        let mut mac = Hmac::<Sha256>::new_from_slice(&self.cihazlar[i].anahtar).unwrap();
-        mac.update(format!("{m}\n{yol}\n{}\n{}\n{govde}", h.zaman, h.nonce).as_bytes());
-        mac.verify_slice(&imza).map_err(|_| "imza")?;
-        let simdi = Instant::now();
-        // ±30 sn penceresi → 60 sn'den eski nonce zaten zaman kontrolüne takılır.
-        self.nonce.retain(|_, t| simdi - *t < Duration::from_secs(60));
-        if self.nonce.insert(h.nonce.to_lowercase(), simdi).is_some() {
-            return Err("tekrar");
-        }
-        Ok(i)
-    }
-
-    fn eslestir(&mut self, govde: &str) -> (u16, Value) {
-        let simdi = Instant::now();
-        if let Some(t) = self.kilit {
-            if t > simdi {
-                return (429, json!({"hata":"kilit","sure": (t - simdi).as_secs() + 1}));
-            }
-            self.kilit = None;
-        }
-        let j: Value = serde_json::from_str(govde).unwrap_or(Value::Null);
-        let kod = j["kod"].as_str().unwrap_or("");
-        let gecerli = matches!(&self.kod, Some((k, t)) if t.elapsed().as_secs() < KOD_OMRU && k == kod);
-        if !gecerli {
-            self.yanlis += 1;
-            if self.yanlis >= 5 {
-                self.yanlis = 0;
-                self.kilit = Some(simdi + Duration::from_secs(KILIT));
-            }
-            return (401, json!({"hata":"kod"}));
-        }
-        self.kod = None; // tek kullanımlık
-        self.yanlis = 0;
-        let ad: String = j["cihaz"].as_str().unwrap_or("Telefon").chars().filter(|c| !c.is_control() && *c != '|').take(40).collect();
-        let mut b = [0u8; 35];
-        os::rastgele(&mut b);
-        let id = hex(&b[..3]);
-        let anahtar = b[3..].to_vec();
-        let cevap = json!({"id": id, "anahtar": base64(&anahtar), "ad": os::pc_adi()});
-        self.cihazlar.retain(|c| c.id != id);
-        self.cihazlar.push(Cihaz { id, anahtar, ad, son: None });
-        self.cihazlari_yaz();
-        (200, cevap)
-    }
-
-    fn durum(&self) -> Value {
-        json!({"ad": os::pc_adi(), "eylemler": self.eylem_listesi(false), "ses": ses_json()})
-    }
-
-    /// İmzalı /durum listesi; `ham` iken uygulamalara düzenleme alanları eklenir.
+    /// Eylem listesi; `ham` iken uygulamalara düzenleme alanları eklenir.
     fn eylem_listesi(&self, ham: bool) -> Vec<Value> {
         let ps = os::pencereler();
         let mut v: Vec<Value> = eylemleri_oku()
@@ -278,11 +152,11 @@ impl Durum {
         v
     }
 
-    /// `ci`: imzalı istekte cihaz sırası; PC'den (/yerel) gelirse None.
-    fn calistir(&mut self, ci: Option<usize>, id: &str) -> Value {
+    /// `kim`: telefon adı (X-Cihaz-Ad); None = PC.
+    fn calistir(&mut self, kim: Option<&str>, id: &str) -> Value {
         match id {
             "kilitle" | "uyku" => {
-                self.kaydet(ci, id);
+                self.kaydet(kim, id);
                 if !self.kuru {
                     let uyku = id == "uyku";
                     // Yanıt telefona ulaşsın diye kısa gecikme (tek seferlik, periyodik değil).
@@ -297,7 +171,7 @@ impl Durum {
                 self.sira += 1;
                 let jeton = self.sira;
                 *self.bekleyen.lock().unwrap() = Some((id.to_string(), jeton));
-                self.kaydet(ci, &format!("{id} · bekliyor"));
+                self.kaydet(kim, &format!("{id} · bekliyor"));
                 let (b, kuru, yeniden) = (self.bekleyen.clone(), self.kuru, id == "yeniden");
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_secs(ONAY_SN));
@@ -317,7 +191,7 @@ impl Durum {
                 let Some(e) = eylemleri_oku().into_iter().find(|e| e.id == id) else {
                     return json!({"durum":"hata","neden":"bulunamadi"});
                 };
-                self.kaydet(ci, id);
+                self.kaydet(kim, id);
                 let ps = os::pencereler();
                 if let Some(p) = os::bul(&ps, &e.surec) {
                     if !self.kuru {
@@ -338,62 +212,28 @@ impl Durum {
         }
     }
 
-    fn kaydet(&mut self, ci: Option<usize>, ne: &str) {
-        let Some(c) = ci.and_then(|i| self.cihazlar.get_mut(i)) else {
-            kayit_yaz(&format!("{ne} | PC"), self.kuru);
-            return;
-        };
-        c.son = Some((ne.split(" · ").next().unwrap_or(ne).to_string(), Instant::now()));
-        kayit_yaz(&format!("{ne} | {}", c.ad), self.kuru);
+    fn kaydet(&self, kim: Option<&str>, ne: &str) {
+        kayit_yaz(&format!("{ne} | {}", kim.unwrap_or("PC")), self.kuru);
     }
 
-    fn kod_json(&self) -> Value {
-        match &self.kod {
-            Some((k, t)) if t.elapsed().as_secs() < KOD_OMRU => json!({"kod": k, "kalan": KOD_OMRU - t.elapsed().as_secs()}),
-            _ => json!({"kod": "", "kalan": 0}),
+    fn yerel(&mut self, kim: Option<&str>, m: &str, y: &str, govde: &str) -> (u16, Value) {
+        let simdi = Instant::now();
+        self.uyanma.retain(|t| simdi - *t < Duration::from_secs(60));
+        if kim.is_some() {
+            self.uyanma.push(simdi);
         }
-    }
-
-    fn yerel(&mut self, m: &str, y: &str, govde: &str) -> (u16, Value) {
         let j: Value = serde_json::from_str(govde).unwrap_or(Value::Null);
         match (m, y) {
             ("GET", "durum") => {
-                let k = self.kod_json(); // GET kod üretmez; yalnız POST /yerel/kod
-                let simdi = Instant::now();
-                self.uyanma.retain(|t| simdi - *t < Duration::from_secs(60));
                 let (mb, cpu) = os::bellek_cpu();
                 let (c0, t0) = std::mem::replace(&mut self.cpu_son, (cpu, simdi));
                 let gecen = (simdi - t0).as_secs_f64().max(0.001) * 1e7;
                 let yuzde = (cpu - c0) as f64 / gecen * 100.0;
-                let cihazlar: Vec<Value> = self
-                    .cihazlar
-                    .iter()
-                    .map(|c| {
-                        let son = match &c.son {
-                            Some((ne, t)) => format!("{ne} · {}", once(t.elapsed().as_secs())),
-                            None => "—".into(),
-                        };
-                        json!({"id":c.id,"cihaz":c.ad,"son":son})
-                    })
-                    .collect();
                 (200, json!({
-                    "kod": k["kod"], "kalan": k["kalan"], "ad": os::pc_adi(), "ip": os::lan_ip(),
-                    "cihazlar": cihazlar,
+                    "kod": "", "kalan": 0, "cihazlar": [], "ad": os::pc_adi(), "ip": os::lan_ip(),
                     "cpu": (yuzde * 10.0).round() / 10.0, "ram_mb": (mb * 10.0).round() / 10.0,
                     "uyanma_dk": self.uyanma.len(), "ses": ses_json()
                 }))
-            }
-            ("POST", "kaldir") => {
-                let id = j["id"].as_str().unwrap_or("");
-                self.cihazlar.retain(|c| c.id != id);
-                self.cihazlari_yaz();
-                (200, json!({"durum":"tamam"}))
-            }
-            ("POST", "kod") => {
-                let mut b = [0u8; 4];
-                os::rastgele(&mut b);
-                self.kod = Some((format!("{:06}", u32::from_le_bytes(b) % 1_000_000), Instant::now()));
-                (200, self.kod_json())
             }
             ("GET", "eylemler") => (200, json!({"eylemler": self.eylem_listesi(true)})),
             ("POST", "eylemler") => match eylemleri_yaz(&j) {
@@ -403,7 +243,7 @@ impl Durum {
             ("POST", "calistir") => {
                 let id = j["id"].as_str().unwrap_or("");
                 if j["kuru"].as_bool() == Some(false) {
-                    (200, self.calistir(None, id))
+                    (200, self.calistir(kim, id))
                 } else {
                     (200, kuru_calistir(id))
                 }
@@ -425,7 +265,7 @@ impl Durum {
                 let b = self.bekleyen.lock().unwrap().take();
                 match b {
                     Some((id, _)) => {
-                        self.kaydet(None, &format!("{id} · vazgeçildi"));
+                        self.kaydet(kim, &format!("{id} · vazgeçildi"));
                         (200, json!({"durum":"iptal","id":id}))
                     }
                     None => (200, json!({"durum":"hata","neden":"bekleyen yok"})),
@@ -433,12 +273,23 @@ impl Durum {
             }
             ("GET", "ses") => (200, ses_json()),
             ("POST", "ses") => {
+                if let Some(islem) = j["islem"].as_str() {
+                    if !matches!(islem, "+" | "-" | "sessiz") {
+                        return (400, json!({"hata":"islem"}));
+                    }
+                    self.kaydet(kim, &format!("ses {islem}"));
+                    if !self.kuru {
+                        os::ses_tus(islem);
+                        std::thread::sleep(Duration::from_millis(60)); // seviye tuştan sonra güncellenir
+                    }
+                    return (200, ses_json());
+                }
                 let seviye = j["seviye"].as_u64().map(|s| s.min(100) as u32);
                 let sessiz = j["sessiz"].as_bool();
                 if seviye.is_none() && sessiz.is_none() {
                     return (400, json!({"hata":"alan"}));
                 }
-                self.kaydet(None, &format!("ses {}", seviye.map_or_else(|| if sessiz == Some(true) { "sessiz".into() } else { "sesli".into() }, |s| s.to_string())));
+                self.kaydet(kim, &format!("ses {}", seviye.map_or_else(|| if sessiz == Some(true) { "sessiz".into() } else { "sesli".into() }, |s| s.to_string())));
                 if !self.kuru && !os::ses_ayarla(seviye, sessiz) {
                     return (200, json!({"seviye": null, "sessiz": false, "neden": "yok"}));
                 }
@@ -449,13 +300,13 @@ impl Durum {
                 let Some(p) = j["seviye"].as_u64() else { return (400, json!({"hata":"alan"})) };
                 let p = p.min(100) as u32;
                 if self.kuru {
-                    self.kaydet(None, &format!("parlaklık {p}"));
+                    self.kaydet(kim, &format!("parlaklık {p}"));
                     return (200, parlaklik_json());
                 }
                 if !os::parlaklik_ayarla(p) {
                     return (200, json!({"seviye": null, "neden": "yok"}));
                 }
-                self.kaydet(None, &format!("parlaklık {p}"));
+                self.kaydet(kim, &format!("parlaklık {p}"));
                 (200, json!({"seviye": p}))
             }
             ("GET", "medya") => (200, match os::medya_oku() {
@@ -467,7 +318,7 @@ impl Durum {
                 if !matches!(islem, "oynat" | "ileri" | "geri") {
                     return (400, json!({"hata":"islem"}));
                 }
-                self.kaydet(None, &format!("medya {islem}"));
+                self.kaydet(kim, &format!("medya {islem}"));
                 if !self.kuru {
                     os::medya_tus(islem);
                 }
@@ -475,22 +326,6 @@ impl Durum {
             }
             _ => (404, json!({"hata":"yok"})),
         }
-    }
-
-    fn cihazlari_yaz(&self) {
-        let s: String = self.cihazlar.iter().map(|c| format!("{}|{}|{}\n", c.id, hex(&c.anahtar), c.ad)).collect();
-        let d = os::veri_dizini();
-        let _ = std::fs::create_dir_all(&d);
-        let _ = std::fs::write(d.join("cihazlar"), s);
-    }
-}
-
-fn once(sn: u64) -> String {
-    match sn {
-        0..=59 => "şimdi".into(),
-        60..=3599 => format!("{} dk", sn / 60),
-        3600..=86399 => format!("{} sa", sn / 3600),
-        _ => format!("{} gün", sn / 86400),
     }
 }
 
@@ -508,28 +343,12 @@ fn parlaklik_json() -> Value {
     }
 }
 
-fn unix() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
-
 fn kayit_yaz(satir: &str, kuru: bool) {
     let d = os::veri_dizini();
     let _ = std::fs::create_dir_all(&d);
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(d.join("kayit.txt")) {
         let _ = writeln!(f, "{} | {satir}{}", os::yerel_zaman(), if kuru { " | kuru" } else { "" });
     }
-}
-
-fn cihazlari_yukle() -> Vec<Cihaz> {
-    let s = std::fs::read_to_string(os::veri_dizini().join("cihazlar")).unwrap_or_default();
-    s.lines()
-        .filter_map(|l| {
-            let mut p = l.splitn(3, '|');
-            let id = p.next()?.to_string();
-            let anahtar = hex_coz(p.next()?)?;
-            Some(Cihaz { id, anahtar, ad: p.next().unwrap_or("").to_string(), son: None })
-        })
-        .collect()
 }
 
 pub fn ayar_oku() -> HashMap<String, String> {
@@ -626,35 +445,12 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn hex_coz(s: &str) -> Option<Vec<u8>> {
-    if s.len() % 2 != 0 {
-        return None;
-    }
-    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect()
-}
-
-fn base64(b: &[u8]) -> String {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut s = String::new();
-    for c in b.chunks(3) {
-        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
-        for i in 0..4 {
-            s.push(if i <= c.len() { A[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
-        }
-    }
-    s
-}
-
 #[cfg(test)]
 mod test {
     #[test]
     fn kodlama() {
-        assert_eq!(super::base64(b"foobar"), "Zm9vYmFy");
-        assert_eq!(super::base64(b"fooba"), "Zm9vYmE=");
-        assert_eq!(super::base64(b"foob"), "Zm9vYg==");
-        assert_eq!(super::hex_coz("0aff"), Some(vec![10, 255]));
-        assert!(super::ozel("192.168.1.5".parse().unwrap()) && !super::ozel("8.8.8.8".parse().unwrap()));
-        assert!(!super::ozel("172.32.0.1".parse().unwrap()));
+        assert_eq!(super::hex(&[10, 255]), "0aff");
+        assert!(super::esit(b"abc", b"abc") && !super::esit(b"abc", b"abd") && !super::esit(b"ab", b"abc"));
         assert_eq!(crate::os::uygulama_adi("Spotify.exe"), "Spotify");
         assert_eq!(crate::os::uygulama_adi("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"), "ZuneMusic");
         assert_eq!(crate::os::uygulama_adi("Chrome"), "Chrome");
