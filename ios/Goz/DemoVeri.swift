@@ -136,7 +136,7 @@ extension Demo {
     }
 
     @MainActor static func kumanda() -> PcDurum {
-        PcDurum(ad: "Fuat-PC", eylemler: [
+        PcDurum(ad: "Bilgisayar", eylemler: [
             Eylem(id: "claude", ad: "Claude", simge: "sparkle", tur: "uygulama", acik: true, one: true),
             Eylem(id: "chrome", ad: "Chrome", simge: "globe", tur: "uygulama", acik: true),
             Eylem(id: "kod", ad: "VS Code", simge: "chevron.left.forwardslash.chevron.right", tur: "uygulama"),

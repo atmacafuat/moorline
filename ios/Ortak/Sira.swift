@@ -10,7 +10,7 @@ struct Oge: Codable, Identifiable, Equatable {
     var ad: String?
     var tarih: Date
     var durum: String        // bekliyor | gitti
-    var istek: String? = nil // Fuat'ın notu: inceleme buna odaklanır (X-Not)
+    var istek: String? = nil // Kullanıcının notu: inceleme buna odaklanır (X-Not)
     var parti: String? = nil // aynı paylaşım oturumu tek parti (X-Parti); yoksa gönderim çağrısı başına
     var gonderilen: Int64? = nil // yüklenen bayt (ilerleme); nil değilse en az bir kez denendi → önce HEAD
     var arka: Date? = nil    // arka plan oturumuna verildiği an (yolda); bitince/hata olunca temizlenir
@@ -30,7 +30,7 @@ enum Sira {
     static let grup: String = {
         guard let e = imza?["Entitlements"] as? [String: Any],
               let g = (e["com.apple.security.application-groups"] as? [String])?.first
-        else { return "group.com.atmacafuat.goz" }
+        else { return Kimlik.grup }
         return g
     }()
     // İmza bitişi (ücretsiz hesapta 7 gün); profil yoksa nil.
@@ -143,18 +143,18 @@ enum Sira {
 // Ücretsiz Apple ID'de App Group yok: uzantı öğelerini adlandırılmış panoya bırakır, uygulama oradan toplar.
 // Adlandırılmış pano aynı ekip kimliğiyle imzalı uygulamalar arasında paylaşılır, izin sormaz.
 enum Kopru {
-    static let sira = UIPasteboard(name: UIPasteboard.Name("com.atmacafuat.goz.sira"), create: true)!
-    static let kimlik = UIPasteboard(name: UIPasteboard.Name("com.atmacafuat.goz.cihaz"), create: true)!
+    static let sira = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.sira"), create: true)!
+    static let kimlik = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.cihaz"), create: true)!
     // Uygulamanın son bulduğu PC adresi; uzantı aramadan doğrudan buna yollar.
-    static let pc = UIPasteboard(name: UIPasteboard.Name("com.atmacafuat.goz.pc"), create: true)!
+    static let pc = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.pc"), create: true)!
     // Veri tasarrufu: açıkken hiçbir şey kendiliğinden gitmez, yalnız Gönder'e basınca.
-    private static let ayar = UIPasteboard(name: UIPasteboard.Name("com.atmacafuat.goz.ayar"), create: true)!
+    private static let ayar = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.ayar"), create: true)!
     static var tasarruf: Bool {
         get { ayar.string == "tasarruf" }
         set { ayar.string = newValue ? "tasarruf" : "normal" }
     }
-    private static let meta = "com.atmacafuat.goz.meta", veri = "com.atmacafuat.goz.veri",
-                        kucuk = "com.atmacafuat.goz.kucuk"
+    private static let meta = "\(Kimlik.onek).goz.meta", veri = "\(Kimlik.onek).goz.veri",
+                        kucuk = "\(Kimlik.onek).goz.kucuk"
     // ponytail: uzantı belleği sınırlı; büyük video panoya sığmaz, kaybolur. Gerekirse App Group'lu imza (AltStore/ücretli hesap).
     static let enCokVeri = 60 * 1024 * 1024
 

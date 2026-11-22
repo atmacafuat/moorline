@@ -318,7 +318,7 @@ enum Kareler {
 // Tavan 100 MB yalnız bunları kapsar (paket ve diğer modüller hariç); aşılınca en eskiden silinir, sıradaki öğeye dokunulmaz.
 enum Yer {
     static let tavan = 100 * 1024 * 1024
-    private static let log = Logger(subsystem: "com.atmacafuat.goz", category: "yer")
+    private static let log = Logger(subsystem: "\(Kimlik.onek).goz", category: "yer")
 
     // Application Support/GozVeri: iOS disk daralınca kendiliğinden silmez (Caches siler); iCloud yedeğine girmez (PC'den yeniden iner).
     static let goz: URL = {

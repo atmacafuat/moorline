@@ -12,7 +12,7 @@ struct GozeEkle: AppIntent {
 
     @Parameter(title: "Link") var metin: String
 
-    // Sessiz: sonuç penceresi yok (Fuat "Tamam"a basmak istemiyor); durum uygulamadaki listede.
+    // Sessiz: sonuç penceresi yok (kullanıcı "Tamam"a basmak istemiyor); durum uygulamadaki listede.
     // Linkin yanında yazı varsa (ör. "Metin Birleştir") o da not olarak gider.
     func perform() async throws -> some IntentResult {
         await Niyet.ekle(metin, not: nil)

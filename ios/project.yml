@@ -29,6 +29,7 @@ targets:
       path: Goz/Info.plist
       properties:
         CFBundleDisplayName: "Helm"
+        MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
         LSRequiresIPhoneOS: true
         CFBundleDevelopmentRegion: tr
         CFBundleLocalizations:
@@ -81,6 +82,7 @@ targets:
       path: GozPaylas/Info.plist
       properties:
         CFBundleDisplayName: "Göz"
+        MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
         NSLocalNetworkUsageDescription: "Göz, paylaştığın bağlantı ve fotoğrafları aynı Wi-Fi ağındaki bilgisayarına göndermek için yerel ağa erişir."
         NSBonjourServices:
           - _goz._tcp
@@ -110,6 +112,7 @@ targets:
       path: WakePaylas/Info.plist
       properties:
         CFBundleDisplayName: "Wake"
+        MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
         NSLocalNetworkUsageDescription: "Wake, paylaştığın dosyaları aynı Wi-Fi ağındaki bilgisayarına olduğu gibi gönderir."
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

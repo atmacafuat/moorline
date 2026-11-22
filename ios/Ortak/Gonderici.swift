@@ -18,7 +18,7 @@ enum Gonderici {
 
     // PC adını döner; 200 değilse nil.
     static func durum(_ taban: URL) async -> String? {
-        if Demo.acik { return Demo.durum == "pcyok" ? nil : "Fuat-PC" }
+        if Demo.acik { return Demo.durum == "pcyok" ? nil : "Bilgisayar" }
         var r = istek("durum", taban)
         r.timeoutInterval = 5
         guard let (d, y) = try? await oturum.data(for: r),
@@ -250,7 +250,7 @@ private final class Ilerleme: NSObject, URLSessionTaskDelegate, @unchecked Senda
 final class Arka: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     static let acik = Sira.grupVar
     // Uygulama ile eklenti aynı kimliği aynı anda açmasın diye ayrı kimlik.
-    static let kimlik = "com.atmacafuat.goz.arka" + (Bundle.main.bundlePath.hasSuffix(".appex") ? ".paylas" : "")
+    static let kimlik = "\(Kimlik.onek).goz.arka" + (Bundle.main.bundlePath.hasSuffix(".appex") ? ".paylas" : "")
     static let ortak = Arka()
 
     private let kilit = NSLock()

@@ -36,7 +36,7 @@ struct Eslesme: Codable {
 enum Anahtarlik {
     private static var temel: [String: Any] { [
         kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "com.atmacafuat.goz.kumanda",
+        kSecAttrService as String: "\(Kimlik.onek).goz.kumanda",
         kSecAttrAccount as String: "pc",
     ] }
 
@@ -71,7 +71,7 @@ final class Kumanda: ObservableObject {
     }
 
     @Published var taban: URL?
-    @Published private(set) var eslesme = Demo.acik ? Eslesme(id: "demo", anahtar: Data(), ad: "Fuat-PC") : Anahtarlik.oku()
+    @Published private(set) var eslesme = Demo.acik ? Eslesme(id: "demo", anahtar: Data(), ad: "Bilgisayar") : Anahtarlik.oku()
     @Published private(set) var durum: PcDurum?
     @Published private(set) var bagli = false
     @Published private(set) var gecikme: Int?

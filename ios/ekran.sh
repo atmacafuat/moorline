@@ -1,6 +1,7 @@
 #!/bin/bash
 # Görsel kapı: simülatörde sahte veriyle (-demo, ağ yok) ana ekranların görüntüsü. Koyu + açık + büyük yazı.
 set -u
+BID="${MOORLINE_BUNDLE_PREFIX:-com.example.moorline}.goz"
 APP=simbuild/Build/Products/Debug-iphonesimulator/Goz.app
 UDID=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
@@ -15,8 +16,8 @@ xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --ba
 mkdir -p ekran
 
 cek() { # dosya ekran durum [ek argümanlar]
-  xcrun simctl terminate "$UDID" com.atmacafuat.goz 2>/dev/null || true
-  xcrun simctl launch "$UDID" com.atmacafuat.goz -demo -ekran "$2" -durum "$3" -AppleLanguages "(tr)" -AppleLocale tr_TR "${@:4}" >/dev/null
+  xcrun simctl terminate "$UDID" $BID 2>/dev/null || true
+  xcrun simctl launch "$UDID" $BID -demo -ekran "$2" -durum "$3" -AppleLanguages "(tr)" -AppleLocale tr_TR "${@:4}" >/dev/null
   sleep 5
   xcrun simctl io "$UDID" screenshot "ekran/$1.png" >/dev/null 2>&1 && echo "ok $1"
 }

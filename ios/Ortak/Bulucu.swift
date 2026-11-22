@@ -33,7 +33,7 @@ final class Bulucu: ObservableObject {
     }
 
     func basla() {
-        if Demo.acik { if Demo.durum != "pcyok" { taban = Demo.taban; ad = "Fuat-PC" }; return }
+        if Demo.acik { if Demo.durum != "pcyok" { taban = Demo.taban; ad = "Bilgisayar" }; return }
         guard tarayici == nil else { return }
         let b = NWBrowser(for: .bonjour(type: tur, domain: nil), using: .tcp)
         b.browseResultsChangedHandler = { [weak self] sonuclar, _ in

@@ -46,8 +46,8 @@ enum Wake {
 // Her öğe: meta (id, ad, klasor) + veri. Uygulama PC'yi bulunca yollar, giden silinir.
 @MainActor
 enum WakeSira {
-    static let pano = UIPasteboard(name: UIPasteboard.Name("com.atmacafuat.goz.wake"), create: true)!
-    private static let meta = "com.atmacafuat.goz.wake.meta", veri = "com.atmacafuat.goz.wake.veri"
+    static let pano = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.wake"), create: true)!
+    private static let meta = "\(Kimlik.onek).goz.wake.meta", veri = "\(Kimlik.onek).goz.wake.veri"
     // Uygulama sıradan gideni günlüğe yazar (uzantıda nil).
     static var gitti: (@MainActor (String, String, Int64, TimeInterval) -> Void)?
 
