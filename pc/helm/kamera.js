@@ -221,7 +221,7 @@
   function kay(ad, etiket, lo, hi, v, bic, { log = false, adim = 0, var: vars } = {}) {
     const ora = x => log ? Math.log(x / lo) / Math.log(hi / lo) : (x - lo) / (hi - lo);
     const o = Math.round(Math.min(1, Math.max(0, ora(v))) * 1000), bas = vars !== undefined ? ora(vars) * 100 : 0;
-    return `<div class="ks${bas > 0 ? ' iki' : ''}" data-k="${ad}" data-lo="${lo}" data-hi="${hi}" data-log="${log ? 1 : ''}" data-adim="${adim}"${vars !== undefined ? ` data-var="${vars}"` : ''} data-b="${bic}">
+    return `<div class="ks${bas > 0 ? ' iki' : ''}" data-k="${ad}" data-lo="${esc(lo)}" data-hi="${esc(hi)}" data-log="${log ? 1 : ''}" data-adim="${adim}"${vars !== undefined ? ` data-var="${esc(vars)}"` : ''} data-b="${bic}">
       <div class="ke"><span>${etiket}</span><b class="mono">${esc(BIC[bic](v))}</b></div>
       <input type="range" min="0" max="1000" value="${o}" style="--p:${o / 10}%;--a:${bas}%" aria-label="${esc(etiket)}"></div>`;
   }
@@ -282,7 +282,7 @@
     let h = '<div class="kb">Mercek</div>';
     if (c) {
       const kam = (c.cameras || []).slice().sort((a, b) => SIRA(a) - SIRA(b));
-      if (kam.length > 1) h += `<div class="seg lens">${kam.map(x => `<button class="${x.position === 'front' ? '' : 'mono'}" data-v="${esc(x.id)}" data-cam="${esc(x.id)}" title="${esc(x.name)}">${LENS(x)}</button>`).join('')}</div>`;
+      if (kam.length > 1) h += `<div class="seg lens">${kam.map(x => `<button class="${x.position === 'front' ? '' : 'mono'}" data-v="${esc(x.id)}" data-cam="${esc(x.id)}" title="${esc(x.name)}">${esc(LENS(x))}</button>`).join('')}</div>`;
       if (c.zoom_max > c.zoom_min) h += kay('zoom', 'Zoom', c.zoom_min, c.zoom_max, s.zoom ?? c.zoom_min, 'zoom', { log: true });
     }
     h += '<div class="satirlar">';
@@ -326,8 +326,8 @@
     if (c) {  // ileri: biçim, kodek, bit hızı, telefon efektleri
       let il = '';
       const fl = bicimler(c);
-      if (fl.length > 1) il += `<div class="alt-b">Biçim</div><div class="cipler bic">${fl.map(f => `<button class="cip mono" data-f="${f.w}x${f.h}x${f.fps}"${f.w > 1920 && s.codec !== 'hevc' ? ' disabled' : ''}>${BAD(f)}</button>`).join('')}</div>`;
-      if ((c.codecs || []).length > 1) il += `<div class="alt-b">Kodek</div><div class="seg kucuk kodek">${c.codecs.map(x => `<button data-v="${x}" data-codec="${x}">${x === 'hevc' ? 'HEVC' : 'H.264'}</button>`).join('')}</div>`;
+      if (fl.length > 1) il += `<div class="alt-b">Biçim</div><div class="cipler bic">${fl.map(f => `<button class="cip mono" data-f="${esc(f.w)}x${esc(f.h)}x${esc(f.fps)}"${f.w > 1920 && s.codec !== 'hevc' ? ' disabled' : ''}>${BAD(f)}</button>`).join('')}</div>`;
+      if ((c.codecs || []).length > 1) il += `<div class="alt-b">Kodek</div><div class="seg kucuk kodek">${c.codecs.map(x => `<button data-v="${esc(x)}" data-codec="${esc(x)}">${x === 'hevc' ? 'HEVC' : 'H.264'}</button>`).join('')}</div>`;
       if (s.bitrate) il += kay('bitrate', 'Bit hızı', 5e6, 100e6, s.bitrate, 'mbps', { log: true, adim: 1e6 });
       if (c.portrait_blur) il += sat('', 'Arka plan bulanıklığı', sw('portrait_blur', s.portrait_blur, 'Arka plan bulanıklığı')) + (s.portrait_blur ? kay('blur_strength', 'Güç', 0, 1, s.blur_strength ?? .5, 'yuz') : '');
       if (c.auto_frame) il += sat('', 'Otomatik kadraj', sw('auto_frame', s.auto_frame, 'Otomatik kadraj'));

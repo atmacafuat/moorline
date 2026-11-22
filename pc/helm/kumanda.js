@@ -605,7 +605,7 @@
         <label class="km-al"><em>Argüman</em><input class="alan mono" id="km-arg" value="${esc(T.arg)}" spellcheck="false" autocomplete="off"></label>
         <label class="km-al"><em>Süreç</em><input class="alan mono" id="km-surec" value="${esc(T.surec)}" spellcheck="false" autocomplete="off"></label>
       </div>
-      <button class="km-buy" id="km-one" role="switch" aria-checked="${T.one}">${ic('<rect x="3" y="4.5" width="11" height="15" rx="2.5"/><rect x="16" y="4.5" width="5" height="6.5" rx="1.6"/><rect x="16" y="13" width="5" height="6.5" rx="1.6"/>')}<b>Büyük kart</b><span class="km-sw"></span></button>
+      <button class="km-buy" id="km-one" role="switch" aria-checked="${esc(!!T.one)}">${ic('<rect x="3" y="4.5" width="11" height="15" rx="2.5"/><rect x="16" y="4.5" width="5" height="6.5" rx="1.6"/><rect x="16" y="13" width="5" height="6.5" rx="1.6"/>')}<b>Büyük kart</b><span class="km-sw"></span></button>
       <div class="km-dn" hidden></div>
       <div class="km-hata" hidden></div>
       <div class="km-dalt">

@@ -23,9 +23,10 @@ const WK = `<path class="w-iz" pathLength="1" d="M13 9.6L3.4 5"/><path class="w-
 const wk = (st = '', c = 's') => `<svg class="${c}" viewBox="0 0 24 24" style="${st}">${WK}</svg>`;
 const halka = p => `<svg class="halka" viewBox="0 0 24 24"><circle class="y" cx="12" cy="12" r="9"/><circle class="d" cx="12" cy="12" r="9" style="stroke-dashoffset:${(57 * (1 - Math.min(1, p))).toFixed(1)}"/></svg>`;
 const SAYAC = `<svg class="sayac" viewBox="0 0 32 32"><circle class="yol" cx="16" cy="16" r="14"/><circle class="kalan" cx="16" cy="16" r="14"/></svg>`;
-const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const boyut = b => b < 1e3 ? `${b} B` : b < 1e6 ? `${(b / 1e3).toFixed(0)} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
-const sure = s => s < 60 ? `${Math.max(1, Math.round(s))} sn` : `${Math.floor(s / 60)} dk ${Math.round(s % 60)} sn`;
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const onzUrl = u => /^data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+$/i.test(u || '') ? esc(u) : '';
+const boyut = b => (b = +b || 0) < 1e3 ? `${b} B` : b < 1e6 ? `${(b / 1e3).toFixed(0)} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
+const sure = s => (s = +s || 0) < 60 ? `${Math.max(1, Math.round(s))} sn` : `${Math.floor(s / 60)} dk ${Math.round(s % 60)} sn`;
 const uz = ad => (ad.split('.').pop() || '').toLowerCase();
 const turIk = o => o.klasor ? 'klasor' : /^(heic|heif|jpe?g|png|gif|webp|dng|tiff?|bmp)$/.test(uz(o.ad)) ? 'foto' : /^(mp4|mov|m4v|mkv|webm|avi)$/.test(uz(o.ad)) ? 'oynat' : 'belge';
 const $ = s => document.querySelector(s);
@@ -39,7 +40,7 @@ const api = () => window.pywebview?.api;
 const yap = async (ad, ...a) => { const r = await api()?.[ad]?.(...a); if (r && typeof r === 'object') { D = r; ciz(); } return r; };
 
 function kk(o) {
-  if (o.onz) return `<span class="kk" style="background-image:url(${o.onz})"></span>`;
+  if (onzUrl(o.onz)) return `<span class="kk" style="background-image:url(${onzUrl(o.onz)})"></span>`;
   const t = turIk(o);
   return `<span class="kk${t === 'oynat' ? ' v1' : ''}">${sv(t)}</span>`;
 }
@@ -58,14 +59,14 @@ function m2(o) {
 const liste = l => `<div class="liste">${l.map(o => `<div class="sat">${kk(o)}<div class="metin"><div class="m1">${esc(o.ad)}</div><div class="m2">${m2(o)}</div></div>${sag(o)}</div>`).join('')}</div>`;
 function ilerle() {
   const p = D.toplam ? D.biten / D.toplam : 0, bekl = D.ogeler.every(o => o.durum === 'bekliyor');
-  return `<div class="ilerle"><div class="ys"><b>${Math.floor(Math.min(1, p) * 100)}%</b><span>${D.hiz ? D.hiz + ' MB/s' : bekl ? sv('saat').replace('class="i"', 'class="i" style="width:14px;height:14px;display:inline;vertical-align:-2px"') : ''}</span><span>${D.kalan ? sure(D.kalan) : ''}</span></div><div class="cubuk"><i style="width:${(Math.min(1, p) * 100).toFixed(1)}%"></i></div></div>`;
+  return `<div class="ilerle"><div class="ys"><b>${Math.floor(Math.min(1, p) * 100)}%</b><span>${D.hiz ? esc(D.hiz) + ' MB/s' : bekl ? sv('saat').replace('class="i"', 'class="i" style="width:14px;height:14px;display:inline;vertical-align:-2px"') : ''}</span><span>${D.kalan ? sure(D.kalan) : ''}</span></div><div class="cubuk"><i style="width:${(Math.min(1, p) * 100).toFixed(1)}%"></i></div></div>`;
 }
 const toplam = () => `<div class="toplam"><span>${D.ogeler.filter(o => o.durum === 'tamam').length} / ${D.ogeler.length}</span><span>${boyut(Math.min(D.biten, D.toplam))} / ${boyut(D.toplam)}</span></div>`;
 const sonuc = (iyi, s1, s2, yan = false) => `<div class="sonuc${yan ? ' yan' : ''}"><div class="rozet${iyi ? '' : ' hata'}">${iyi ? wk('', 's w firla') + `<span class="tk">${sv('tik')}</span>` : sv(s1 === 'Yer yok' ? 'disk' : 'kopuk')}</div><div><div class="s1">${esc(s1)}</div><div class="s2">${esc(s2)}</div></div></div>`;
 function klasorKutu() {
   const t = D.turler.join(' · ');
   return `<div class="klasor"><div class="k-sat"><span class="ki">${sv('klasor')}</span><button class="kyol" data-a="menu" title="${esc(D.klasor)}">${esc(D.klasor_kisa)}</button><button class="hapd kucuk" data-a="baska">Başka klasör…</button></div>
-    <div class="k-sat"><span class="ki">${sv('sabitle')}</span><span class="kyol yazi">Bu türü hep buraya kaydet</span>${t ? `<span class="tur">${esc(t)}</span>` : ''}<button class="anh${D.kural ? ' on' : ''}" role="switch" aria-checked="${D.kural}" data-a="kural" aria-label="Bu türü hep buraya kaydet"${t ? '' : ' disabled'}></button></div></div>`;
+    <div class="k-sat"><span class="ki">${sv('sabitle')}</span><span class="kyol yazi">Bu türü hep buraya kaydet</span>${t ? `<span class="tur">${esc(t)}</span>` : ''}<button class="anh${D.kural ? ' on' : ''}" role="switch" aria-checked="${esc(!!D.kural)}" data-a="kural" aria-label="Bu türü hep buraya kaydet"${t ? '' : ' disabled'}></button></div></div>`;
 }
 function menuCiz() {
   if (!menu) return '';
@@ -75,7 +76,7 @@ function menuCiz() {
 // ---- Gönder (iki sütun) ----
 const cihazIk = c => sv(c?.tur === 'pc' ? 'pc' : 'telefon');
 function buyukK(o) {
-  if (o.onz) return `<span class="buyuk" style="background-image:url(${o.onz})"></span>`;
+  if (onzUrl(o.onz)) return `<span class="buyuk" style="background-image:url(${onzUrl(o.onz)})"></span>`;
   const t = turIk(o);
   return `<span class="buyuk${t === 'oynat' ? ' v1' : ''}">${sv(t)}</span>`;
 }

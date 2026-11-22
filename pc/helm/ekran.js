@@ -4,6 +4,7 @@
    Görünmezken hiçbir çağrı yok; görünürken Flux açıksa saniyede 1 yoklama. */
 (() => {
   const AD = 'ekran';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MON = { x: 100, y: 76, w: 200, h: 112 }, BOSLUK = 14, TW = 58, TH = 27;  // SVG birimleri (monitör 16:9, telefon boyu ≈ monitörün yarısı)
   const ASAMA = { kapali: 'Kapalı', basliyor: 'Başlıyor', bekliyor: 'Bekleniyor', canli: 'Canlı', hata: 'Hata', eksik: 'Araç eksik', zaten: 'Zaten açık' };
   const KOSAN = new Set(['basliyor', 'bekliyor', 'canli', 'hata']);
@@ -136,7 +137,7 @@
   const kisa = n => String(Math.round(+n || 0));
   function ustYaz(x) {  // sayfa başlığı altı
     const l = (x.link || x.ayar?.mode) === 'wifi' ? 'Wi-Fi' : 'USB';
-    if (x.asama === 'canli') return `<i class="nokta"></i>${x.cozunurluk ? x.cozunurluk.replace('x', '×') + ' · ' : ''}${l}`;
+    if (x.asama === 'canli') return `<i class="nokta"></i>${x.cozunurluk ? esc(x.cozunurluk.replace('x', '×')) + ' · ' : ''}${l}`;
     return { kapali: l, basliyor: `${l} · başlıyor`, bekliyor: `${l} · bekliyor`, hata: `${l} · hata`, zaten: 'zaten açık', eksik: 'araç eksik' }[x.asama] || l;
   }
   const an = (el, kf, o) => { if (!AZ.matches && el) el.animate(kf, o); };
@@ -148,7 +149,7 @@
     $('.dad').textContent = ASAMA[as] || as;
     $('.dmet').textContent = metinOf(d);
     $('.dmet').title = d.metin || '';
-    $('.eks').innerHTML = as === 'eksik' ? (d.eksik || []).map(e => `<li>${ic('x')}<span>${e}</span></li>`).join('') : '';
+    $('.eks').innerHTML = as === 'eksik' ? (d.eksik || []).map(e => `<li>${ic('x')}<span>${esc(e)}</span></li>`).join('') : '';
     // önizleme üstü: yalnız gerçek ölçüler
     $('.tad').textContent = canli && d.telefon ? ` · ${d.telefon}` : '';
     $('.canli-r .ic').style.display = canli && d.guvenli ? '' : 'none';

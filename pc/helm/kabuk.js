@@ -21,6 +21,7 @@
   let etkin = null, pencere = true, acik = SAYFALAR.slice(), TEMA = '', ZORLA = '', cagri = 0, tur = 0, hapY = null;
   let TEL = { d: 'yok', t: 'Telefon yok' };
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kok = ad => $(`.sayfa[data-sayfa="${ad}"]`);
   const api = ad => window.pywebview?.api?.[ad];
 
@@ -194,7 +195,7 @@
 
   // kapanış kutusu (kabuk X'e basılınca çağırır): m = {goz: işlenen gönderi, ekran: 1, kamera: 1} (sayı: eski Göz)
   // "Bitince kapat" yalnız Göz işi varken: Kamera ve İkinci ekran kendiliğinden bitmez
-  const MESGUL = { goz: x => `${x} gönderi işleniyor`, kamera: () => 'Kamera açık', ekran: () => 'İkinci ekran açık' };
+  const MESGUL = { goz: x => `${esc(x)} gönderi işleniyor`, kamera: () => 'Kamera açık', ekran: () => 'İkinci ekran açık' };
   function kapanisSor(m) {
     if ($('.kapanis')) return;
     if (typeof m !== 'object' || !m) m = { goz: +m || 0 };

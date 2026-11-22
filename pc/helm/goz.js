@@ -205,7 +205,7 @@ function procHTML(d){
     return `<div class="satir bek" data-oid="${esc(x.id)}"><span class="kk">${ic(x.tur==='link'?'link':t[1])}</span><div class="metin"><div class="m1${x.istek?'':' mono'}" title="${esc(x.ad)}">${esc(x.istek||(x.tur==='link'?adKisa(x.ad):k.ad))}</div><div class="m2 mono">${esc([k.host,t[0]].filter(Boolean).join(' · '))}</div></div>
       <span class="g-eylem">${j?`<button class="xb" data-oneal="${esc(x.id)}" aria-label="Öne al" title="Öne al">${ic('onceal')}</button>`:''}${xb(x.id)}</span></div>`}).join('');
   if(b.length>6)h+=`<div class="satir"><span class="kk mono">+${b.length-6}</span></div>`;
-  if(d.dogrulama)h+=`<div class="satir"><span class="kk"><i class="g-dgr"></i></span><div class="metin"><div class="m1">Doğrulanıyor</div></div><span class="deger mono">${d.dogrulama}</span></div>`;
+  if(d.dogrulama)h+=`<div class="satir"><span class="kk"><i class="g-dgr"></i></span><div class="metin"><div class="m1">Doğrulanıyor</div></div><span class="deger mono">${esc(d.dogrulama)}</span></div>`;
   if(d.son_hata)h+=`<div class="g-hata">${ic('uyari')}<span>${esc(d.son_hata)}</span></div>`;
   if(!h&&d.acik)h=`<div class="bosd">${CIZ_SIRA}<b>${d.duraklatildi?'Duraklatıldı':'Sıra boş'}</b></div>`;
   return h;
@@ -268,7 +268,7 @@ function heroCiz(){
   $('#bdur').innerHTML=gor.length?`<span>${n?'bugün':gunAd(gor[0].tarih)} · son ${esc(once(tsn(gor[0].tarih)))}</span>`:'<span>—</span>';
   const l=gor.filter(r=>r.kare).slice(0,6), imza=l.map(r=>r.id).join();
   if(imza===BFILM&&$('#bfilm').children.length)return;BFILM=imza;
-  $('#bfilm').innerHTML=l.map(r=>`<i class="fk" data-d="hazir" data-id="${esc(r.id)}" title="${esc(r.baslik)}"><img src="${kare(r.id,1)}" alt="" decoding="async" data-sil></i>`).join('')+'<i class="fk bos"></i>'.repeat(6-l.length);
+  $('#bfilm').innerHTML=l.map(r=>`<i class="fk" data-d="hazir" data-id="${esc(r.id)}" title="${esc(r.baslik)}"><img src="${esc(kare(r.id,1))}" alt="" decoding="async" data-sil></i>`).join('')+'<i class="fk bos"></i>'.repeat(6-l.length);
 }
 // "15'in 6'sı Shorts fabrikası için": parti incelemelerinde en çok anılan proje
 function projeOzet(p){const ids=new Set(p.ogeler.filter(o=>o.inceleme).map(o=>o.inceleme)), say={};
@@ -373,7 +373,7 @@ function gonCiz(){
   $('#gon-n').textContent=top||'';
   const bar=top?`<div class="g-parca">${say.filter(x=>x[0]).map(([n,,c])=>`<i style="--f:${n};background:${c}"></i>`).join('')}</div><div class="g-lej">${say.map(([n,a,c])=>`<span><i style="background:${c}"></i><b>${n}</b> ${a}</span>`).join('')}${tk.length?`<span><b>${tk.length}</b> tekrar</span>`:''}</div>`:'';
   if($('#gon-bar').dataset.h!==bar){$('#gon-bar').innerHTML=bar;$('#gon-bar').dataset.h=bar}
-  const sat=[...hz.map(r=>[r.tarih,`<div class="satir ak" data-id="${esc(r.id)}"><span class="kk">${r.kare?`<img src="${kare(r.id,1)}" alt="" loading="lazy" decoding="async">`:ic(TUR_IC[r.tur]||'link')}</span><div class="metin"><div class="m1">${esc(r.baslik)}</div><div class="m2 mono">${esc(r.kanal)} · ${saat(r.tarih)}</div></div><span class="gumus">${ic('check')}</span></div>`]),
+  const sat=[...hz.map(r=>[r.tarih,`<div class="satir ak" data-id="${esc(r.id)}"><span class="kk">${r.kare?`<img src="${esc(kare(r.id,1))}" alt="" loading="lazy" decoding="async">`:ic(TUR_IC[r.tur]||'link')}</span><div class="metin"><div class="m1">${esc(r.baslik)}</div><div class="m2 mono">${esc(r.kanal)} · ${esc(saat(r.tarih))}</div></div><span class="gumus">${ic('check')}</span></div>`]),
     ...ht.map(h=>[h.tarih||'',`<div class="satir ak"><span class="kk">${ic('link')}</span><div class="metin"><div class="m1 mono">${esc(adKisa(h.url||'gönderi'))}</div><div class="m2 kir">${esc(h.sebep||'hata')}</div></div>${h.url?`<button class="hapd" data-htek="${esc(h.id)}">${ic('tekrar','width:15px;height:15px')}Tekrar</button>`:''}</div>`]),
     ...tk.map(o=>['',`<div class="satir ak"${o.inceleme?` data-id="${esc(o.inceleme)}"`:''}><span class="kk">${ic('tekrar')}</span><div class="metin"><div class="m1 mono">${esc(adKisa(o.ad||''))}</div><div class="m2">tekrar</div></div></div>`])]
     .sort((a,b)=>b[0].localeCompare(a[0])).slice(0,6);
@@ -383,7 +383,7 @@ function gonCiz(){
 
 /* ---------- kartlar ---------- */
 const GERI=[['ilham','spark','İlham verdi'],['yarar','bookmark','İşe yarar'],['yanlis','flag','Yanlış anlamış']];
-const geriHTML=(r,yazi)=>`<div class="${yazi?'gbs':'hizli'}">${GERI.map(([t,i,ad])=>`<button class="gb${r.geri===t?' sel':''}" data-geri="${t}" data-gid="${r.id}" title="${ad}" aria-label="${ad}" aria-pressed="${r.geri===t}">${ic(i)}${yazi?ad:''}</button>`).join('')}</div>`;
+const geriHTML=(r,yazi)=>`<div class="${yazi?'gbs':'hizli'}">${GERI.map(([t,i,ad])=>`<button class="gb${r.geri===t?' sel':''}" data-geri="${t}" data-gid="${esc(r.id)}" title="${ad}" aria-label="${ad}" aria-pressed="${r.geri===t}">${ic(i)}${yazi?ad:''}</button>`).join('')}</div>`;
 const rozet=`<span title="Hafif inceleme: video indirilmedi">${ic('leaf')}</span>`;
 const olumsuz=t=>/^\s*(hayır|pek |doğrudan değil|yok\b|şimdilik hayır|işe yaramaz|yaramaz)/i.test(t||'');
 const EK_PROJ=['Keskin','The Other Name'], KISA_P={'Shorts fabrikası':'Shorts'};
@@ -393,10 +393,10 @@ function yarar(r){const t=r.bolum.yarar||r.bolum.fikir||'';if(!t||olumsuz(t))ret
 function projeBul(r){const t=(r.bolum.yarar||r.bolum.fikir||'');if(!t||olumsuz(t))return '';const k=t.toLocaleLowerCase('tr');return PROJ.find(p=>p!=='Genel'&&k.includes(p.toLocaleLowerCase('tr')))||''}
 const puan=r=>(r.geri==='yarar'?4:r.geri==='ilham'?3:r.geri==='yanlis'?-4:0)+(projeBul(r)?2:0)+((r.bolum.yarar||r.bolum.fikir)&&!olumsuz(r.bolum.yarar)?1:0);
 function kartHTML(r){
-  const k=r.kare, im=k?`<img src="${kare(r.id,1)}" alt="" loading="lazy" decoding="async">`:`<span class="yok">${ic(TUR_IC[r.tur]||'link')}</span>`;
+  const k=r.kare, im=k?`<img src="${esc(kare(r.id,1))}" alt="" loading="lazy" decoding="async">`:`<span class="yok">${ic(TUR_IC[r.tur]||'link')}</span>`;
   const yd=yarar(r), tur=r.uzun&&!['Makale','Repo'].includes(r.tur)?r.tur+' · uzun':r.tur;
-  return imzali(`<div class="gc${SECIM.has(r.id)?' secili':''}${$('#det').dataset.id===r.id&&$('#ort').classList.contains('ac')?' sec':''}" role="button" tabindex="0" data-id="${r.id}" data-k="${k}" aria-label="${esc(r.baslik)}"><div class="kare">${im}<span class="etk">${esc(tur)}</span><span class="etk sure">${r.dogrulaniyor?'<i class="g-dgr" title="doğrulanıyor"></i>':''}${r.hafif?rozet:''}${r.kaynak&&KAY_IC[r.kaynak]?`<span title="${esc(r.kaynak)}">${ic(KAY_IC[r.kaynak])}</span>`:''}${k>1?k+' kare':saat(r.tarih)}</span>${r.yeni?'<i class="yn" title="Yeni"></i>':''}${geriHTML(r)}</div>
-    <div class="k1">${esc(r.baslik)}</div><div class="k2"><span class="kn">${esc(r.kanal)} · ${saat(r.tarih)}</span>${yd?`<span class="drc" data-n="${yd.n}" title="${yd.d} yarar${yd.p.length?' · '+esc(yd.p.join(', ')):''}"><i></i><i></i><i></i></span>`:''}</div></div>`);
+  return imzali(`<div class="gc${SECIM.has(r.id)?' secili':''}${$('#det').dataset.id===r.id&&$('#ort').classList.contains('ac')?' sec':''}" role="button" tabindex="0" data-id="${esc(r.id)}" data-k="${esc(k)}" aria-label="${esc(r.baslik)}"><div class="kare">${im}<span class="etk">${esc(tur)}</span><span class="etk sure">${r.dogrulaniyor?'<i class="g-dgr" title="doğrulanıyor"></i>':''}${r.hafif?rozet:''}${r.kaynak&&KAY_IC[r.kaynak]?`<span title="${esc(r.kaynak)}">${ic(KAY_IC[r.kaynak])}</span>`:''}${k>1?k+' kare':saat(r.tarih)}</span>${r.yeni?'<i class="yn" title="Yeni"></i>':''}${geriHTML(r)}</div>
+    <div class="k1">${esc(r.baslik)}</div><div class="k2"><span class="kn">${esc(r.kanal)} · ${esc(saat(r.tarih))}</span>${yd?`<span class="drc" data-n="${yd.n}" title="${yd.d} yarar${yd.p.length?' · '+esc(yd.p.join(', ')):''}"><i></i><i></i><i></i></span>`:''}</div></div>`);
 }
 // değişmeyen kart DOM'da kalır: <img> yeniden oluşup yeniden çözülmez (yeni inceleme gelince ızgaranın takılması buydu)
 const imzali=h=>h.replace('<div class="gc','<div data-h="'+(hash(h.replace(/ sec"/,'"'))>>>0).toString(36)+'" class="gc');
@@ -507,17 +507,17 @@ function detay(id,yenile){
   if(!acikti)ONCEKI=document.activeElement;
   const kay=yenile?$('#det').scrollTop:0;
   const b=r.bolum, v=vurgu(b), yd=yarar(r), k=r.kare, i=LISTE.findIndex(x=>x.id===id);
-  const serit=k>1?Array.from({length:k},(_,i)=>`<img src="${kare(id,i+1)}" data-n="${i+1}" class="${i?'':'sel'}" alt="">`).join(''):'';
-  $('#det').innerHTML=`<div class="pn-ust"><span class="mono">${ic(TUR_IC[r.tur]||'link')}${esc(r.tur)}${r.uzun?' · uzun':''} · ${r.tarih.slice(8,10)}.${r.tarih.slice(5,7)} ${saat(r.tarih)}${r.hafif?rozet:''}${r.kaynak&&KAY_IC[r.kaynak]?ic(KAY_IC[r.kaynak]):''}</span>
+  const serit=k>1?Array.from({length:k},(_,i)=>`<img src="${esc(kare(id,i+1))}" data-n="${i+1}" class="${i?'':'sel'}" alt="">`).join(''):'';
+  $('#det').innerHTML=`<div class="pn-ust"><span class="mono">${ic(TUR_IC[r.tur]||'link')}${esc(r.tur)}${r.uzun?' · uzun':''} · ${esc(r.tarih.slice(8,10))}.${esc(r.tarih.slice(5,7))} ${esc(saat(r.tarih))}${r.hafif?rozet:''}${r.kaynak&&KAY_IC[r.kaynak]?ic(KAY_IC[r.kaynak]):''}</span>
     <button class="hapd yuv" data-pn="-1" aria-label="Önceki"${i>0?'':' disabled'}>${ic('sol')}</button><button class="hapd yuv" data-pn="1" aria-label="Sonraki"${i>=0&&i<LISTE.length-1?'':' disabled'}>${ic('sag')}</button><button class="hapd yuv kapat" aria-label="Kapat">${ic('x')}</button></div>
    <h2 id="dbas"${r.baslik.length>80?` class="uzunb" title="${esc(r.baslik)}"`:''}>${esc(r.baslik)}</h2><div class="pn-k">${esc(r.kanal)}</div>
-   ${k?`<div class="kareler"><figure><img id="buyuk" src="${kare(id,1)}" alt=""><figcaption id="buyukn">${k>1?'1 / '+k:'ilk'}</figcaption></figure>${k>1?`<figure><img src="${kare(id,k)}" alt=""><figcaption>son</figcaption></figure>`:''}</div>${serit?`<div class="serit2">${serit}</div>`:''}`:''}
+   ${k?`<div class="kareler"><figure><img id="buyuk" src="${esc(kare(id,1))}" alt=""><figcaption id="buyukn">${k>1?'1 / '+k:'ilk'}</figcaption></figure>${k>1?`<figure><img src="${esc(kare(id,k))}" alt=""><figcaption>son</figcaption></figure>`:''}</div>${serit?`<div class="serit2">${serit}</div>`:''}`:''}
    ${geriHTML(r,true)}
    ${yd?`<div class="puan">İşe yarar ${yd.p.map(p=>`<em class="pj">${esc(p)}</em>`).join('')}<span title="${yd.d}">${[1,2,3].map(j=>`<i class="${j<=yd.n?'d':''}"></i>`).join('')}</span></div>`:''}
    ${(b.konu||b.yarar?YENI:ESKI).filter(([k])=>b[k]).map(([k,i,ad])=>`<div class="sx"><b>${ic(i)}${ad}${k==='dogru'&&r.dogrulaniyor?'<i class="g-dgr"></i>':''}</b>${bolumHTML(id,k,b[k],r.url)}</div>`).join('')}
    ${v?`<div class="idea"><b>${ic('bulb')}${v[0]}</b><p>${linkli(v[1],r.url)}</p><div class="ise" id="ise"><button class="hapd" id="iseac">İşe dönüştür</button></div></div>`:''}
    <div class="alt"><button class="hapd koyu" id="sorac">${ic('soru')}Sor</button>${r.url?`<button class="hapd" data-url="${esc(r.url)}">${ic('dis')}Aç</button>`:''}<button class="hapd" id="gizle">${r.gizli?'Göster':'Gizle'}</button><button class="hapd yuv" id="sil" aria-label="Sil" title="Sil">${ic('trash')}</button></div>
-   <div class="alt2">${r.hafif?`<button class="hapd" id="tam">${ic('play')}Tam incele</button>`:''}<button class="hapd" id="yeni">Yeniden incele</button><button class="hapd" data-ac="ilham/${id}/not.md">not.md</button><button class="hapd" id="notk">Notu kopyala</button>${r.url?`<button class="hapd" id="kaynak">Linki kopyala</button>`:''}</div>
+   <div class="alt2">${r.hafif?`<button class="hapd" id="tam">${ic('play')}Tam incele</button>`:''}<button class="hapd" id="yeni">Yeniden incele</button><button class="hapd" data-ac="ilham/${esc(id)}/not.md">not.md</button><button class="hapd" id="notk">Notu kopyala</button>${r.url?`<button class="hapd" id="kaynak">Linki kopyala</button>`:''}</div>
    <div class="soru"><form id="sorf"><input class="g-alan" id="sori" placeholder="Soru" autocomplete="off" aria-label="Soru"><button class="hapd yuv" aria-label="Sor" title="Sor · ≈ $0.01">${ic('up')}</button></form>
     <div id="sorl">${(r.sorular||[]).map(s=>`<div class="sc"><b>${esc(s.soru)}</b><p>${linkli(s.cevap,r.url)}</p></div>`).join('')}</div></div>`;
   $$('#det .serit2 img').forEach(im=>im.onclick=()=>{$('#buyuk').src=im.src;$('#buyukn').textContent=im.dataset.n+' / '+k;$$('#det .serit2 img').forEach(x=>x.classList.toggle('sel',x===im))});
@@ -561,7 +561,7 @@ function kanalCiz(){
     el.innerHTML=`<div class="kb"><button class="hapd" id="kgeri" aria-label="Kanallar">${ic('sol')}Kanallar</button></div>
       <div class="kbas"><h2>${esc(KANAL)}</h2><small>${l.length} gönderi${yar?` · ${yar} işe yarar`:''}</small></div>
       <div class="kalt">${haf.length?`<button class="hapd" id="ktam">${ic('play')}Tam incele <span class="mono gumus">${haf.length}</span></button>`:''}<button class="hapd" id="kyeni">Görüldü</button><button class="hapd" id="kgiz">Hepsini gizle</button></div>
-      <div class="okul">${l.map(r=>{const v=r.bolum.yarar||r.bolum.fikir||r.bolum.konu||'';return `<div class="ok1" data-id="${r.id}">${r.kare?`<img src="${kare(r.id,1)}" alt="" loading="lazy" decoding="async">`:'<i class="ph"></i>'}<div style="min-width:0"><b>${esc(r.baslik)}</b><p>${esc(kisa(v,200))}</p></div><time>${gunAd(r.tarih)}</time></div>`}).join('')}</div>`;
+      <div class="okul">${l.map(r=>{const v=r.bolum.yarar||r.bolum.fikir||r.bolum.konu||'';return `<div class="ok1" data-id="${esc(r.id)}">${r.kare?`<img src="${esc(kare(r.id,1))}" alt="" loading="lazy" decoding="async">`:'<i class="ph"></i>'}<div style="min-width:0"><b>${esc(r.baslik)}</b><p>${esc(kisa(v,200))}</p></div><time>${esc(gunAd(r.tarih))}</time></div>`}).join('')}</div>`;
     $('#kgeri').onclick=()=>{KANAL='';kanalCiz()};
     $$('#kanic .ok1').forEach(x=>x.onclick=()=>detay(x.dataset.id));
     if($('#ktam'))$('#ktam').onclick=async e=>{await bas(e.currentTarget,()=>Promise.all(haf.map(r=>api().tam_incele(r.id))),'Sırada');durumCiz(await api().durum())};
@@ -594,7 +594,7 @@ async function isCiz(){
   d.isler.forEach(i=>(g[i.proje]=g[i.proje]||[]).push(i));
   $('#isliste').innerHTML=Object.keys(g).length?Object.entries(g).map(([p,l])=>`<div class="isg"><h5>${esc(p)}</h5>${l.map(i=>`
     <div class="isr${i.yapildi?' ok':''}" data-id="${esc(i.id)}"><button class="iskutu" data-is="${esc(i.id)}" aria-label="Yapıldı">${ic('check')}</button>
-     <div class="m">${linkli(i.metin)}</div><small>${i.tarih.slice(8,10)}.${i.tarih.slice(5,7)}${i.inceleme?` · <button class="git" data-inc="${i.inceleme}">inceleme</button>`:''}</small>
+     <div class="m">${linkli(i.metin)}</div><small>${esc(i.tarih.slice(8,10))}.${esc(i.tarih.slice(5,7))}${i.inceleme?` · <button class="git" data-inc="${esc(i.inceleme)}">inceleme</button>`:''}</small>
      <span class="isa"><button class="xb" data-isd aria-label="Düzenle" title="Düzenle">${ic('pencil')}</button><button class="xb" data-iss aria-label="Sil" title="Sil">${ic('trash')}</button></span></div>`).join('')}</div>`).join('')
     :`<div class="bosd">${CIZ_SIRA}<b>İş yok</b></div>`;
   $$('#isliste [data-is]').forEach(b=>b.onclick=async()=>{const r=b.closest('.isr');r.classList.toggle('ok');
@@ -611,7 +611,7 @@ async function profilCiz(){
   const o=await api().ozet();
   $('#ozet').hidden=!o.metin;
   if(o.metin){const s=o.metin.trim().split('\n').filter(x=>x.trim()&&!/^#\s/.test(x)), u=s.length>3;
-    $('#ozet').innerHTML=`<div class="kb">Haftalık özet <span class="mono">${o.tarih.slice(8,10)}.${o.tarih.slice(5,7)}</span>${u?`<div class="sagda"><button class="hapd" id="ozac">${OZ_AC?'Kapat':'Aç'}</button></div>`:''}</div>${mdHTML((OZ_AC||!u?s:s.slice(0,3)).join('\n'))}`;
+    $('#ozet').innerHTML=`<div class="kb">Haftalık özet <span class="mono">${esc(o.tarih.slice(8,10))}.${esc(o.tarih.slice(5,7))}</span>${u?`<div class="sagda"><button class="hapd" id="ozac">${OZ_AC?'Kapat':'Aç'}</button></div>`:''}</div>${mdHTML((OZ_AC||!u?s:s.slice(0,3)).join('\n'))}`;
     if(u)$('#ozac').onclick=()=>{OZ_AC=!OZ_AC;profilCiz()}}
   const p=await api().profil();
   const n=new Date(), ay=gunStr(n).slice(0,7), gay=gunStr(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7), gor=INC.filter(r=>!r.gizli);
@@ -621,7 +621,7 @@ async function profilCiz(){
   $('#p-list').innerHTML=p.oruntuler.map(o=>`<div class="or" title="${esc(o.ayrinti)}"><span>${esc(o.ad)}</span><span class="guc5">${Array.from({length:5},(_,i)=>`<i class="${i<Math.min(o.sayi,5)?'d':''}"></i>`).join('')}</span></div>`).join('')||`<div class="bosd"><b>—</b></div>`;
   $('#p-gn').textContent=p.gonderilenler.length||''; $('#p-gk').hidden=!p.gonderilenler.length;
   $('#p-gl').innerHTML=p.gonderilenler.map(g=>{const r=INC.find(x=>x.id===g.id);
-    return `<button data-id="${esc(g.id)}">${r&&r.kare?`<img src="${kare(g.id,1)}" alt="">`:'<i></i>'}<span>${esc(kisa(g.ne,90))}</span></button>`}).join('');
+    return `<button data-id="${esc(g.id)}">${r&&r.kare?`<img src="${esc(kare(g.id,1))}" alt="">`:'<i></i>'}<span>${esc(kisa(g.ne,90))}</span></button>`}).join('');
   $$('#p-gl button').forEach(b=>b.onclick=()=>detay(b.dataset.id));
   haftaCiz(); kanalCiz();
   const et={};gor.forEach(r=>r.etiketler.forEach(t=>et[t]=(et[t]||0)+1));const ks=Object.entries(et).sort((a,b)=>b[1]-a[1]).slice(0,14);

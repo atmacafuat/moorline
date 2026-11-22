@@ -1,6 +1,6 @@
 // Araç çubuğu menüsü: tıklamak göndermez; sekmeyi gösterir, not alır, Gönder ile yollar.
 const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const yaz = (m) => new Promise((r) => chrome.runtime.sendMessage(m, r));
 const AD = { geldi: "Geldi", indiriliyor: "İndiriliyor", dinleniyor: "Dinleniyor", inceleniyor: "İnceleniyor", hazir: "Hazır", tekrar: "Tekrar", hata: "Hata", iptal: "İptal", bekliyor: "Bekliyor" };
 const kisa = (u) => { try { const x = new URL(u); return x.hostname.replace(/^www\./, "") + (x.pathname.length > 1 ? x.pathname.replace(/\/$/, "") : ""); } catch { return u; } };
@@ -18,7 +18,7 @@ async function ciz() {
   $("#sonl").innerHTML = son.slice(0, 5).map((o) => {
     const d = og[o.id];
     const cls = d === "hazir" ? "hazir" : ["indiriliyor", "dinleniyor", "inceleniyor"].includes(d) ? "canli" : "";
-    return `<div class="sat"><span title="${esc(o.url)}">${esc(o.baslik || kisa(o.url))}</span><em class="${cls}">${d ? AD[d] || d : once(o.zaman)}</em></div>`;
+    return `<div class="sat"><span title="${esc(o.url)}">${esc(o.baslik || kisa(o.url))}</span><em class="${cls}">${esc(d ? AD[d] || d : once(o.zaman))}</em></div>`;
   }).join("");
 }
 
@@ -53,7 +53,7 @@ async function gonder() {
   const ok = SEKME && /^https?:/.test(SEKME.url || "");
   $("#baslik").textContent = SEKME?.title || "Sekme";
   $("#adres").textContent = ok ? kisa(SEKME.url) : "Bu sayfa gönderilemez";
-  if (SEKME?.favIconUrl && /^https?:|^data:/.test(SEKME.favIconUrl)) $("#fav").innerHTML = `<img src="${esc(SEKME.favIconUrl)}" alt="">`;
+  if (SEKME?.favIconUrl && /^https?:|^data:image\//.test(SEKME.favIconUrl)) $("#fav").innerHTML = `<img src="${esc(SEKME.favIconUrl)}" alt="">`;
   $("#gonder").disabled = !ok;
   $("#gonder").onclick = gonder;
   $("#nota").onclick = () => { $("#nota").hidden = true; $("#not").hidden = false; $("#not").focus(); };

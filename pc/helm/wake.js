@@ -37,8 +37,9 @@
 
   let kok, mt, D = null, zam = 0, gor = false;
   const api = () => Helm.api('wake');
-  const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const boyut = b => b < 1e3 ? `${b} B` : b < 1e6 ? `${(b / 1e3).toFixed(0)} KB` : b < 1e9 ? `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB` : `${(b / 1e9).toFixed(2)} GB`;
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const url = u => /^(https?:|data:image\/)/i.test(u || '') ? esc(u) : '';
+  const boyut = b => (b = +b || 0) < 1e3 ? `${b} B` : b < 1e6 ? `${(b / 1e3).toFixed(0)} KB` : b < 1e9 ? `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB` : `${(b / 1e9).toFixed(2)} GB`;
   const once = (z, s) => { const d = s - z; return d < 60 ? 'şimdi' : d < 3600 ? `${Math.floor(d / 60)} dk` : d < 86400 ? `${Math.floor(d / 3600)} sa` : d < 172800 ? 'dün' : new Date(z * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }); };
   const hz = h => `${h >= 100 ? Math.round(h) : h} MB/s`;
   const turIk = ad => { const u = ad.split('.').pop().toLowerCase(); return /^(heic|heif|jpe?g|png|gif|webp|dng|tiff?)$/.test(u) ? 'foto' : /^(mp4|mov|m4v|mkv|webm|avi)$/.test(u) ? 'play' : 'doc'; };
@@ -54,21 +55,21 @@
 
   // satır simgesi: resimde gerçek küçük resim (127.0.0.1 jetonlu uç; HEIC PC'de çevrilir), yüklenmezse tür simgesi kalır
   const kk = o => `<span class="kk">${ik(turIk(o.ad))}${turIk(o.ad) === 'foto' && D?.onizle
-    ? `<img class="kkr" src="${D.onizle}${o.id}?j=${D.jeton}&k=1" alt="" loading="lazy" decoding="async" data-sil>` : ''}</span>`;
+    ? `<img class="kkr" src="${url(D.onizle)}${esc(o.id)}?j=${esc(D.jeton)}&k=1" alt="" loading="lazy" decoding="async" data-sil>` : ''}</span>`;
   const ONZ = (yon, c) => c ? '' : ` data-onz data-yon="${yon}" tabindex="0" role="button" aria-haspopup="dialog"`;
   // satırlar: aynı id ve aynı durumdaki satır yeniden kurulmaz, yalnız ilerleme/alt yazı değişir (geçişler oynasın)
   function gidenSatir(o, c, s) {
     const d = c ? 'iniyor' : o.durum === 'gitti' ? 'tamam' : o.durum;
     const alt = c ? `${hz(c.hiz)} · ${boyut(c.alinan)} / ${boyut(c.boy)}` : d === 'tamam' ? `${boyut(o.boy)} · ${o.hiz ? hz(o.hiz) : once(o.zaman, s)}` : d === 'yok' || d === 'hata' ? `${boyut(o.boy)} · ${o.neden || 'yok'}` : d === 'gidiyor' ? `${boyut(o.boy)} · ${hz(o.hiz)}` : boyut(o.boy);
-    const sag = d === 'bekliyor' ? `<span class="bk">${ik('queue')}</span><button class="hapd yuv iptal" data-iptal="${o.id}" aria-label="Vazgeç">${ik('x')}</button>` : d === 'yok' || d === 'hata' ? `<span class="bk">${ik('uyari')}</span><button class="hapd yuv" data-yeniden="${o.id}" aria-label="Yeniden dene">${ik('tekrar')}</button><button class="hapd yuv iptal" data-iptal="${o.id}" aria-label="Vazgeç">${ik('x')}</button>` : HALKA;
+    const sag = d === 'bekliyor' ? `<span class="bk">${ik('queue')}</span><button class="hapd yuv iptal" data-iptal="${esc(o.id)}" aria-label="Vazgeç">${ik('x')}</button>` : d === 'yok' || d === 'hata' ? `<span class="bk">${ik('uyari')}</span><button class="hapd yuv" data-yeniden="${esc(o.id)}" aria-label="Yeniden dene">${ik('tekrar')}</button><button class="hapd yuv iptal" data-iptal="${esc(o.id)}" aria-label="Vazgeç">${ik('x')}</button>` : HALKA;
     return { d, alt, oran: c ? c.alinan / Math.max(1, c.boy) : d === 'tamam' || d === 'gidiyor' ? 1 : 0,
-      html: `<div class="satir ak${c ? '' : ' w-ac'}" data-id="${o.id}"${ONZ('giden', c)}>${kk(o)}<div class="metin"><div class="m1 mono" title="${esc(o.ad)}">${esc(o.ad)}</div><div class="m2 mono"></div></div><span class="sag">${sag}</span><span class="ilr"><i></i></span></div>` };
+      html: `<div class="satir ak${c ? '' : ' w-ac'}" data-id="${esc(o.id)}"${ONZ('giden', c)}>${kk(o)}<div class="metin"><div class="m1 mono" title="${esc(o.ad)}">${esc(o.ad)}</div><div class="m2 mono"></div></div><span class="sag">${sag}</span><span class="ilr"><i></i></span></div>` };
   }
   function gelenSatir(o, c, s) {
     const alt = c ? `${hz(c.hiz)} · ${boyut(c.alinan)} / ${boyut(c.boy)}` : `${boyut(o.boy)} · ${once(o.zaman, s)}${o.hiz ? ' · ' + hz(o.hiz) : ''}`;
-    const sag = c ? HALKA : `<span class="eylem"><button class="hapd" data-ac="${o.id}">Aç</button><button class="hapd yuv" data-goster="${o.id}" aria-label="Klasörde göster">${ik('folder')}</button></span>`;
+    const sag = c ? HALKA : `<span class="eylem"><button class="hapd" data-ac="${esc(o.id)}">Aç</button><button class="hapd yuv" data-goster="${esc(o.id)}" aria-label="Klasörde göster">${ik('folder')}</button></span>`;
     return { d: c ? 'iniyor' : 'tamam', alt, oran: c ? c.alinan / Math.max(1, c.boy) : 1,
-      html: `<div class="satir ak${c ? '' : ' ust w-ac'}" data-id="${o.id}"${ONZ('gelen', c)}>${kk(o)}<div class="metin"><div class="m1 mono" title="${esc(o.ad)}">${esc(o.ad)}</div><div class="m2 mono"></div></div><span class="sag">${sag}</span><span class="ilr"><i></i></span></div>` };
+      html: `<div class="satir ak${c ? '' : ' ust w-ac'}" data-id="${esc(o.id)}"${ONZ('gelen', c)}>${kk(o)}<div class="metin"><div class="m1 mono" title="${esc(o.ad)}">${esc(o.ad)}</div><div class="m2 mono"></div></div><span class="sag">${sag}</span><span class="ilr"><i></i></span></div>` };
   }
   function listeCiz(kutu, ogeler, satir) {
     const g = kutu.querySelector('.w-grup'), s = D.simdi;
@@ -152,10 +153,10 @@
   }
   function medya(o) {
     const yedek = `<div class="w-oyok"><span class="kk">${ik(turIk(o.ad))}</span><b class="mono">${esc(o.ad)}</b><span class="mono">${o.tur === 'yok' ? 'Bulunamadı' : boyut(o.boy)}</span></div>`;
-    if (o.tur === 'resim') return `<img src="${esc(o.url)}" alt="${esc(o.ad)}" data-yedek>`;
-    if (o.tur === 'video') return `<video src="${esc(o.url)}" controls preload="metadata" data-yedek></video>`;
-    if (o.tur === 'ses') return `<div class="w-oyok"><span class="kk">${ik('wave')}</span><b class="mono">${esc(o.ad)}</b><audio src="${esc(o.url)}" controls preload="metadata"></audio></div>`;
-    if (o.tur === 'pdf') return `<iframe src="${esc(o.url)}" title="${esc(o.ad)}"></iframe>`;
+    if (o.tur === 'resim') return `<img src="${url(o.url)}" alt="${esc(o.ad)}" data-yedek>`;
+    if (o.tur === 'video') return `<video src="${url(o.url)}" controls preload="metadata" data-yedek></video>`;
+    if (o.tur === 'ses') return `<div class="w-oyok"><span class="kk">${ik('wave')}</span><b class="mono">${esc(o.ad)}</b><audio src="${url(o.url)}" controls preload="metadata"></audio></div>`;
+    if (o.tur === 'pdf') return `<iframe src="${url(o.url)}" title="${esc(o.ad)}"></iframe>`;
     if (o.tur === 'metin') return `<pre class="mono">${esc(o.metin)}${o.kesik ? '\n…' : ''}</pre>`;
     return yedek;
   }
@@ -166,9 +167,9 @@
     onceOdak = document.activeElement;
     ort = document.createElement('div');
     ort.className = 'w-ort';
-    ort.innerHTML = `<div class="w-onz" role="dialog" aria-modal="true" aria-label="${esc(o.ad)}" data-tur="${o.tur}">
+    ort.innerHTML = `<div class="w-onz" role="dialog" aria-modal="true" aria-label="${esc(o.ad)}" data-tur="${esc(o.tur)}">
       <div class="w-ob"><span class="kk">${ik(turIk(o.ad))}</span><div class="metin"><div class="m1 mono" title="${esc(o.ad)}">${esc(o.ad)}</div>
-        <div class="m2 mono">${boyut(o.boy)} · ${once(o.zaman, Date.now() / 1000)} · ${esc(o.yer)}</div></div>
+        <div class="m2 mono">${boyut(o.boy)} · ${esc(once(o.zaman, Date.now() / 1000))} · ${esc(o.yer)}</div></div>
         <button class="hapd yuv" data-kapat aria-label="Kapat">${ik('x')}</button></div>
       <div class="w-og">${medya(o)}</div>
       <div class="w-oa">${sec(o.yon).map(([n, s, ad]) => `<button class="hapd${n === 'ac' ? ' ana' : ''}${SON.has(n) ? ' w-sil' : ''}" data-o="${n}"${o.tur === 'yok' && !SON.has(n) ? ' disabled' : ''}>${ik(s)}<span>${ad}</span></button>`).join('')}</div>
