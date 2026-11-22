@@ -152,9 +152,19 @@ private struct Vizor: View {
     }
 }
 
-// PC yokken tek dokunuşla Bağlantı tanısı (Ekran ve Kamera sekmeleri).
+// PC yokken tek dokunuşla Bağlantı tanısı (Ekran ve Kamera sekmeleri); eşleşme yoksa QR.
 struct PCYokSerit: View {
+    @EnvironmentObject private var esles: EslesDurumu
+
     var body: some View {
+        if esles.hazir == nil {
+            EslesDugmesi()
+        } else {
+            tani
+        }
+    }
+
+    private var tani: some View {
         NavigationLink(value: Yol.tani) {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.circle").foregroundStyle(T.kirmizi)
@@ -173,11 +183,20 @@ struct PCYokSerit: View {
     }
 }
 
-// PC sekmesinin boş durumu: yeniden ara + tanı.
+// PC sekmesinin boş durumu: yeniden ara + tanı (eşleşme yoksa EslesYok).
 struct PCYok: View {
     let ara: () -> Void
+    @EnvironmentObject private var esles: EslesDurumu
 
     var body: some View {
+        if esles.hazir == nil {
+            EslesYok()
+        } else {
+            bos
+        }
+    }
+
+    private var bos: some View {
         ContentUnavailableView {
             Label("PC yok", systemImage: "desktopcomputer")
         } description: {

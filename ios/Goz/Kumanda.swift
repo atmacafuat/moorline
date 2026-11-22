@@ -7,6 +7,7 @@ struct KumandaEkrani: View {
     @ObservedObject var bulucu: Bulucu
     @ObservedObject var k: Kumanda
     let araniyor: Bool
+    @EnvironmentObject private var esles: EslesDurumu
     @State private var vurus = 0
     @Environment(\.accessibilityReduceMotion) private var az
     @Environment(\.openURL) private var url
@@ -27,7 +28,7 @@ struct KumandaEkrani: View {
                 .padding(.bottom, 24)
             }
             .zeminli()
-            .navigationTitle(bulucu.taban == nil ? "PC" : (k.durum?.ad ?? k.eslesme?.ad ?? bulucu.ad ?? "PC"))
+            .navigationTitle(bulucu.taban == nil ? "PC" : (k.durum?.ad ?? esles.kayit?.ad ?? bulucu.ad ?? "PC"))
             .navigationSubtitle(bulucu.taban == nil ? "Bağlı değil" : (k.gecikme.map { "Wi-Fi · \($0) ms" } ?? "Wi-Fi"))
             .refreshable {
                 if bulucu.taban == nil {
@@ -51,17 +52,29 @@ struct KumandaEkrani: View {
     }
 
     @ViewBuilder private var dal: some View {
-        if bulucu.taban != nil && k.eslesme == nil {
-            EslesmeEkrani(k: k, ad: bulucu.ad ?? "PC").padding(.top, 28)
+        if esles.hazir == nil {
+            EslesYok().padding(.top, 24)
         } else if bulucu.taban == nil {
             if araniyor {
                 Halka().frame(maxWidth: .infinity).padding(.vertical, 40)
             } else {
                 PCYok { bulucu.yeniden() }.padding(.top, 24)
             }
+        } else if let d = k.durum, d.eylemler.isEmpty, d.ses == nil {
+            izinYok.padding(.top, 24)
         } else {
             ana
         }
+    }
+
+    // §6.3: yeni cihazda tüm izinler kapalı; PC kullanıcısı Helm'de açar.
+    private var izinYok: some View {
+        ContentUnavailableView {
+            Label("İzin yok", systemImage: "lock")
+        } description: {
+            Text("Helm › Göz › Ayarlar").font(F.kod)
+        }
+        .foregroundStyle(T.gumus)
     }
 
     @ViewBuilder private var ana: some View {
@@ -268,9 +281,9 @@ struct KumandaYasami: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: etkin) {
-                // Görünmezken ağ yok: bulucu durur, istek atılmaz.
-                guard etkin else { bulucu.durdur(); return }
-                bulucu.basla()
+                // Görünmezken istek atılmaz. Bulucu Göz'le ortak (v2: tek uç), burada durdurulmaz.
+                guard etkin else { return }
+                k.taban = bulucu.taban
                 if bulucu.taban != nil { await k.yenile() }
                 araniyor = true
                 _ = await bulucu.bekle(3)
@@ -370,123 +383,6 @@ struct GucDugme: View {
     }
 }
 
-// MARK: Eşleşme
-
-struct EslesmeEkrani: View {
-    @ObservedObject var k: Kumanda
-    let ad: String
-    @State private var kod = ""
-    @State private var hata = 0
-    @State private var vurus = 0
-    @State private var gonderiyor = false
-    @State private var kayma: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var az
-
-    private let tuslar = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "sil"]
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Image(systemName: "desktopcomputer")
-                .font(.system(size: 40, weight: .light))
-                .foregroundStyle(T.murekkep)
-                .frame(width: 96, height: 96)
-                .background(T.yuzey, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            Text(ad)
-                .font(F.baslik).foregroundStyle(T.murekkep)
-                .lineLimit(1).minimumScaleFactor(0.5)
-                .padding(.top, 24).padding(.horizontal, 20)
-                .accessibilityAddTraits(.isHeader)
-            Text("PC ekranındaki kod")
-                .font(F.alt)
-                .foregroundStyle(T.gumus)
-                .padding(.top, 6)
-            HStack(spacing: 16) {
-                HStack(spacing: 6) { ForEach(0..<3, id: \.self) { kutu($0) } }
-                HStack(spacing: 6) { ForEach(3..<6, id: \.self) { kutu($0) } }
-            }
-            .offset(x: kayma)
-            .padding(.top, 30)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Kod")
-            .accessibilityValue("\(kod.count) / 6")
-            ZStack { if gonderiyor { Halka() } }.frame(height: 18).padding(.top, 20)   // yer sabit, tuşlar kaymaz
-            tusTakimi.padding(.top, 12)
-        }
-        .frame(maxWidth: .infinity)
-        .sensoryFeedback(.impact(weight: .light), trigger: vurus)
-        .sensoryFeedback(.error, trigger: hata)
-    }
-
-    private func kutu(_ i: Int) -> some View {
-        let r = Array(kod)
-        return Text(i < r.count ? String(r[i]) : "")
-            .font(F.mono(28, .title, orta: true))
-            .foregroundStyle(T.murekkep)
-            .frame(width: 42, height: 56)
-            .background(T.yuzey, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay {
-                if i == r.count && !gonderiyor {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(T.kirmizi, lineWidth: 2)
-                }
-            }
-    }
-
-    private var tusTakimi: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-            ForEach(tuslar, id: \.self) { t in
-                if t.isEmpty {
-                    Color.clear.frame(height: 52)
-                } else {
-                    Button { bas(t) } label: {
-                        Group {
-                            if t == "sil" {
-                                Image(systemName: "delete.left").font(.system(size: 22))
-                            } else {
-                                Text(t).font(F.mono(22, .title2))
-                            }
-                        }
-                        .foregroundStyle(T.murekkep)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 52)
-                        .background(t == "sil" ? Color.clear : T.yuzey, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(Bas())
-                    .disabled(gonderiyor)
-                    .accessibilityLabel(t == "sil" ? "Sil" : t)
-                }
-            }
-        }
-        .padding(.horizontal, 10).padding(.vertical, 10)
-        .glassEffect(.regular, in: .rect(cornerRadius: 30))
-    }
-
-    private func bas(_ t: String) {
-        guard !gonderiyor else { return }
-        vurus += 1
-        if t == "sil" {
-            if !kod.isEmpty { kod.removeLast() }
-            return
-        }
-        guard kod.count < 6 else { return }
-        kod.append(t)
-        guard kod.count == 6 else { return }
-        gonderiyor = true
-        Task {
-            let ok = await k.eslestir(kod)
-            gonderiyor = false
-            guard !ok else { return }
-            kod = ""
-            hata += 1
-            guard !az else { return }
-            for x: CGFloat in [10, -8, 6, -4, 0] {
-                withAnimation(.linear(duration: 0.06)) { kayma = x }
-                try? await Task.sleep(for: .milliseconds(60))
-            }
-        }
-    }
-}
-
 // MARK: Tanı (bağlantı)
 
 // Ayarlar › Bağlantı tanısı (ve PC yokken sekmelerdeki kestirme) bu sayfayı iter.
@@ -519,6 +415,11 @@ struct TaniEkrani: View {
             }
             Section("Son istek") {
                 Text(k.sonIstek ?? "—").font(F.kod)
+            }
+            Section("TLS") {
+                Label(Sabitleyici.uyumsuz ?? "—", systemImage: "lock.trianglebadge.exclamationmark")
+                    .font(F.kod)
+                    .accessibilityLabel("Kimlik uyuşmayan adres")
             }
         }
         .zeminli()

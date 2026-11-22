@@ -48,7 +48,7 @@ final class WakeGunluk: ObservableObject {
     @Published private(set) var kayitlar: [WakeKayit] = []
     @Published private(set) var canli: [WakeCanli] = []
     @Published private(set) var sirada: [WakeSiraOge] = []
-    // Son /wake/kuyruk yanıtı: 200 hazır, 403 eşleşme yok, 503 PC'de Wake kapalı, nil ulaşılamadı.
+    // Son /wake/kuyruk yanıtı: 200 hazır, 401/403 eşleşme yok / onay bekliyor, 503 PC'de Wake kapalı, nil ulaşılamadı.
     @Published var erisim: Int?
 
     private static var yer: URL {
@@ -294,7 +294,7 @@ struct WakeEkrani: View {
     private var durumMetni: String {
         if !pcVar { return "PC yok" }
         let e = Demo.acik ? 200 : g.erisim
-        if e == 403 { return "eşleşme yok" }
+        if e == 401 || e == 403 { return "eşleşme yok" }
         if e == 503 { return "ağ kapalı" }
         let h = g.canli.first?.hiz ?? g.kayitlar.first(where: { $0.hiz != nil })?.hiz
         return h.map { "bağlı · " + WakeBicim.hiz($0) } ?? "bağlı"

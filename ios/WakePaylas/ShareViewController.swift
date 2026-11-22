@@ -2,7 +2,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 // Paylaş › Wake: seçilenleri olduğu gibi (dönüştürmeden) PC'nin İndirilenler\Wake klasörüne yollar.
-// PC adresi uygulamanın son bulduğu Göz adresi (Kopru.pc), port 8791. Dosyadan akışla gider (belleğe alınmaz).
+// PC adresi eşleşmedeki (Keychain, app group) son Göz adresi, sabitlenmiş TLS 8787. Dosyadan akışla gider (belleğe alınmaz).
 // Klasör paylaşılırsa içindeki dosyalar yapısıyla (X-Klasor) gider. PC'ye ulaşılamazsa WakeSira'ya bırakır ("Sırada"),
 // uygulama PC'yi bulunca aynı X-Id ile yollar; 60 MB üstü sıraya sığmaz → "PC yok".
 final class ShareViewController: UIViewController {
@@ -53,12 +53,13 @@ final class ShareViewController: UIViewController {
         }
         guard !parcalar.isEmpty else { return await bitir("exclamationmark.triangle.fill", .systemOrange, "Dosya yok") }
 
-        guard let s = Kopru.pc.string, let goz = URL(string: s), let taban = Wake.taban(goz) else {
+        guard Kasa.kayit?.onay == true else { return await bitir("lock.fill", .systemOrange, "Eşleşme yok") }
+        guard let goz = Kasa.pcURL, let taban = Wake.taban(goz) else {
             return await sirala(parcalar)
         }
         switch await Wake.durum(taban) {
         case 200?: break
-        case 403?: return await bitir("lock.fill", .systemOrange, "Eşleşme yok")
+        case 401?, 403?: return await bitir("lock.fill", .systemOrange, "Eşleşme yok")
         default: return await sirala(parcalar)
         }
 

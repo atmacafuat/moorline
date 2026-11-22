@@ -45,6 +45,15 @@ final class Bulucu: ObservableObject {
         }
         tarayici = b
         b.start(queue: .main)
+        kayitDene()
+    }
+
+    // Bonjour duyurusu gelmese de eşleşmedeki son adresler denenir (QR'daki h listesi + son çalışan).
+    private func kayitDene() {
+        guard taban == nil, Kasa.kayit?.onay == true else { return }
+        nesil += 1
+        let n = nesil
+        Task { await cozVeDene(n, [], nil) }
     }
 
     func durdur() {
@@ -60,7 +69,9 @@ final class Bulucu: ObservableObject {
     private func sonuc(_ eps: [NWEndpoint]) {
         guard !eps.isEmpty else {
             nesil += 1
-            taban = nil; ad = nil; gorulen = []; servisler = []; baglanti?.cancel(); return
+            taban = nil; ad = nil; gorulen = []; servisler = []; baglanti?.cancel()
+            kayitDene()
+            return
         }
         if eps == gorulen { return }
         gorulen = eps
@@ -74,9 +85,12 @@ final class Bulucu: ObservableObject {
         Task { await cozVeDene(n, adlar, eps[0]) }
     }
 
-    // Tüm servislerin tüm IPv4 adresleri sırayla denenir (son çalışan önce, 169.254 en sona); ilk HTTP yanıtı veren kazanır.
+    // Tüm servislerin tüm IPv4 adresleri + eşleşmedeki adresler sırayla denenir (son çalışan önce, 169.254 en sona);
+    // sabitlenmiş TLS'i geçip yanıt veren kazanır. Bonjour doğrulanmamıştır: aday yalnız sabit eşleşirse kabul edilir.
     // USB takılıyken PC 172.20.10.x'te iki adres duyurur; yanıtsız olan atlanır, tek adrese kilitlenilmez.
-    private func cozVeDene(_ n: Int, _ adlar: [(String, String, String)], _ ilk: NWEndpoint) async {
+    private func cozVeDene(_ n: Int, _ adlar: [(String, String, String)], _ ilk: NWEndpoint?) async {
+        // Onaylı eşleşme yoksa sabit de yok: hiçbir adrese istek gitmez.
+        guard Demo.acik || Kasa.kayit?.onay == true else { return }
         var adaylar: [String] = []
         for (isim, t, alan) in adlar {
             let c = Cozucu(isim, t, alan)
@@ -86,8 +100,9 @@ final class Bulucu: ObservableObject {
             guard n == nesil else { return }
         }
         cozucular = []
-        if adaylar.isEmpty, let a = await nwCoz(ilk) { adaylar = [a] }   // NetService boş döndüyse eski yol
+        if adaylar.isEmpty, let ilk, let a = await nwCoz(ilk) { adaylar = [a] }   // NetService boş döndüyse eski yol
         guard n == nesil else { return }
+        for a in Kasa.kayit?.hosts ?? [] where !adaylar.contains(a) { adaylar.append(a) }
         let son = UserDefaults.standard.string(forKey: sonAnahtar)
         let yerel = { (a: String) in a.hasPrefix("169.254.") }
         let sirali = adaylar.filter { $0 == son }
@@ -97,7 +112,7 @@ final class Bulucu: ObservableObject {
         var liste: [Deneme] = []
         denemeler = []
         for a in sirali {
-            guard let u = URL(string: "http://\(a)") else { continue }
+            guard let u = URL(string: "https://\(a)") else { continue }
             let (yanit, metin) = await dene(u)
             guard n == nesil else { return }
             var kabul = false
@@ -105,17 +120,18 @@ final class Bulucu: ObservableObject {
                 guard n == nesil else { return }
                 taban = u; ad = isim; kabul = true
                 UserDefaults.standard.set(a, forKey: sonAnahtar)
+                Kasa.adres(a)
             }
             liste.append(Deneme(adres: a, sonuc: metin, ok: kabul))
             denemeler = liste
             if kabul { return }
         }
         // Hiçbiri yanıt vermedi: eski taban da bu adreslerdense bırakılır; bir sonraki duyuru/yenilemede yeniden denenir.
-        if let t = taban, sirali.contains(where: { "http://\($0)" == t.absoluteString }) { taban = nil; ad = nil }
+        if let t = taban, sirali.contains(where: { "https://\($0)" == t.absoluteString }) { taban = nil; ad = nil }
         gorulen = []
     }
 
-    // Herhangi bir HTTP yanıtı (401 dahil) = adres erişilebilir.
+    // Herhangi bir HTTP yanıtı (401 dahil) = adres erişilebilir; sabit uyuşmazsa TLS kesilir (URLError -999 → "kimlik").
     private func dene(_ u: URL) async -> (Bool, String) {
         var r = Gonderici.istek("durum", u)
         r.timeoutInterval = 3
@@ -128,7 +144,7 @@ final class Bulucu: ObservableObject {
             yanit = kod > 0
             metin = "HTTP \(kod)"
         } catch let e as URLError {
-            metin = "URLError \(e.code.rawValue)"
+            metin = e.code == .cancelled ? "TLS kimlik" : "URLError \(e.code.rawValue)"
         } catch {
             metin = "hata"
         }

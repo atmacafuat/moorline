@@ -50,20 +50,17 @@ extension View {
 struct AyarlarEkrani: View {
     @EnvironmentObject private var depo: Depo
     @EnvironmentObject private var model: Model
-    @EnvironmentObject private var k: Kumanda
+    @EnvironmentObject private var esles: EslesDurumu
     @State private var o: Yer.Olcum?
     @State private var sor = false
+    @State private var kaldirSor = false
     @State private var temizlendi = 0
 
     var body: some View {
         List {
             Section("PC ve eşleşme") {
                 pcSatiri
-                LabeledContent {
-                    Text(k.eslesme?.ad ?? "Yok").lineLimit(1)
-                } label: {
-                    Label("Eşleşme", systemImage: "key")
-                }
+                eslesmeSatiri
                 Toggle(isOn: $model.tasarruf) {
                     Label("Veri tasarrufu", systemImage: "leaf")
                 }
@@ -131,6 +128,30 @@ struct AyarlarEkrani: View {
             Text("Sıradakiler kalır. PC bağlıyken kareler yeniden iner.")
         }
         .sensoryFeedback(.success, trigger: temizlendi)
+        .confirmationDialog("Eşleşme kaldırılsın mı?", isPresented: $kaldirSor, titleVisibility: .visible) {
+            Button("Kaldır", role: .destructive) { esles.kaldir() }
+        } message: {
+            Text("Yeniden eşleşmek için PC'deki QR.")
+        }
+    }
+
+    // Eşleşme: yoksa QR, varsa PC adı + kaldır.
+    @ViewBuilder private var eslesmeSatiri: some View {
+        if let e = esles.kayit {
+            Button(role: .destructive) { kaldirSor = true } label: {
+                LabeledContent {
+                    Text(e.onay ? e.ad : "Onay bekliyor").lineLimit(1)
+                } label: {
+                    Label("Eşleşmeyi kaldır", systemImage: "key.slash")
+                        .foregroundStyle(T.kirmizi)
+                }
+            }
+            .disabled(Demo.acik)
+        } else {
+            Button { esles.acik = true } label: {
+                Label("Eşleştir", systemImage: "qrcode.viewfinder")
+            }
+        }
     }
 
     // Bağlı PC: ad + adres; yokken son görülme. Canlı bağlantı tek kırmızı nokta.

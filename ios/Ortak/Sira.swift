@@ -50,16 +50,6 @@ enum Sira {
     static var json: URL { kok.appendingPathComponent("sira.json") }
     static func dosyaURL(_ ad: String) -> URL { kok.appendingPathComponent(ad) }
 
-    // Uygulama ve uzantı PC'ye aynı kimlikle gitmeli; grup yoksa kimlik panoda ortak tutulur.
-    static var cihaz: String {
-        if !grupVar, let s = Kopru.kimlik.string, !s.isEmpty { return s }
-        let u = kok.appendingPathComponent("cihaz.txt")
-        var s = (try? String(contentsOf: u, encoding: .utf8)) ?? ""
-        if s.isEmpty { s = UUID().uuidString; try? s.write(to: u, atomically: true, encoding: .utf8) }
-        if !grupVar { Kopru.kimlik.string = s }
-        return s
-    }
-
     private static func coz(_ u: URL) -> [Oge] {
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .secondsSince1970
         guard let d = try? Data(contentsOf: u) else { return [] }
@@ -144,9 +134,6 @@ enum Sira {
 // Adlandırılmış pano aynı ekip kimliğiyle imzalı uygulamalar arasında paylaşılır, izin sormaz.
 enum Kopru {
     static let sira = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.sira"), create: true)!
-    static let kimlik = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.cihaz"), create: true)!
-    // Uygulamanın son bulduğu PC adresi; uzantı aramadan doğrudan buna yollar.
-    static let pc = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.pc"), create: true)!
     // Veri tasarrufu: açıkken hiçbir şey kendiliğinden gitmez, yalnız Gönder'e basınca.
     private static let ayar = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.ayar"), create: true)!
     static var tasarruf: Bool {

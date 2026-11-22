@@ -63,10 +63,6 @@ struct OdakConnectView: View {
 
     private var dugmeler: some View {
         HStack(spacing: 12) {
-            OdakSecimDugmesi(icon: "wifi", title: "Wi-Fi", on: cam.wifi) {
-                streamer.set(key: "wifi_enabled", value: NSNumber(value: !cam.wifi))
-            }
-            .accessibilityLabel("Wi-Fi ile bağlan")
             OdakSecimDugmesi(icon: "viewfinder", title: "Kadraj") {
                 streamer.setPreviewOnly(true)
             }

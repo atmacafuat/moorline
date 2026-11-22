@@ -35,17 +35,16 @@ targets:
         CFBundleLocalizations:
           - tr
         UIRequiresFullScreen: true
-        NSLocalNetworkUsageDescription: "Helm, yerel ağdaki bilgisayarına paylaştıklarını gönderir, onu uzaktan yönetir ve telefonu ikinci ekran ya da kamera olarak bağlar."
+        NSLocalNetworkUsageDescription: "Helm, yerel ağdaki eşleştirdiğin bilgisayarına paylaştıklarını gönderir ve onu uzaktan yönetir."
         NSPhotoLibraryAddUsageDescription: "Helm, bilgisayardan Wake ile gönderdiğin fotoğraf ve videoları Fotoğraflar'a ekler."
         NSPhotoLibraryUsageDescription: "Helm, Wake ile gelen fotoğraf ve videoları Fotoğraflar'a ekler ve uygulamada önizlemen için açar."
         # Wake: PC'den gelen dosyalar Dosyalar › Helm › Wake'te görünür
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        NSCameraUsageDescription: "Helm, telefonu USB ya da Wi-Fi ile bilgisayarına kamera olarak bağlamak için kamerayı kullanır."
+        NSCameraUsageDescription: "Helm, bilgisayarındaki eşleştirme QR kodunu okumak ve telefonu USB ile bilgisayarına kamera olarak bağlamak için kamerayı kullanır."
+        # v2: yalnız Göz ucu (Kumanda onun içinden); Flux/Odak Wi-Fi kapalı, USB yerel döngüden.
         NSBonjourServices:
           - _goz._tcp
-          - _kumanda._tcp
-          - _flux._tcp
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UILaunchScreen: {}

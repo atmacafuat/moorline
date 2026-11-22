@@ -1,18 +1,20 @@
 import Foundation
 
 enum Gonderici {
-    static let oturum: URLSession = {
-        let c = URLSessionConfiguration.default
+    // Sabitlenmiş TLS (Sabitleyici); yanıtlar Kasa.denetle'den geçer.
+    static let oturum: Oturum = {
+        let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 60
         c.timeoutIntervalForResource = 3600
         c.urlCache = nil  // telefonda ağ önbelleği yok; kareler Kareler.dizin'e yazılır
         c.requestCachePolicy = .reloadIgnoringLocalCacheData
-        return URLSession(configuration: c)
+        return Oturum(s: Sabitleyici.oturum(c))
     }()
 
+    // Her istek eşleşme jetonuyla (PROTOCOL-V2 §5). Kayıt yoksa başlıksız; sabit de yok, bağlantı kurulmaz.
     static func istek(_ yol: String, _ taban: URL) -> URLRequest {
         var r = URLRequest(url: taban.appendingPathComponent(yol))
-        r.setValue(Sira.cihaz, forHTTPHeaderField: "X-Cihaz")
+        if let j = Kasa.kayit?.jeton { r.setValue("Bearer \(j)", forHTTPHeaderField: "Authorization") }
         return r
     }
 
@@ -231,10 +233,13 @@ enum Gonderici {
 }
 
 // Ön plan yüklemesinde ilerleme: en çok yarım saniyede bir sıraya yazılır.
-private final class Ilerleme: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+private final class Ilerleme: Sabitleyici {
     let id: String, bas: Int64
     private var son = Date()
-    init(_ id: String, _ bas: Int64) { self.id = id; self.bas = bas }
+    init(_ id: String, _ bas: Int64) {
+        self.id = id; self.bas = bas
+        super.init(pin: nil)
+    }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData _: Int64,
                     totalBytesSent: Int64, totalBytesExpectedToSend _: Int64) {
@@ -247,7 +252,7 @@ private final class Ilerleme: NSObject, URLSessionTaskDelegate, @unchecked Senda
 // Arka plan oturumu (video). iOS yüklemeyi uygulama askıya alınsa, kilitlense, eklenti kapansa da sürdürür;
 // bitince delege öğeyi "gitti" yapar. Eklenti bittiğinde olaylar uygulamaya gelir (GozApp: handleEventsForBackgroundURLSession).
 // App Group yoksa (ücretsiz imza; eklenti ortak klasörü göremez) hiç kullanılmaz: video ön planda eski yoldan gider.
-final class Arka: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+final class Arka: Sabitleyici {
     static let acik = Sira.grupVar
     // Uygulama ile eklenti aynı kimliği aynı anda açmasın diye ayrı kimlik.
     static let kimlik = "\(Kimlik.onek).goz.arka" + (Bundle.main.bundlePath.hasSuffix(".appex") ? ".paylas" : "")
@@ -267,7 +272,7 @@ final class Arka: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         c.isDiscretionary = false
         c.httpMaximumConnectionsPerHost = 1   // video tek akış
         c.timeoutIntervalForResource = 6 * 3600
-        let s = URLSession(configuration: c, delegate: self, delegateQueue: nil)
+        let s = Sabitleyici.oturum(c, self)   // arka plan oturumunda da sabit doğrulanır
         oturumlar[id] = s
         return s
     }

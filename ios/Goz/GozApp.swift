@@ -13,6 +13,7 @@ struct GozApp: App {
 final class Temsilci: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         F.gorunumKur()
+        Goc.v2()
         if Arka.acik, !Demo.acik { Arka.ortak.askiya(false) }   // önceki süreçten kalan görevlerin olayları gelsin; akışta kapanmışsa sürsün
         return true
     }
@@ -104,9 +105,9 @@ struct Ana: View {
         if Demo.acik { Demo.doldur(d) }
         return d
     }()
-    // PC kumandası Ana'da yaşar: tanı her sekmeden (Ayarlar) açılabilir.
-    @StateObject private var pcBulucu = Bulucu(tur: "_kumanda._tcp", dogrula: { _, ad in ad })
+    // PC kumandası Ana'da yaşar; v2'de Göz ucundan gider (aynı bulucu).
     @StateObject private var kumanda = Kumanda()
+    @StateObject private var esles = EslesDurumu()
     @ObservedObject private var wake = WakeGunluk.ortak
     // Ekran görüntüsü kapısı: -ekran bugun | incelemeler | detay | kesif | profil | ayarlar | depolama | tani |
     // pc | ekran | ikinciekran | kamerasekme | kamera | wake | ara
@@ -124,11 +125,18 @@ struct Ana: View {
 
     var body: some View {
         kapakli
-            .modifier(KumandaYasami(bulucu: pcBulucu, k: kumanda, etkin: pcEtkin, araniyor: $pcAraniyor))
+            .modifier(KumandaYasami(bulucu: bulucu, k: kumanda, etkin: pcEtkin, araniyor: $pcAraniyor))
             .environmentObject(depo)
             .environmentObject(model)
             .environmentObject(kumanda)
-            .environment(\.pcTani, PCTani(bulucu: pcBulucu, acik: $taniAcik))
+            .environmentObject(esles)
+            .environment(\.pcTani, PCTani(bulucu: bulucu, acik: $taniAcik))
+            .sheet(isPresented: $esles.acik) { EslesSayfasi(esles: esles).font(F.govde) }
+            // Eşleşme onaylandı / kaldırıldı / PC iptal etti: eski adres bırakılır, keşif baştan.
+            .onChange(of: esles.hazir) { _, h in
+                if h == nil { bulucu.taban = nil; bulucu.ad = nil }
+                if !model.akisAcik { bulucu.yeniden() }
+            }
             .task {
                 if !model.akisAcik { bulucu.basla() }
                 model.yukle()
@@ -139,6 +147,7 @@ struct Ana: View {
                 }
             }
             .onChange(of: faz) { _, y in
+                if y == .active { Kasa.tazele(); esles.tazele() }   // uzantı jetonu iptal görmüş olabilir
                 if y == .active, !model.akisAcik {
                     bulucu.yeniden(); model.yukle()
                     Task { await model.otomatik(bulucu.taban) }
@@ -148,7 +157,6 @@ struct Ana: View {
             .onChange(of: bulucu.taban) { _, t in
                 depo.taban = t
                 depo.pcAd = bulucu.ad
-                if let t, !Demo.acik { Kopru.pc.string = t.absoluteString }
                 guard !model.akisAcik else { return }
                 Task { await model.otomatik(t) }
                 Task { await depo.yenile(); await depo.canliYenile() }

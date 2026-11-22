@@ -1095,8 +1095,10 @@ final class OdakStreamer: NSObject, ObservableObject, AVCaptureVideoDataOutputSa
             pushFx()
             checkThermal()
         case "wifi_enabled":
+            // v1 güvenlik: Wi-Fi kapalı (SECURITY-DECISIONS 7), yalnız USB; açma isteği reddedilir.
             guard let on = (v as? NSNumber)?.boolValue else { sendError("wifi_enabled: bool"); return }
-            setWifi(on)
+            if on { sendError("wifi kapalı"); return }
+            setWifi(false)
         default:
             sendError("bilinmeyen anahtar: \(key)")
         }

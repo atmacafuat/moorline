@@ -280,11 +280,12 @@ final class FluxSession: ObservableObject {
         tcp.noDelay = true
         let p = NWParameters(tls: nil, tcp: tcp)
         p.allowLocalEndpointReuse = true
-        guard let l = try? NWListener(using: p, on: 5200) else {
+        // v1 güvenlik: Wi-Fi kapalı (SECURITY-DECISIONS 7). Yalnız yerel döngü (USB/usbmux), Bonjour yayını yok.
+        p.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: 5200)
+        guard let l = try? NWListener(using: p) else {
             yenidenDene()
             return
         }
-        l.service = NWListener.Service(type: "_flux._tcp")
         l.newConnectionHandler = { [weak self] c in self?.yeni(c) }
         l.stateUpdateHandler = { [weak self, weak l] st in
             switch st {
@@ -322,7 +323,7 @@ final class FluxSession: ObservableObject {
     }
 
     private func yeni(_ c: NWConnection) {
-        if !calisiyor || CACurrentMediaTime() < reddet {
+        if !calisiyor || CACurrentMediaTime() < reddet || !FluxSession.loopback(c.endpoint) {
             c.cancel()
             return
         }

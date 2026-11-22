@@ -2,17 +2,11 @@ import Foundation
 import UIKit
 
 // Wake (ham dosya aktarımı) uygulama ile Wake uzantısının ortak parçası. PC tarafı goz/helm/wake.py:
-// Göz'ün bulduğu adresin 8791 portu, kimlik Göz eşleşmesi (X-Cihaz). Göz'ün inceleme sırasıyla hiç karışmaz.
+// v2: Göz'ün sabitlenmiş TLS ucu (8787, /wake/...), kimlik Göz eşleşmesinin jetonu. Göz'ün inceleme sırasıyla hiç karışmaz.
 enum Wake {
-    static let port = 8791
-
-    // Göz tabanı (http://ip:8787) → Wake tabanı (http://ip:8791/).
+    // Wake Göz ucunda: taban aynı (https://ip:8787).
     static func taban(_ goz: URL) -> URL? {
-        guard var c = URLComponents(url: goz, resolvingAgainstBaseURL: false) else { return nil }
-        c.port = port
-        c.path = "/"
-        c.query = nil
-        return c.url
+        goz.scheme == "https" ? goz : nil
     }
 
     // Yalnız ASCII: başlığa ham "ş" girmesin (Gonderici.ogeIstegi ile aynı kural).
@@ -21,7 +15,7 @@ enum Wake {
         return ad.addingPercentEncoding(withAllowedCharacters: izin) ?? "dosya"
     }
 
-    // PC Wake'e açık mı: 200 hazır, 403 eşleşme yok, 503 PC ağı kapalı, nil ulaşılamıyor.
+    // PC Wake'e açık mı: 200 hazır, 401 eşleşme iptal, 403 PC'de onay bekliyor, 503 PC ağı kapalı, nil ulaşılamıyor.
     static func durum(_ taban: URL) async -> Int? {
         var r = Gonderici.istek("wake/durum", taban)
         r.timeoutInterval = 3
@@ -126,10 +120,13 @@ enum WakeSira {
 }
 
 // Yükleme ilerlemesi ana iş parçacığına (en çok 10 kez/sn). Uzantı ve Wake ekranı ortak.
-final class WakeIlerleme: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+final class WakeIlerleme: Sabitleyici {
     private let f: @MainActor (Int64) -> Void
     private var son = Date.distantPast
-    init(_ f: @escaping @MainActor (Int64) -> Void) { self.f = f }
+    init(_ f: @escaping @MainActor (Int64) -> Void) {
+        self.f = f
+        super.init(pin: nil)
+    }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData _: Int64,
                     totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {

@@ -79,10 +79,10 @@ final class ShareViewController: UIViewController {
         }
         alt.text = ozet(eklenen)
 
-        // Arama yok: uygulamanın hatırladığı PC adresine en çok ~2 sn dene; gidemeyen sırada kalır,
+        // Arama yok: eşleşmedeki (Keychain, app group) son PC adresine en çok ~2 sn dene; gidemeyen sırada kalır,
         // uygulama açılınca gider. Video App Group varsa arka plan oturumuna verilir (eklenti kapanınca iOS bitirir),
         // yoksa uygulamaya kalır.
-        if !Kopru.tasarruf, let s = Kopru.pc.string, let t = URL(string: s) {
+        if !Kopru.tasarruf, let t = Kasa.pcURL {
             await withTaskGroup(of: Void.self) { g in
                 g.addTask { await Gonderici.gonder(taban: t, videoDahil: Arka.acik) }
                 g.addTask { try? await Task.sleep(nanoseconds: 2_000_000_000) }

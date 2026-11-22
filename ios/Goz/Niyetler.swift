@@ -79,9 +79,9 @@ enum Niyet {
         await gonder()
     }
 
-    // Aramadan, uygulamanın hatırladığı PC adresine en çok 8 sn dener; gidemeyen sırada kalır.
+    // Aramadan, eşleşmedeki son PC adresine en çok 8 sn dener; gidemeyen sırada kalır.
     static func gonder() async {
-        guard !Kopru.tasarruf, let s = Kopru.pc.string, let t = URL(string: s) else { return }
+        guard !Kopru.tasarruf, let t = Kasa.pcURL else { return }
         await withTaskGroup(of: Void.self) { g in
             g.addTask { await Gonderici.gonder(taban: t, videoDahil: true) }
             g.addTask { try? await Task.sleep(nanoseconds: 8_000_000_000) }

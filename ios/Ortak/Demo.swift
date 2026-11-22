@@ -10,5 +10,5 @@ enum Demo {
     }
     static var ekran: String { arg("ekran") ?? "bugun" }
     static var durum: String { arg("durum") ?? "normal" }   // normal | bos | pcyok
-    static let taban = URL(string: "http://demo.invalid")!
+    static let taban = URL(string: "https://demo.invalid")!
 }

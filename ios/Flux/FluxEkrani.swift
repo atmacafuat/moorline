@@ -113,19 +113,11 @@ struct FluxEkrani: View {
                     .padding(.top, 28)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .transition(.opacity)
-                if s.izinYok {
-                    Text("Wi-Fi için yerel ağ izni gerekli: Ayarlar › Helm")
-                        .font(F.geist(13, .regular, .subheadline))
-                        .foregroundStyle(FluxTon.ikincil)
-                        .padding(.bottom, 24)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .transition(.opacity)
-                }
             }
             GlassEffectContainer(spacing: 24) {
                 switch evre {
                 case .bekle:
-                    FluxBeklePill(kod: s.kod)
+                    FluxBeklePill()
                         .glassEffect(.regular, in: .capsule)
                         .glassEffectID("kapsul", in: ns)
                         .padding(.leading, 140)
@@ -282,25 +274,12 @@ struct FluxFisIkon: View {
     }
 }
 
+// v1: yalnız kablo (Wi-Fi kodu kaldırıldı).
 struct FluxBeklePill: View {
-    let kod: String
-
     var body: some View {
-        HStack(spacing: 18) {
-            HStack(spacing: 8) {
-                FluxFisIkon()
-                Text("Kablo").font(F.geist(14, .semibold, .subheadline))
-            }
-            Rectangle()
-                .fill(Color.white.opacity(0.25))
-                .frame(width: 0.5, height: 18)
-            HStack(spacing: 8) {
-                Image(systemName: "wifi").font(.system(size: 13, weight: .semibold))
-                Text(verbatim: "\(kod.prefix(3)) \(kod.suffix(3))")
-                    .font(F.mono(15, orta: true))
-                    .tracking(1.2)
-                    .accessibilityLabel("Bağlantı kodu \(kod)")
-            }
+        HStack(spacing: 8) {
+            FluxFisIkon()
+            Text("Kablo").font(F.geist(14, .semibold, .subheadline))
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 20)

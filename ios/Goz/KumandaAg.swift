@@ -1,9 +1,8 @@
 import Foundation
 import CryptoKit
-import Security
 import UIKit
 
-// Kumanda protokolü v1 istemcisi (kumanda/PROTOKOL.md).
+// Kumanda istemcisi, PROTOCOL-V2 §6.3: Göz ucundan (/kumanda/...), jeton + eşleşmedeki Kumanda anahtarıyla HMAC.
 
 struct Eylem: Decodable, Identifiable, Equatable {
     let id: String
@@ -24,41 +23,7 @@ struct PcDurum: Decodable, Equatable {
     var ad: String
     var eylemler: [Eylem]
     var ses: Ses?
-}
-
-struct Eslesme: Codable {
-    let id: String
-    let anahtar: Data
-    let ad: String
-}
-
-// Tek PC: id + anahtar Keychain'de.
-enum Anahtarlik {
-    private static var temel: [String: Any] { [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "\(Kimlik.onek).goz.kumanda",
-        kSecAttrAccount as String: "pc",
-    ] }
-
-    static func oku() -> Eslesme? {
-        var q = temel
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var sonuc: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &sonuc) == errSecSuccess, let d = sonuc as? Data else { return nil }
-        return try? JSONDecoder().decode(Eslesme.self, from: d)
-    }
-
-    static func yaz(_ e: Eslesme) {
-        guard let d = try? JSONEncoder().encode(e) else { return }
-        sil()
-        var q = temel
-        q[kSecValueData as String] = d
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(q as CFDictionary, nil)
-    }
-
-    static func sil() { SecItemDelete(temel as CFDictionary) }
+    var izinler: [String]?
 }
 
 @MainActor
@@ -71,7 +36,6 @@ final class Kumanda: ObservableObject {
     }
 
     @Published var taban: URL?
-    @Published private(set) var eslesme = Demo.acik ? Eslesme(id: "demo", anahtar: Data(), ad: "Bilgisayar") : Anahtarlik.oku()
     @Published private(set) var durum: PcDurum?
     @Published private(set) var bagli = false
     @Published private(set) var gecikme: Int?
@@ -97,7 +61,8 @@ final class Kumanda: ObservableObject {
         calisan.insert(e.id)
         defer { calisan.remove(e.id) }
         guard let c: Cevap = await istek("POST", "calistir", ["id": e.id]), c.durum != "hata" else {
-            goster(e.ad, ok: false); return
+            if kapsul == nil { goster(e.ad, ok: false) }   // izin/kapalı kapsülü kalsın
+            return
         }
         if c.durum == "bekliyor" {
             geriSay(e, c.sure ?? 5)
@@ -110,10 +75,10 @@ final class Kumanda: ObservableObject {
     }
 
     func vazgec() async {
-        guard let id = kapsul?.id else { return }
+        guard kapsul?.id != nil else { return }
         zamanlayici?.cancel()
         kapsul = nil
-        let c: Cevap? = await istek("POST", "vazgec", ["id": id])
+        let c: Cevap? = await istek("POST", "vazgec", [:])
         goster("Vazgeçildi", ok: c?.durum == "iptal")
     }
 
@@ -121,65 +86,48 @@ final class Kumanda: ObservableObject {
         if let s: Ses = await istek("POST", "ses", ["islem": islem]) { durum?.ses = s }
     }
 
-    // true = eşleşti.
-    func eslestir(_ kod: String) async -> Bool {
-        guard let taban else { return false }
-        struct Yanit: Decodable { let id: String; let anahtar: String; let ad: String }
-        var r = URLRequest(url: taban.appendingPathComponent("eslestir"))
-        r.httpMethod = "POST"
-        r.timeoutInterval = 5
-        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = try? JSONSerialization.data(withJSONObject: ["kod": kod, "cihaz": UIDevice.current.name])
-        guard let (d, y) = await yolla(r, "POST /eslestir"),
-              y.statusCode == 200,
-              let j = try? JSONDecoder().decode(Yanit.self, from: d),
-              let a = Data(base64Encoded: j.anahtar) else { return false }
-        let e = Eslesme(id: j.id, anahtar: a, ad: j.ad)
-        Anahtarlik.yaz(e)
-        eslesme = e
-        await yenile()
-        return true
-    }
-
-    private func unut() {
-        Anahtarlik.sil()
-        eslesme = nil
-        durum = nil
-    }
-
-    // İmzalı istek; 200 değilse nil. 401 {"hata":"cihaz"} → anahtar silinir, eşleşmeye dönülür.
+    // İmzalı istek (§6.3); 200 değilse nil. İmza/saat/nonce reddi bir kez yeni nonce'la yeniden denenir.
+    // 401 jeton → Kasa.denetle kaydı siler (yeniden eşleştir); 403 izin / 503 kapalı → kapsül.
     private func istek<C: Decodable>(_ yontem: String, _ yol: String, _ govde: [String: String]? = nil) async -> C? {
-        guard let taban, let e = eslesme else { return nil }
+        guard let taban, let e = Kasa.kayit, e.onay, let anahtar = Data(base64Encoded: e.kumanda) else { return nil }
         let veri = govde.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
-        let zaman = String(Int(Date().timeIntervalSince1970))
-        let nonce = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
-        var imzali = Data("\(yontem)\n/\(yol)\n\(zaman)\n\(nonce)\n".utf8)
-        imzali.append(veri)
-        let imza = HMAC<SHA256>.authenticationCode(for: imzali, using: SymmetricKey(data: e.anahtar))
+        let tamYol = "/kumanda/\(yol)"
+        for deneme in 0..<2 {
+            let zaman = String(Int(Date().timeIntervalSince1970))
+            let nonce = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()   // sistem CSPRNG
+            var imzali = Data("\(yontem)
+\(tamYol)
+\(zaman)
+\(nonce)
+".utf8)
+            imzali.append(veri)
+            let imza = HMAC<SHA256>.authenticationCode(for: imzali, using: SymmetricKey(data: anahtar))
 
-        var r = URLRequest(url: taban.appendingPathComponent(yol))
-        r.httpMethod = yontem
-        r.timeoutInterval = 5
-        r.setValue(e.id, forHTTPHeaderField: "X-Cihaz")
-        r.setValue(zaman, forHTTPHeaderField: "X-Zaman")
-        r.setValue(nonce, forHTTPHeaderField: "X-Nonce")
-        r.setValue(imza.map { String(format: "%02x", $0) }.joined(), forHTTPHeaderField: "X-Imza")
-        if !veri.isEmpty {
-            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            r.httpBody = veri
-        }
+            var r = Gonderici.istek("kumanda/\(yol)", taban)
+            r.httpMethod = yontem
+            r.timeoutInterval = 5
+            r.setValue(zaman, forHTTPHeaderField: "X-Zaman")
+            r.setValue(nonce, forHTTPHeaderField: "X-Nonce")
+            r.setValue(imza.map { String(format: "%02x", $0) }.joined(), forHTTPHeaderField: "X-Imza")
+            if !veri.isEmpty {
+                r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                r.httpBody = veri
+            }
 
-        let t0 = Date()
-        guard let (d, h) = await yolla(r, "\(yontem) /\(yol)") else {
-            bagli = false; kopma += 1; return nil
+            let t0 = Date()
+            guard let (d, h) = await yolla(r, "\(yontem) \(tamYol)") else {
+                bagli = false; kopma += 1; return nil
+            }
+            gecikme = Int(Date().timeIntervalSince(t0) * 1000)
+            bagli = true
+            let hata = (try? JSONDecoder().decode(HataYaniti.self, from: d))?.hata
+            if h.statusCode == 401, deneme == 0, ["zaman", "nonce", "imza", "tekrar"].contains(hata ?? "") { continue }
+            if h.statusCode == 403, hata == "izin" { goster("İzin yok", ok: false) }
+            if h.statusCode == 503, hata == "kapali" { goster("Kapalı", ok: false) }
+            guard h.statusCode == 200 else { return nil }
+            return try? JSONDecoder().decode(C.self, from: d)
         }
-        gecikme = Int(Date().timeIntervalSince(t0) * 1000)
-        bagli = true
-        if h.statusCode == 401, (try? JSONDecoder().decode(HataYaniti.self, from: d))?.hata == "cihaz" {
-            unut(); return nil
-        }
-        guard h.statusCode == 200 else { return nil }
-        return try? JSONDecoder().decode(C.self, from: d)
+        return nil
     }
 
     // İstek + tanı satırı ("GET /durum · HTTP 401 zaman · 23 ms"); ağ hatasında nil.
