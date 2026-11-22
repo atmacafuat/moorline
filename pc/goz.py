@@ -15,21 +15,21 @@ from urllib.parse import unquote
 import surec
 from surec import alt_surec, ayri_ac
 
-KOK = Path(__file__).resolve().parent
+KOK = Path(__file__).resolve().parent  # kod; kullanıcı verisi VERI'de
 # Deneme kipi (`goz.py --deneme` ya da GOZ_DENEME=1): indirme, döküm ve model çağrısı yok; sabit gecikmeli sahte not üretir,
-# git kaydı, Beynim yazımı ve açılış API işleri kapalı. Kopya klasörde ve farklı GOZ_PORT ile çalıştır (Bonjour 8787 dışında kapalı).
+# git kaydı, dışa aktarım ve açılış API işleri kapalı. Veri geçici klasörde; farklı GOZ_PORT ile çalıştır (Bonjour 8787 dışında kapalı).
 DENEME = "--deneme" in sys.argv or bool(os.environ.get("GOZ_DENEME"))
 DENEME_SN = float(os.environ.get("GOZ_DENEME_SN", "1.2"))  # deneme kipinde adım başına bekleme
-ILHAM = KOK / "ilham"
-GELEN = KOK / "gelen"
-PROFIL = KOK / "profil.md"
-ESLESME = KOK / "eslesme.txt"
-ISLENEN = KOK / "islenen.txt"  # işlenmiş öğe id'leri (tekrar önleme)
-GUNLUK = KOK / "sunucu.log"
-ISLER = KOK / "isler.md"     # fikirden işe: proje başlıkları altında maddeler
-OZET = KOK / "ozet"          # haftalık özetler ozet/<tarih>.md
-AYAR = KOK / "ayar.json"     # yerel: API anahtarının ilk görüldüğü gün (anahtarın kendisi değil, kısa özeti)
-PROJELER = ["Shorts fabrikası", "Eskiler", "Göz", "MineDesk", "Flux", "TelKam", "SleeveWide", "Genel"]
+VERI = surec.veri_klasoru()  # %APPDATA%\Moorline (MOORLINE_VERI ezer)
+ILHAM = VERI / "ilham"
+GELEN = VERI / "gelen"
+PROFIL = VERI / "profil.md"
+ESLESME = VERI / "eslesme.txt"
+ISLENEN = VERI / "islenen.txt"  # işlenmiş öğe id'leri (tekrar önleme)
+GUNLUK = VERI / "sunucu.log"
+ISLER = VERI / "isler.md"     # fikirden işe: proje başlıkları altında maddeler
+OZET = VERI / "ozet"          # haftalık özetler ozet/<tarih>.md
+AYAR = VERI / "ayar.json"     # kullanıcı ayarları (kisi()) + anahtarın ilk görüldüğü gün (anahtarın kendisi değil, kısa özeti)
 UZUN_SN = 90  # bundan uzun video: 10 kare + zaman damgalı döküm
 PORT = int(os.environ.get("GOZ_PORT", 8787))
 SINIR = 500 * 1024 * 1024
@@ -45,7 +45,7 @@ ISCI = 3                 # aynı anda en çok 3 gönderi (indirme/döküm/API e�
 AKTIF = [0]              # işlenmekte olan öğe sayısı
 TOPLU: dict = {"yeni": 0}  # sıra boşalınca: örüntüleri bir kez yenile + tek commit
 PROFIL_KILIT = threading.Lock()
-HATALAR = KOK / "hatalar.json"  # kalıcı indirme hataları (yeniden denenmez)
+HATALAR = VERI / "hatalar.json"  # kalıcı indirme hataları (yeniden denenmez)
 TELEFON: dict = {}       # eşleşmiş telefonun son görülmesi: {zaman, ip}
 ESLESME_DEGISTI: list = []  # eşleşme kurulunca/unutulunca çağrılır (Wake sağ tık cihaz listesi)
 OLAYLAR: list[str] = []  # son günlük satırları
@@ -60,7 +60,7 @@ BICIM = "bv*[height<=360]+wa[protocol^=http]/b[height<=360]/wv*+wa/w"
 KUCUK_BICIM = "wv*[height>=144]+wa/w[height<=360]/w"
 KUCUK_SN = 180
 # v10: parti kaydı, sıra denetimi, uygulama içi bildirim
-PARTILER = KOK / "partiler.json"  # son 30 parti (yerel)
+PARTILER = VERI / "partiler.json"  # son 30 parti (yerel)
 PARTI_KILIT = threading.RLock()
 PARTI_ARA = 30            # sn: son gelişten sonra bu sürede gelen öğe aynı partiye girer
 KAYNAKLAR = ("telefon", "chrome", "pc")
@@ -125,7 +125,7 @@ def linki_coz(metin: str) -> str | None:
 
 
 def istek_coz(metin: str) -> str:
-    """Linkin yanına yazılan serbest metin (Fuat'ın notu): link çıkarılınca kalan, en çok 500 karakter."""
+    """Linkin yanına yazılan serbest metin (kullanıcının notu): link çıkarılınca kalan, en çok 500 karakter."""
     return re.sub(r"\s+", " ", re.sub(r"https?://\S+", " ", metin or "")).strip()[:500]
 
 
@@ -304,12 +304,21 @@ FIYAT = {"giris": 2.0, "cikis": 10.0, "okuma": 0.2, "yazma": 2.5}  # $ / 1M toke
 API_DURUM: dict = {"hata": ""}  # pencerede gösterilir: anahtar yok / süresi doldu
 
 
+ANAHTAR_HIZMET = "Moorline"  # Windows Kimlik Bilgisi Yöneticisi: hizmet adı, kullanıcı "anthropic"
+
+
 def api_anahtari() -> str:
-    """Kullanıcı ortam değişkeni CLAUDE_KREDI_API_KEY (ANTHROPIC_API_KEY değil: o Claude Code'u krediye geçirir).
-    Pencere değişkenden önce açılmış bir kabuktan başladıysa kayıt defterinden okunur. Hiçbir yere yazılmaz."""
+    """Önce Windows Kimlik Bilgisi Yöneticisi (keyring kuruluysa), sonra ortam değişkeni CLAUDE_KREDI_API_KEY
+    (geriye uyum; ANTHROPIC_API_KEY değil: o Claude Code'u krediye geçirir). Pencere değişkenden önce açılmış bir
+    kabuktan başladıysa kayıt defterinden okunur."""
     if DENEME:
         return ""
-    k = os.environ.get("CLAUDE_KREDI_API_KEY", "")
+    try:
+        import keyring
+        k = keyring.get_password(ANAHTAR_HIZMET, "anthropic") or ""
+    except Exception:  # keyring yok ya da arka uç yok: sessiz geç
+        k = ""
+    k = k or os.environ.get("CLAUDE_KREDI_API_KEY", "")
     if not k:
         try:
             import winreg
@@ -326,20 +335,36 @@ HAIKU_FIYAT = {"giris": 0.1, "cikis": 0.5, "okuma": 0.01, "yazma": 0.125}  # $ /
 
 
 def api_istemci():
+    saglayici = kisi()["ai_saglayici"]
+    if saglayici == "kapali":
+        raise RuntimeError("AI kapalı (Ayarlar > AI)")
+    if saglayici == "codex":
+        return None  # api_cagir doğrudan Codex
     import anthropic
     anahtar = api_anahtari()
     if not anahtar:
         if DENEME:  # denemede Codex'i boşuna çağırma
             raise RuntimeError("API anahtarı yok (deneme)")
-        API_DURUM["hata"] = "API anahtarı yok (CLAUDE_KREDI_API_KEY), Codex ile"
+        API_DURUM["hata"] = "API anahtarı yok, Codex ile"
         return None  # api_cagir Codex'e geçer
     anahtar_gor(anahtar)
     return anthropic.Anthropic(api_key=anahtar, timeout=300, max_retries=2)
 
 
+def tavan_asildi() -> bool:
+    t = kisi()["aylik_tavan_dolar"]
+    return bool(t) and ilham_sayimi()[1] >= float(t)
+
+
 def api_cagir(istemci, **kw):
-    """Hata eşlemesi tek yerde: 401/403 -> pencerede 'anahtar' uyarısı; diğerleri RuntimeError (öğe sırada kalır)."""
+    """Hata eşlemesi tek yerde: 401/403 -> pencerede 'anahtar' uyarısı; diğerleri RuntimeError (öğe sırada kalır).
+    Aylık tavan aşıldıysa API çağrılmaz: Codex varsa ona düşer, yoksa hata."""
     import anthropic
+    if istemci is not None and not KREDI_YOK[0] and tavan_asildi():
+        if not shutil.which("codex"):
+            raise RuntimeError(f"Aylık API tavanı (${kisi()['aylik_tavan_dolar']}) aşıldı; Ayarlar'dan yükselt")
+        API_DURUM["hata"] = "Aylık API tavanı aşıldı, Codex ile"
+        istemci = None
     if istemci is None or KREDI_YOK[0]:
         return codex_cagir(**kw)
     try:
@@ -449,7 +474,7 @@ def dogrula_api(istemci, iddia: str, not_md: str) -> tuple[str, list]:
     """'Doğru mu' için web araması ucuz modelde (Haiku): arama sonuçları on binlerce token; Sonnet'te ~2-3 kat pahalı.
     Yeni 'Doğru mu' paragrafını döner (bulamazsa boş)."""
     istem = (f"Bir sosyal medya gönderisinin incelemesi aşağıda. Doğrulanacak iddia/araç: {iddia}\n"
-             "web_search ile doğrula (en çok 2 arama). Türkçe 2-4 cümlelik tek paragraf yaz: doğru mu, abartı/eksik var mı, "
+             f"web_search ile doğrula (en çok 2 arama). {dil()} 2-4 cümlelik tek paragraf yaz: doğru mu, abartı/eksik var mı, "
              "emin değilsen \"doğrulanmadı\". Paragrafın sonuna \"Kaynaklar: <url>, <url>\" ekle (en çok 3, yalnız gerçekten "
              "dayandığın sayfalar). Yalnız paragrafı yaz, başlık ya da etiket yazma.\n\nİnceleme:\n" + not_md)
     mesajlar, yanitlar = [{"role": "user", "content": istem}], []
@@ -492,13 +517,13 @@ def incele_api(klasor: Path, tur: str, dosyalar: str, kare_sayisi: int) -> tuple
         f"bilgi.json:\n{oku(klasor / 'bilgi.json') or '{}'}\n\n"
         + (f"Döküm:\n{oku(klasor / 'dokum.txt')}\n\n" if (klasor / "dokum.txt").exists() else "")
         + (f"Sayfa metni:\n{oku(klasor / 'sayfa.txt')}\n\n" if (klasor / "sayfa.txt").exists() else "")
-        + f"Fuat'ın ilgi örüntüleri:\n{oruntuler_metni() or '(henüz yok)'}\n\n"
+        + f"{kim()} — ilgi örüntüleri:\n{oruntuler_metni() or '(henüz yok)'}\n\n"
         + f"Var olan konu etiketleri (uyanı kullan, gerekirse yenisini aç): {', '.join(tum_etiketler()) or '(yok)'}")})
     y = api_cagir(istemci,
                   model=MODEL, max_tokens=8000,
                   output_config={"effort": "low"},  # düşünme de çıkış token'ı: kısa not için low yeter
                   betas=["server-side-fallback-2026-07-01"], fallbacks="default",  # ret gelirse sunucu başka modelle dener
-                  system=[{"type": "text", "text": oku(KOK / "inceleme-istemi.md"), "cache_control": {"type": "ephemeral"}}],
+                  system=[{"type": "text", "text": inceleme_istemi(), "cache_control": {"type": "ephemeral"}}],
                   messages=[{"role": "user", "content": icerik}])
     metin = "".join(b.text for b in y.content if b.type == "text")
     nt = re.search(r"<not_md>\s*(.*?)\s*</not_md>", metin, re.S)
@@ -570,7 +595,7 @@ def kaynak_guncelle(klasor: Path, **alan):
 
 
 def tasarruf_acik() -> bool:
-    # Fuat 2026-11-05: otomatik açılmaz; yalnız elle, ayar.json'da kalıcı
+    # otomatik açılmaz; yalnız elle, ayar.json'da kalıcı
     return bool(ayar_oku().get("tasarruf"))
 
 
@@ -932,7 +957,7 @@ def _isle(meta: dict, dizin: Path, d: dict, klasor: Path, yerine: str | None) ->
 def gonderilen_ekle(iid: str, kanal: str, ne: str):
     """profil.md '## Gönderilenler' sonuna tek satır (modelden profil yazdırmak yerine)."""
     satir = f"- {iid[:4]}-{iid[4:6]}-{iid[6:8]} · {kanal}: {' '.join(ne.split())} · {iid}"
-    m = PROFIL.read_text(encoding="utf-8") if PROFIL.exists() else "# Fuat'ın zevk profili\n\n## Örüntüler\n\n## Gönderilenler\n"
+    m = PROFIL.read_text(encoding="utf-8") if PROFIL.exists() else profil_basligi()
     if "## Gönderilenler" not in m:
         m = m.rstrip() + "\n\n## Gönderilenler\n"
     bas, son = m.split("## Gönderilenler", 1)
@@ -946,11 +971,11 @@ def oruntu_guncelle() -> dict:
     liste = [i for i in incelemeler() if i["geri"] != "yanlis" and not i["gizli"]][:60]  # "yanlış anlamış" profile girmez
     if not liste:
         return {}
-    GERI = {"ilham": " | Fuat: İLHAM VERDİ (ağırlık x3)", "yarar": " | Fuat: İŞE YARAR (ağırlık x3)"}
+    GERI = {"ilham": f" | {kim()}: İLHAM VERDİ (ağırlık x3)", "yarar": f" | {kim()}: İŞE YARAR (ağırlık x3)"}
     satirlar = "\n".join(f"- {i['baslik']} | etiket: {', '.join(i['etiketler'])}{GERI.get(i['geri'], '')} | "
                          f"{(i['bolum'].get('konu') or i['bolum'].get('ne') or '')[:160]}" for i in liste)
-    istem = ("Fuat'ın Göz ilham hattına gönderdiği gönderiler aşağıda (yeniden eskiye). Zevk profilinin \"Örüntüler\" "
-             "listesini yeniden yaz: Fuat'ın ilgi alanları (hangi konular, hangi araçlar, hangi sorunlar); biçim ikinci planda. "
+    istem = (f"{kim()} adlı kullanıcının Göz ilham hattına gönderdiği gönderiler aşağıda (yeniden eskiye). Zevk profilinin \"Örüntüler\" "
+             f"listesini {dil()} yeniden yaz (madde adları dahil): kullanıcının ilgi alanları (hangi konular, hangi araçlar, hangi sorunlar); biçim ikinci planda. "
              "Her madde \"- \" ile başlar, kısa adla (en çok 5 kelime), sonra \" — \" ve açıklama, sonunda \"(N gönderi)\". "
              "En çok 8 madde, tek gönderiden kesin hüküm çıkarma (\"olası\" de). Yalnız madde listesini yaz, başka metin yok.\n\n"
              f"Mevcut örüntüler:\n{oruntuler_metni() or '(yok)'}\n\nGönderiler:\n{satirlar}")
@@ -960,7 +985,7 @@ def oruntu_guncelle() -> dict:
     if not yeni:
         return {}
     with PROFIL_KILIT:
-        m = PROFIL.read_text(encoding="utf-8") if PROFIL.exists() else "# Fuat'ın zevk profili\n\n## Örüntüler\n\n## Gönderilenler\n"
+        m = PROFIL.read_text(encoding="utf-8") if PROFIL.exists() else profil_basligi()
         bas, son = m.split("## Örüntüler", 1) if "## Örüntüler" in m else (m.rstrip() + "\n\n", "\n")
         kalan = son.split("\n## ", 1)[1] if "\n## " in son else "Gönderilenler\n"
         PROFIL.write_text(bas + "## Örüntüler\n" + yeni + "\n\n## " + kalan, encoding="utf-8")
@@ -970,13 +995,14 @@ def oruntu_guncelle() -> dict:
 
 
 def kaydet(mesaj: str):
-    if DENEME or os.environ.get("GOZ_KAYIT_YOK"):
+    """İsteğe bağlı git eşitleme: yalnız ayarda git_esitle açık ve VERI bir git deposuysa (varsayılan kapalı)."""
+    if DENEME or os.environ.get("GOZ_KAYIT_YOK") or not kisi()["git_esitle"] or not (VERI / ".git").exists():
         return
-    calistir(["git", "add", "ilham", "profil.md", "isler.md", "ozet"], cwd=KOK)
-    calistir(["git", "commit", "-m", mesaj], cwd=KOK)
-    if calistir(["git", "push"], cwd=KOK).returncode:  # push hatası sessiz geçilir
-        calistir(["git", "pull", "--rebase"], cwd=KOK)
-        calistir(["git", "push"], cwd=KOK)
+    calistir(["git", "add", "ilham", "profil.md", "isler.md", "ozet"], cwd=VERI)
+    calistir(["git", "commit", "-m", mesaj], cwd=VERI)
+    if calistir(["git", "push"], cwd=VERI).returncode:  # push hatası sessiz geçilir
+        calistir(["git", "pull", "--rebase"], cwd=VERI)
+        calistir(["git", "push"], cwd=VERI)
 
 
 def islendi(meta: dict, dizin: Path):
@@ -1357,8 +1383,8 @@ def soru(iid: str, metin: str) -> dict:
         return {"ok": False, "hata": "geçersiz istek"}
     d = ILHAM / iid
     dokum = (d / "dokum.txt").read_text(encoding="utf-8")[:12000] if (d / "dokum.txt").exists() else ""
-    istem = ("Bir sosyal medya gönderisinin incelemesi (kare açıklamalarıyla) ve varsa konuşma dökümü aşağıda. Fuat'ın sorusunu "
-             "bunlara dayanarak Türkçe, en çok 6 cümleyle cevapla; gönderide yoksa \"gönderide yok\" de.\n\n"
+    istem = (f"Bir sosyal medya gönderisinin incelemesi (kare açıklamalarıyla) ve varsa konuşma dökümü aşağıda. Kullanıcının ({kim()}) sorusunu "
+             f"bunlara dayanarak {dil()}, en çok 6 cümleyle cevapla; gönderide yoksa \"gönderide yok\" de.\n\n"
              f"İnceleme:\n{(d / 'not.md').read_text(encoding='utf-8')}\n\n" + (f"Döküm:\n{dokum}\n\n" if dokum else "")
              + f"Soru: {metin}")
     yan_is(1)
@@ -1427,7 +1453,7 @@ def toplu_kontrol():
         try:
             if not DENEME:
                 oruntu_guncelle()
-                beynim_yaz()
+                aktar_yaz()
         except Exception as e:
             kayit("örüntüler:", str(e)[:200])
         kaydet(f"ilham: {n} gönderi")
@@ -1677,7 +1703,7 @@ def isler() -> list[dict]:
 def is_ekle(proje: str, metin: str, inceleme: str = "", iid: str = "", tarih: str = "", yapildi: bool = False) -> str | None:
     import uuid
     metin = kisalt(metin).replace("<!--", "")
-    if proje not in PROJELER or not metin or (inceleme and not re.fullmatch(r"\d{8}-\d{6}", inceleme)):
+    if proje not in projeler() or not metin or (inceleme and not re.fullmatch(r"\d{8}-\d{6}", inceleme)):
         return None
     iid = iid or uuid.uuid4().hex[:8]
     bag = f" · [inceleme](ilham/{inceleme}/not.md)" if inceleme else ""
@@ -1713,7 +1739,7 @@ def is_duzenle(iid: str, metin: str | None = None, proje: str | None = None, sil
     """Bir işin metnini düzenler, projesini değiştirir ya da siler (isler.md'de satır olarak)."""
     liste = isler()
     i = next((x for x in liste if x["id"] == iid), None)
-    if not i or (proje and proje not in PROJELER):
+    if not i or (proje and proje not in projeler()):
         return False
     with KILIT:
         satirlar = [x for x in ISLER.read_text(encoding="utf-8").splitlines() if not x.rstrip().endswith(f"<!-- {iid} -->")]
@@ -1784,7 +1810,7 @@ def ozet_uret() -> dict:
                 f"  Ne: {(i['bolum'].get('konu') or i['bolum'].get('ne') or '')[:400]}\n"
                 f"  Yarar: {(i['bolum'].get('yarar') or i['bolum'].get('fikir') or '')[:400]}" for i in hafta]
     orun = "\n".join(f"- {o['ayrinti']}" for o in profil()["oruntuler"])
-    istem = ("Fuat'ın Göz ilham hattına bu hafta gönderdikleri aşağıda. Türkçe, kısa, emoji yok, en çok 14 satır markdown yaz:\n"
+    istem = (f"{kim()} adlı kullanıcının Göz ilham hattına bu hafta gönderdikleri aşağıda. {dil()}, kısa, emoji yok, en çok 14 satır markdown yaz:\n"
              "**Bu hafta:** kaç gönderi, hangi konular (tek cümle)\n**Öne çıkan 3 fikir:** 3 madde, her biri somut eylem + hangi proje\n"
              "**İlgi yönü:** profildeki örüntülere göre ne değişiyor (1-2 cümle; değişim yoksa öyle de)\n"
              "Yalnız markdown metni yaz.\n\nGönderiler:\n" + "\n".join(satirlar) + "\n\nMevcut örüntüler:\n" + (orun or "(yok)"))
@@ -1807,7 +1833,7 @@ def etiketle_eski() -> dict:
         return {}
     liste = "\n".join(f"{i['id']} | {i['baslik']} | {(i['bolum'].get('konu') or i['bolum'].get('ne') or '')[:300]}"
                       for i in eksik)
-    istem = ("Her gönderi için 1-3 kısa Türkçe konu etiketi ver (ör. \"AI araçları\", \"kodla animasyon\", \"3D/Blender\"). "
+    istem = (f"Her gönderi için 1-3 kısa {dil()} konu etiketi ver (ör. \"AI araçları\", \"kodla animasyon\", \"3D/Blender\"). "
              "Benzer gönderilerde aynı etiketi kullan. Var olan etiketler: " + (", ".join(tum_etiketler()) or "(yok)") +
              "\nYalnız şu biçimde, her gönderi bir satır, başka metin yok:\n<id>: etiket1, etiket2\n\nGönderiler (id | başlık | özet):\n"
              + liste)
@@ -1941,16 +1967,21 @@ def iptal(oid: str) -> bool:
     return True
 
 
-# ---------- Beynim köprüsü ----------
+# ---------- Dışa aktarım (Markdown/Obsidian klasörü) ----------
 
-BEYNIM = Path(r"C:\codex\Beynim\knowledge\concepts\goz-zevk-profili.md")
-
-
-def beynim_yaz():
-    """Örüntüler + en değerli 5 açık fikir (işe dönüşmemiş 'işe yarar') + son 10 gönderi; Göz'e göreli bağlantılar."""
-    if not BEYNIM.parent.exists():
+def aktar_yaz():
+    """Ayardaki aktar_klasoru doluysa: örüntüler + en değerli 5 açık fikir (işe dönüşmemiş 'işe yarar') + son 10 gönderi
+    oraya goz-zevk-profili.md olarak yazılır; notlara göreli bağlantılar. Varsayılan kapalı (boş)."""
+    k = kisi()["aktar_klasoru"]
+    if not k or not Path(k).is_dir():
         return
-    bag = lambda iid: Path(os.path.relpath(ILHAM / iid / "not.md", BEYNIM.parent)).as_posix()
+    hedef = Path(k) / "goz-zevk-profili.md"
+
+    def bag(iid):
+        try:
+            return Path(os.path.relpath(ILHAM / iid / "not.md", hedef.parent)).as_posix()
+        except ValueError:  # farklı sürücü
+            return (ILHAM / iid / "not.md").as_uri()
     liste = [i for i in incelemeler() if not i["gizli"] and i["geri"] != "yanlis"]
     ise_donmus = {i["inceleme"] for i in isler() if i["inceleme"]}
     puan = {"yarar": 0, "ilham": 1, "": 2}
@@ -1958,16 +1989,16 @@ def beynim_yaz():
             and not (i["bolum"].get("yarar") or "").lower().startswith("yaramaz")]
     acik.sort(key=lambda i: (puan.get(i["geri"], 2), i["id"]), reverse=False)
     acik = sorted(acik[:20], key=lambda i: (puan.get(i["geri"], 2), -int(i["id"].replace("-", ""))))[:5]
-    metin = ["# Göz: Fuat'ın zevk profili", "",
-             f"Göz ilham hattından otomatik ({time.strftime('%Y-%m-%d %H:%M')}). Kaynak: `C:\\AI\\Projeler\\uygulamalar\\goz`; elle düzenleme, "
+    metin = [f"# Göz: {kim()} — zevk profili", "",
+             f"Göz ilham hattından otomatik ({time.strftime('%Y-%m-%d %H:%M')}). Kaynak: `{VERI}`; elle düzenleme, "
              "Göz bir sonraki toplu işte üzerine yazar.", "", "## Örüntüler", oruntuler_metni() or "(henüz yok)", "",
              "## En değerli 5 açık fikir"]
     metin += [f"- [{i['baslik']}]({bag(i['id'])}): {kisalt(i['bolum'].get('yarar') or i['bolum'].get('fikir'), 220)}"
               for i in acik] or ["(yok)"]
     metin += ["", "## Son 10 gönderi"] + [f"- {i['tarih'][:10]} · [{i['baslik']}]({bag(i['id'])}) · {i['kanal']}"
                                           for i in liste[:10]]
-    BEYNIM.write_text("\n".join(metin) + "\n", encoding="utf-8")
-    kayit("Beynim: goz-zevk-profili.md")
+    hedef.write_text("\n".join(metin) + "\n", encoding="utf-8")
+    kayit("aktarım:", hedef)
 
 
 # ---------- Bildirim, pano ----------
@@ -2028,6 +2059,70 @@ def ayar_yaz(**alan):
         a = ayar_oku()
         a.update(alan)
         AYAR.write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+# ---------- Kullanıcı ayarları (ilk açılışta kurulum kartı, sonra Ayarlar) ----------
+
+KISI = {"ad": "", "projeler": ["Genel"], "dil": "tr", "ai_saglayici": "", "aylik_tavan_dolar": 0,
+        "git_esitle": False, "aktar_klasoru": ""}
+SAGLAYICILAR = ("anthropic", "codex", "kapali")
+
+
+def kisi() -> dict:
+    """ayar.json'daki kullanıcı alanları + varsayılanlar. Sağlayıcı seçilmemişse: anahtar varsa anthropic, codex varsa codex."""
+    a = {**KISI, **{k: v for k, v in ayar_oku().items() if k in KISI}}
+    if a["ai_saglayici"] not in SAGLAYICILAR:
+        a["ai_saglayici"] = "anthropic" if api_anahtari() else "codex" if shutil.which("codex") else "kapali"
+    a["projeler"] = [str(p) for p in a["projeler"] if str(p).strip()] or ["Genel"]
+    return a
+
+
+def kisi_yaz(alan: dict) -> dict:
+    """Arayüzden gelen alanlar doğrulanıp yazılır; bilinmeyen alan yok sayılır."""
+    t = {}
+    if isinstance(alan.get("ad"), str):
+        t["ad"] = alan["ad"].strip()[:40]
+    if "projeler" in alan:
+        p = alan["projeler"]
+        p = p.split(",") if isinstance(p, str) else p if isinstance(p, list) else []
+        t["projeler"] = list(dict.fromkeys(str(x).strip()[:40] for x in p if str(x).strip()))[:12] or ["Genel"]
+    if alan.get("dil") in ("tr", "en"):
+        t["dil"] = alan["dil"]
+    if alan.get("ai_saglayici") in SAGLAYICILAR:
+        t["ai_saglayici"] = alan["ai_saglayici"]
+    if "aylik_tavan_dolar" in alan:
+        try:
+            t["aylik_tavan_dolar"] = max(0.0, float(alan["aylik_tavan_dolar"] or 0))
+        except (TypeError, ValueError):
+            pass
+    if "git_esitle" in alan:
+        t["git_esitle"] = bool(alan["git_esitle"])
+    if isinstance(alan.get("aktar_klasoru"), str):
+        t["aktar_klasoru"] = alan["aktar_klasoru"].strip()
+    ayar_yaz(**t)
+    return kisi()
+
+
+def kim() -> str:
+    return kisi()["ad"] or "kullanıcı"
+
+
+def dil() -> str:
+    return "English" if kisi()["dil"] == "en" else "Türkçe"
+
+
+def projeler() -> list[str]:
+    return kisi()["projeler"]
+
+
+def inceleme_istemi() -> str:
+    """prompts/inceleme.md şablonu: {ad}, {projeler}, {dil} ayardan."""
+    s = (KOK / "prompts" / "inceleme.md").read_text(encoding="utf-8")
+    return s.replace("{ad}", kim()).replace("{projeler}", ", ".join(projeler())).replace("{dil}", dil())
+
+
+def profil_basligi() -> str:
+    return f"# {kim()} — zevk profili\n\n## Örüntüler\n\n## Gönderilenler\n"
 
 
 # ---------- Telefon sunucusu ----------
@@ -2100,7 +2195,7 @@ class Isleyici(BaseHTTPRequestHandler):
         elif yol == "/profil":
             self.cevap(200, profil())
         elif yol == "/isler":
-            self.cevap(200, {"projeler": PROJELER, "isler": isler()})
+            self.cevap(200, {"projeler": projeler(), "isler": isler()})
         elif yol == "/ozet":
             self.cevap(200, son_ozet())
         else:
@@ -2391,6 +2486,7 @@ class Kopru:
                 "son_hata": SON_HATA.get("metin", ""), "dogrulama": DOGRULA_SAY[0],
                 "sira": SIRA.qsize(), "olaylar": OLAYLAR[-40:], "bekleyenler": bekleyenler(),
                 "ayar": {k: v for k, v in ayar_oku().items() if k in ("sekme", "tema")},
+                "kurulum": "ad" not in ayar_oku(),  # ilk açılış: arayüz kurulum kartını gösterir
                 "tema": os.environ.get("GOZ_TEMA", ""), "api": API_DURUM["hata"], "anahtar_kalan": ANAHTAR["kalan"],
                 "tasarruf": {"acik": tasarruf_acik(), "oto": False, "neden": "", "elle": tasarruf_acik()},  # GOZ_TEMA=acik|koyu: sistemi ez (ekran denetimi için)
                 **self.durum_v10()}
@@ -2457,7 +2553,7 @@ class Kopru:
         return tam_incele(iid)
 
     def isler(self) -> dict:
-        return {"projeler": PROJELER, "isler": isler()}
+        return {"projeler": projeler(), "isler": isler()}
 
     def hatalar(self) -> list[dict]:
         return hatalar()
@@ -2490,8 +2586,8 @@ class Kopru:
         return is_duzenle(iid, sil=True)
 
     def panoya(self, metin: str) -> bool:
-        # eski notlardaki kaldırılmış "Fuat neden paylaşmış" bölümü panoya da gitmesin
-        metin = re.sub(r"(?ms)^(?:\*\*|#+ *)Fuat neden payla.*?(?=^\*\*|^#|\Z)", "", metin or "").rstrip() + "\n"
+        # eski notlardaki kaldırılmış "<ad> neden paylaşmış" bölümü panoya da gitmesin
+        metin = re.sub(r"(?ms)^(?:\*\*|#+ *)\w+ neden payla.*?(?=^\*\*|^#|\Z)", "", metin or "").rstrip() + "\n"
         return panoya(metin)
 
     def ayar(self, anahtar: str, deger) -> bool:
@@ -2501,7 +2597,7 @@ class Kopru:
         return False
 
     def klasoru_ac(self):
-        ayri_ac(KOK)
+        ayri_ac(VERI)
 
     def is_ekle(self, proje: str, metin: str, inceleme: str = "") -> bool:
         return bool(is_ekle(proje, metin, inceleme))
@@ -2526,7 +2622,57 @@ class Kopru:
 
     def ac(self, yol: str):
         if re.fullmatch(r"(ilham/\d{8}-\d{6}/not\.md|profil\.md|isler\.md|ozet/\d{4}-\d{2}-\d{2}\.md)", yol):
-            ayri_ac(KOK / yol)
+            ayri_ac(VERI / yol)
+
+    def kisi(self) -> dict:
+        return {**kisi(), "anahtar": bool(api_anahtari()), "codex": bool(shutil.which("codex")), "veri": str(VERI)}
+
+    def kisi_yaz(self, alan: dict) -> dict:
+        kisi_yaz(alan if isinstance(alan, dict) else {})
+        return self.kisi()
+
+    def anahtar_kaydet(self, anahtar: str) -> bool:
+        """API anahtarı Windows Kimlik Bilgisi Yöneticisi'ne (keyring gerekir); boş anahtar siler."""
+        try:
+            import keyring
+            if (anahtar or "").strip():
+                keyring.set_password(ANAHTAR_HIZMET, "anthropic", anahtar.strip())
+            else:
+                keyring.delete_password(ANAHTAR_HIZMET, "anthropic")
+        except Exception as e:
+            kayit("anahtar kaydedilemedi:", type(e).__name__)
+            return False
+        KREDI_YOK[0] = False
+        API_DURUM["hata"] = ""
+        return True
+
+    def profil_sifirla(self) -> bool:
+        with PROFIL_KILIT:
+            PROFIL.unlink(missing_ok=True)
+        kayit("profil sıfırlandı")
+        return True
+
+    def profil_disa(self) -> str:
+        """profil.md + isler.md + özetler + notlar (kareler hariç) tek zip: İndirilenler'e (denemede VERI'ye)."""
+        import zipfile
+        hedef = (VERI if DENEME else Path.home() / "Downloads") / f"moorline-profil-{time.strftime('%Y%m%d-%H%M%S')}.zip"
+        hedef.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(hedef, "w", zipfile.ZIP_DEFLATED) as z:
+            for f in [PROFIL, ISLER, *OZET.glob("*.md"), *ILHAM.glob("*/not.md"), *ILHAM.glob("*/kaynak.json")]:
+                if f.exists():
+                    z.write(f, f.relative_to(VERI).as_posix())
+        if not DENEME:
+            ayri_ac(hedef.parent)
+        return str(hedef)
+
+    def tum_veriyi_sil(self) -> bool:
+        """Ayarlarda onaylı: VERI klasörü (ilham, profil, işler, ayar, eşleşme, günlük) tamamen silinir."""
+        self.kapat()
+        shutil.rmtree(VERI, ignore_errors=True)  # .webview kullanımda: kalanı bir sonraki silmede gider
+        for d in (VERI, ILHAM, GELEN):
+            d.mkdir(parents=True, exist_ok=True)
+        OLAYLAR.clear()
+        return True
 
 
 def baslat():
@@ -2577,6 +2723,9 @@ def denetim():
     assert kisalt("kelime " * 100, 50).endswith("…") and len(kisalt("kelime " * 100, 50)) <= 51
     assert tur_adi({"tur": "link", "url": "https://youtube.com/shorts/x"}) == "Short"
     assert kanal_adi({"url": "https://x.com/a"}, {"title": "Video by tunestechtips"}) == "tunestechtips"
+    i = inceleme_istemi()  # şablonda yer tutucu kalmaz, ad/dil ayardan
+    assert "{" not in i.split("<not_md>")[0] and kim() in i and dil() in i, i[:200]
+    assert kisi()["ai_saglayici"] in SAGLAYICILAR and kisi()["projeler"]
     v10_denetimi()
 
 

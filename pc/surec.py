@@ -69,6 +69,21 @@ def ayri_ac(hedef):
     os.startfile(str(hedef))
 
 
+def veri_klasoru():
+    """Kullanıcı verisi (kod yeri değil): MOORLINE_VERI > deneme kipinde porta göre geçici klasör > %APPDATA%\\Moorline.
+    goz.py ve helm/wake.py (sağ tık kipi goz'u yüklemez) aynı kuralı buradan alır."""
+    import sys, tempfile
+    from pathlib import Path
+    if os.environ.get("MOORLINE_VERI"):
+        p = Path(os.environ["MOORLINE_VERI"])
+    elif os.environ.get("GOZ_DENEME") or "--deneme" in sys.argv:
+        p = Path(tempfile.gettempdir()) / f"moorline-deneme-{os.environ.get('GOZ_PORT', 8787)}"
+    else:
+        p = Path(os.environ.get("APPDATA") or Path.home()) / "Moorline"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
 if __name__ == "__main__":  # öz denetim: iş tutamacı kapanınca alt süreç ölür, ayrı açılan ölmez
     import sys, time
     _k.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(ctypes.c_int)]
