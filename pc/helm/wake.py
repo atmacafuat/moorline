@@ -1,9 +1,9 @@
 """Wake: telefon <-> PC ham dosya aktarımı. Helm sayfası arka ucu (window.pywebview.api.wake.<metot>()) + küçük pencereler.
 
-Ağ: kendi küçük HTTP sunucusu, port 8791 (deneme: GOZ_PORT+2; WAKE_PORT ezer). Göz'ün ağ anahtarına bağlı: Göz
-dinlemiyorsa 503. Güven: Göz eşleşmesi (eslesme.txt'deki X-Cihaz); eşleşme burada kurulmaz, yalnız okunur. Yerel ağ
-(özel IP) dışından gelen istek 403. Telefon PC'yi Göz'ün Bonjour'uyla bulur, aynı adrese 8791'den gelir.
-Uçlar (hepsi X-Cihaz):
+Ağ: telefon uçları Göz'ün TLS sunucusundan (8787, tek sabitlenmiş uç; docs/PROTOCOL-V2.md): Göz Bearer jetonu doğrular,
+isteği bu dosyadaki Isleyici'ye verir (goz.WAKE). Kendi küçük sunucusu (8791; deneme: GOZ_PORT+2; WAKE_PORT ezer) yalnız
+127.0.0.1'de ve yalnız Helm sayfasının önizlemesi (/wake/onizle, jetonlu) için.
+Uçlar (hepsi Göz üzerinden, onaylı cihaz):
   GET  /wake/durum        → {"ad"}   (eşleşme denetimi)
   POST /wake/al           telefon→PC. X-Id, X-Ad (yüzde kodlu ad), Content-Length; gövde ham dosya. İsteğe bağlı
                           X-Klasor (yüzde kodlu göreli klasör, "Tatil/Gün 1"): klasör zip'siz, dosya dosya gelir.
@@ -22,7 +22,7 @@ gizli, yalnız küçük pencere; pencere ve aktarım bitince süreç kapanır. A
 Cihaz listesi Helm açılışında ve eşleşme kurulunca/unutulunca yeniden yazılır.
 Kur/kaldır: `wake.py --kur` | `wake.py --kaldir` (tüm alt anahtarlarla; yönetici gerekmez).
 """
-import ctypes, hmac, ipaddress, json, mimetypes, os, re, secrets, shutil, subprocess, sys, threading, time, unicodedata, urllib.parse, uuid
+import ctypes, hmac, json, mimetypes, os, re, secrets, shutil, subprocess, sys, threading, time, unicodedata, urllib.parse, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -141,10 +141,9 @@ def pythonw() -> str:
 
 
 def cihazlar() -> list:
-    """Eşleşmiş cihazlar: [{"id", "ad", "tur"}]. Şimdilik Göz eşleşmesi tek telefon; liste yapısı birden çoğuna hazır."""
-    goz = sys.modules.get("goz")
-    es = goz.ESLESME if goz else VERI / "eslesme.txt"
-    return [{"id": "iphone", "ad": "iPhone", "tur": "telefon"}] if es.exists() and es.read_text(encoding="utf-8").strip() else []
+    """Onaylı cihazlar (guven.py kaydı): [{"id", "ad", "tur"}]. Hepsi aynı Wake kuyruğunu okur."""
+    import guven
+    return [{"id": c["id"], "ad": c["ad"], "tur": "telefon"} for c in guven.cihazlar() if c["onayli"]]
 
 
 CIHAZ_ID = re.compile(r"[a-z0-9-]{1,32}")
@@ -524,27 +523,11 @@ class Isleyici(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def izin(self) -> bool:
-        """Yerel ağ + Göz ağ anahtarı açık + Göz'le eşleşmiş cihaz. Eşleşme burada kurulmaz."""
-        goz = sys.modules.get("goz")
-        try:
-            ip = ipaddress.ip_address(self.client_address[0])
-            ip = getattr(ip, "ipv4_mapped", None) or ip
-            yerel = ip.is_private or ip.is_loopback
-        except ValueError:
-            yerel = False
-        if not yerel:
-            return self.cevap(403, {"ok": False}) and False
-        if goz and not goz.DINLEYICI.acik:
-            return self.cevap(503, {"ok": False}) and False
-        es = goz.ESLESME if goz else VERI / "eslesme.txt"
-        beklenen = es.read_text(encoding="utf-8").strip() if es.exists() else ""
-        if not beklenen or not hmac.compare_digest((self.headers.get("X-Cihaz") or "").strip().encode(), beklenen.encode()):
-            if goz:
-                goz.kayit("wake: eşleşmeyen cihaz reddedildi:", self.client_address[0])
-            return self.cevap(403, {"ok": False}) and False
-        if goz:
-            goz.TELEFON.update(zaman=time.time(), ip=self.client_address[0])
-        return True
+        """Telefon uçları yalnız Göz'ün TLS sunucusundan gelir: orada doğrulanan cihaz (self.cihaz) olmalı.
+        Wake'in kendi (yerel) sunucusuna gelen telefon isteği 403."""
+        if getattr(self, "cihaz", None):
+            return True
+        return self.cevap(403, {"ok": False}) and False
 
     def do_GET(self):
         yol = self.path.split("?")[0]
@@ -904,7 +887,7 @@ class Kucuk:
         x, y = yer(self._kose, w, h, imlec=self._imlec)
         al = self._kose == "al"   # Al ve doğrudan gönderim: köşede, odak çalmadan
         sessiz = al and tam_ekran()
-        url = f"{KOK / 'helm' / 'wake-kucuk.html'}?kip={self._kip}&tema={tema}"
+        url = f"{KOK / 'helm' / 'wake-kucuk.html'}?kip={self._kip}&tema={tema}&t={getattr(sys.modules.get('helm'), 'SAYFA_JETON', '')}"
         # Al gizli açılır, sayfa yüklenince etkinleştirmeden gösterilir: pywebview'ün Show()'u ve focus=False'u odağı
         # yine de alıyor (denendi). Tam ekran oyun/sunumda hep üstte de olmaz, köşede bekler.
         self._sessiz = sessiz
@@ -1131,13 +1114,14 @@ class Sayfa:
             y.unlink(missing_ok=True)
         self._s, self._hata, self._bagli = None, "", False
         try:
-            self._s = Sunucu(("127.0.0.1" if goz.DENEME else "0.0.0.0", port()), Isleyici)
+            self._s = Sunucu(("127.0.0.1", port()), Isleyici)  # yalnız önizleme; telefon Göz'ün TLS ucundan gelir
             threading.Thread(target=self._s.serve_forever, daemon=True).start()
             goz.kayit("wake: dinliyor", port())
         except OSError as e:
             self._hata = f"{port()} kullanımda"
             goz.kayit("wake: açılamadı:", e)
         KANCA["gelen"] = self.gelen_basladi
+        goz.WAKE["sinif"] = Isleyici
         if "helm" in sys.modules and not goz.DENEME:  # Helm açılışı + eşleşme değişince sağ tık cihaz listesi güncellenir
             goz.ESLESME_DEGISTI.append(sagtik_yenile)
             threading.Thread(target=sagtik_yenile, daemon=True).start()
@@ -1230,7 +1214,7 @@ class Sayfa:
                 "klasor": str(indirilenler()), "giden": giden, "gelen": gelen, "canli": canli,
                 "uygulama": simdi - YOKLAMA[0] < 8, "sagtik": sagtik_var(), "simdi": simdi,
                 "onizle": f"http://127.0.0.1:{port()}/wake/onizle/", "jeton": JETON,
-                "eslesme": {"var": self._goz.ESLESME.exists(), "zaman": self._goz.TELEFON.get("zaman")}}
+                "eslesme": {"var": bool(cihazlar()), "zaman": self._goz.TELEFON.get("zaman")}}
 
     def ekle(self, yollar) -> dict:
         ekle(yollar or [])

@@ -7,7 +7,7 @@ Sayfalar: Göz = goz.py (Kopru); diğerleri helm/<ad>.py içinde `class Sayfa` (
 Alt süreçler surec.alt_surec ile tek Job Object'te: Helm nasıl biterse bitsin hiçbir alt süreç kalmaz.
 Kullanım: helm.bat (ya da `pythonw helm.py [--deneme]`). `pyw goz.py` aynı kabukla yalnız Göz'ü açar.
 """
-import ctypes, importlib.util, json, os, socket, subprocess, sys, threading, time
+import ctypes, hmac, importlib.util, json, os, secrets, socket, subprocess, sys, threading, time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -35,6 +35,12 @@ KAPAT: dict = {"mod": None, "zorla": False}  # "bitince": sayfalar boşalınca k
 # stdin borusu kapanır ve hub kipi biter. Elle açılmış çekirdeğe dokunulmaz (p None kalır).
 KUMANDA_D: dict = {"p": None, "hal": "", "kod": None}  # hal: "" | "basliyor" | "hata" (kod: çıkış kodu)
 KUMANDA_KILIT = threading.Lock()
+# pywebview'in 127.0.0.1 dosya sunucusu: her açılışta yeni jeton (sayfa adresinde ?t=, sonra çerez), Host denetimi, CSP
+SAYFA_JETON = secrets.token_urlsafe(24)
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob: http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; "
+       "connect-src 'self' http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'none'; "
+       "form-action 'none'; frame-ancestors 'none'")
 
 
 # ---------- pencere ----------
@@ -245,23 +251,34 @@ def tek_ornek() -> bool:
 # ---------- Kumanda çekirdeği (Helm açıkken açık, Helm'le kapanır) ----------
 
 def kumanda_istek(yol: str, govde: dict | None = None, sn: float = 1.0) -> dict | None:
-    """127.0.0.1:8790/yerel/*: X-Yerel başlığıyla (tarayıcı sayfası bu başlığı ön istek olmadan gönderemez).
-    200 ise JSON gövde (boşsa {}), değilse None."""
-    import http.client, json
-    try:
-        c = http.client.HTTPConnection("127.0.0.1", 8790, timeout=sn)
-        c.request("GET" if govde is None else "POST", yol, body=None if govde is None else json.dumps(govde),
-                  headers={"X-Yerel": "1", "Content-Type": "application/json"})
-        r = c.getresponse()
-        b = r.read()
-        if r.status != 200:
-            return None
-        try:
-            return json.loads(b or b"{}")
-        except ValueError:
-            return {}
-    except (OSError, http.client.HTTPException):
-        return None
+    """127.0.0.1:8790/yerel/*: çekirdeğin yerel jetonuyla (guven.kumanda_istek). 200 ise JSON gövde, değilse None."""
+    import guven
+    s, j = guven.kumanda_istek(yol, govde, sn)
+    return j if s == 200 else None
+
+
+def sayfa_koru(app, port: int):
+    """WSGI sarmalayıcı: Host tam 127.0.0.1/localhost:<port> (DNS rebinding), jeton (?t= ya da çerez) şart; CSP başlığı.
+    Başka kullanıcı ya da tarayıcı sayfası kareleri/notları bu sunucudan okuyamaz."""
+    from http.cookies import SimpleCookie
+    from urllib.parse import parse_qs
+
+    def sar(env, basla):
+        q = parse_qs(env.get("QUERY_STRING", "")).get("t", [""])[0]
+        c = SimpleCookie(env.get("HTTP_COOKIE", "")).get("helm_t")
+        j = q or (c.value if c else "")
+        if env.get("HTTP_HOST") not in (f"127.0.0.1:{port}", f"localhost:{port}") or \
+                not hmac.compare_digest(j.encode(), SAYFA_JETON.encode()):
+            basla("403 Forbidden", [("Content-Type", "text/plain")])
+            return [b"403"]
+
+        def basla2(durum, basliklar, hata=None):
+            basliklar = [(k, v) for k, v in basliklar if k.lower() != "cache-control"] + [
+                ("Set-Cookie", f"helm_t={SAYFA_JETON}; Path=/; HttpOnly; SameSite=Strict"),
+                ("Content-Security-Policy", CSP), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")]
+            return basla(durum, basliklar, hata) if hata else basla(durum, basliklar)
+        return app(env, basla2)
+    return sar
 
 
 def kumanda_baslat() -> bool:
@@ -522,10 +539,15 @@ def main(ad: str = "Helm", sayfalar=SAYFALAR, kimlik: str = "moorline.helm"):
     import bottle  # kareler (ilham/...) kullanıcı verisinde: pywebview'in dosya sunucusu onları VERI'den versin
     _sf = bottle.static_file
     bottle.static_file = lambda f, root, **kw: _sf(f, root=str(goz.VERI) if f.startswith("ilham/") else root, **kw)
+    with socket.socket() as so:  # boş port: iki örnek (ör. deneme kopyası) birbirinin dosyasını sunmasın
+        so.bind(("127.0.0.1", 0))
+        port = so.getsockname()[1]
+    _run = bottle.run
+    bottle.run = lambda app=None, **kw: _run(app=sayfa_koru(app, port), **kw)  # pywebview sunucusu korumalı
     yer = pencere_yeri()
-    # ?v=: pywebview static_file önbellek başlığı koymuyor, WebView2 eski dosyayı gösterebiliyor (helm/ dahil)
+    # ?v=: WebView2 eski dosyayı göstermesin (sunucu ayrıca no-store); ?t=: sayfa sunucusu jetonu
     v = int(max(f.stat().st_mtime for f in [KOK / "arayuz.html", *(KOK / "helm").glob("*.*")]))
-    pencere = webview.create_window(ad, f"{KOK / 'arayuz.html'}?v={v}", js_api=Kopru(ARKA), width=yer["w"],
+    pencere = webview.create_window(ad, f"{KOK / 'arayuz.html'}?v={v}&t={SAYFA_JETON}", js_api=Kopru(ARKA), width=yer["w"],
                                     height=yer["h"], x=yer["x"], y=yer["y"], min_size=(820, 560),
                                     background_color="#0B0C0E", hidden=WAKE_KIP)
     P["p"], P["max"] = pencere, yer["max"]
@@ -568,9 +590,6 @@ def main(ad: str = "Helm", sayfalar=SAYFALAR, kimlik: str = "moorline.helm"):
     pencere.events.minimized += lambda: pencere_gorunur(False)
     threading.Thread(target=goster_bekle, args=(TEK_AD + ".goster",), daemon=True).start()
     try:
-        with socket.socket() as so:  # boş port: iki örnek (ör. deneme kopyası) birbirinin dosyasını sunmasın
-            so.bind(("127.0.0.1", 0))
-            port = so.getsockname()[1]
         webview.start(http_server=True, http_port=port, private_mode=False, storage_path=str(goz.VERI / ".webview"))
     finally:
         kapanis()

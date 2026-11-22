@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import unquote
 
-import surec
+import guven, surec
 from surec import alt_surec, ayri_ac
 
 KOK = Path(__file__).resolve().parent  # kod; kullanıcı verisi VERI'de
@@ -24,7 +24,6 @@ VERI = surec.veri_klasoru()  # %APPDATA%\Moorline (MOORLINE_VERI ezer)
 ILHAM = VERI / "ilham"
 GELEN = VERI / "gelen"
 PROFIL = VERI / "profil.md"
-ESLESME = VERI / "eslesme.txt"
 ISLENEN = VERI / "islenen.txt"  # işlenmiş öğe id'leri (tekrar önleme)
 GUNLUK = VERI / "sunucu.log"
 ISLER = VERI / "isler.md"     # fikirden işe: proje başlıkları altında maddeler
@@ -32,6 +31,9 @@ OZET = VERI / "ozet"          # haftalık özetler ozet/<tarih>.md
 AYAR = VERI / "ayar.json"     # kullanıcı ayarları (kisi()) + anahtarın ilk görüldüğü gün (anahtarın kendisi değil, kısa özeti)
 UZUN_SN = 90  # bundan uzun video: 10 kare + zaman damgalı döküm
 PORT = int(os.environ.get("GOZ_PORT", 8787))
+YEREL_PORT = int(os.environ.get("GOZ_YEREL_PORT") or PORT + 1)  # tarayıcı eklentisi (yalnız 127.0.0.1, düz HTTP)
+YUKLEME = threading.BoundedSemaphore(4)  # aynı anda en çok 4 büyük yükleme (/oge, /wake/al)
+WAKE: dict = {"sinif": None}  # helm/wake.py kaydeder: /wake/* telefon uçları TLS sunucusundan
 SINIR = 500 * 1024 * 1024
 SIRA: queue.Queue = queue.Queue()
 KILIT = threading.Lock()
@@ -47,7 +49,7 @@ TOPLU: dict = {"yeni": 0}  # sıra boşalınca: örüntüleri bir kez yenile + t
 PROFIL_KILIT = threading.Lock()
 HATALAR = VERI / "hatalar.json"  # kalıcı indirme hataları (yeniden denenmez)
 TELEFON: dict = {}       # eşleşmiş telefonun son görülmesi: {zaman, ip}
-ESLESME_DEGISTI: list = []  # eşleşme kurulunca/unutulunca çağrılır (Wake sağ tık cihaz listesi)
+ESLESME_DEGISTI = guven.DEGISTI  # cihaz eklenince/onaylanınca/kaldırılınca çağrılır (Wake sağ tık cihaz listesi)
 OLAYLAR: list[str] = []  # son günlük satırları
 ALT = set()              # çalışan alt süreçler (kapanışta öldürülür)
 YEREL = threading.local()  # işçi iş parçacığının işlediği öğe id'si; alt süreçler o öğeye bağlanır (iptal öldürür)
@@ -2126,16 +2128,26 @@ def profil_basligi() -> str:
 
 
 # ---------- Telefon sunucusu ----------
+# İki dinleyici, birlikte açılır/kapanır:
+#  - TLS (0.0.0.0:PORT): telefon. Öz imzalı sertifika (telefon parmak izini sabitler), her istekte Bearer jeton
+#    (guven.py). Düz HTTP el sıkışmada düşer. Göz + Wake (/wake/*) + Kumanda (/kumanda/*) tek uç.
+#  - Yerel (127.0.0.1:YEREL_PORT, düz HTTP): tarayıcı eklentisi ve deneme betikleri; X-Yerel-Jeton + Host denetimi.
 
-def yerel_istek(ip: str, origin: str | None) -> bool:
-    """Bu PC'den (tarayıcı eklentisi) gelen istek. Sıradan web sayfaları da 127.0.0.1'e istek atabildiği için
-    yalnız Origin'siz (curl vb.) ya da tarayıcı eklentisi kaynaklı istekler yerel sayılır."""
-    return ip in ("127.0.0.1", "::1") and (not origin or origin.startswith(("chrome-extension://", "extension://")))
+def yerel_istek(host: str | None, jeton: str | None, port: int | None = None) -> bool:
+    """Yerel uç: Host tam 127.0.0.1/localhost:<port> (DNS rebinding) ve yerel jeton doğru."""
+    port = port or YEREL_PORT
+    return host in (f"127.0.0.1:{port}", f"localhost:{port}") and guven.esit(jeton or "", guven.yerel_jeton())
 
 
 class Isleyici(BaseHTTPRequestHandler):
+    timeout = 60  # yarım istek iş parçacığını sonsuza dek tutmasın
+    cihaz = None  # doğrulanan telefonun kaydı (TLS sunucusu)
+
     def yerel(self) -> bool:
-        return yerel_istek(self.client_address[0], self.headers.get("Origin"))
+        return getattr(self.server, "yerel", False) and yerel_istek(self.headers.get("Host"), self.headers.get("X-Yerel-Jeton"))
+
+    def eklenti(self) -> bool:
+        return getattr(self.server, "yerel", False) and (self.headers.get("Origin") or "").startswith(("chrome-extension://", "extension://"))
 
     def cevap(self, kod: int, govde: dict | bytes, tip="application/json; charset=utf-8"):
         b = govde if isinstance(govde, bytes) else json.dumps(govde, ensure_ascii=False).encode("utf-8")
@@ -2144,44 +2156,147 @@ class Isleyici(BaseHTTPRequestHandler):
         self.send_response(kod)
         self.send_header("Content-Type", tip)
         self.send_header("Content-Length", str(len(b)))
-        if self.headers.get("Origin") and self.yerel():
-            self.send_header("Access-Control-Allow-Origin", "*")
+        if self.eklenti():
+            self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin"))
         self.end_headers()
         self.wfile.write(b)
 
-    def do_OPTIONS(self):  # eklentinin fetch ön isteği
-        if not self.yerel():
+    def do_OPTIONS(self):  # eklentinin fetch ön isteği (yalnız yerel sunucu)
+        if not self.eklenti():
             return self.cevap(403, {"ok": False})
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin"))
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "X-Tur, X-Id, X-Ad, X-Not, X-Parti, X-Toplam, X-Kaynak, Content-Type")
+        self.send_header("Access-Control-Allow-Headers",
+                         "X-Yerel-Jeton, X-Tur, X-Id, X-Ad, X-Not, X-Parti, X-Toplam, X-Kaynak, Content-Type")
         self.send_header("Access-Control-Max-Age", "600")
         self.end_headers()
 
     def eslesti(self) -> bool:
-        if self.yerel():  # aynı PC: eşleşme gerekmez, eşleşme de değişmez
-            return True
-        cihaz = (self.headers.get("X-Cihaz") or "").strip()
-        if not cihaz:
-            self.cevap(403, {"ok": False})
+        """Yerel sunucu: yerel jeton. TLS: onaylı cihazın Bearer jetonu (yoksa 401 jeton, onaysızsa 403 onay)."""
+        if getattr(self.server, "yerel", False):
+            if self.yerel():
+                return True
+            self.cevap(401, {"hata": "jeton"})
             return False
-        with KILIT:
-            if not ESLESME.exists():
-                ESLESME.write_text(cihaz, encoding="utf-8")
-                kayit("eşleşti:", self.client_address[0])
-                for f in ESLESME_DEGISTI:
-                    threading.Thread(target=f, daemon=True).start()
-            ok = ESLESME.read_text(encoding="utf-8").strip() == cihaz
-        if ok:
-            TELEFON.update(zaman=time.time(), ip=self.client_address[0])
-        else:
-            kayit("eşleşmeyen cihaz reddedildi:", self.client_address[0], cihaz[:8], self.path.split("?")[0])
-            self.cevap(403, {"ok": False})
-        return ok
+        ip = self.client_address[0]
+        a = self.headers.get("Authorization") or ""
+        c = guven.bul(a[7:].strip() if a[:7].lower() == "bearer " else "")
+        if not c:
+            kayit("jetonsuz istek reddedildi:", ip, self.path.split("?")[0])
+            self.cevap(401, {"hata": "jeton"})
+            return False
+        if not c.get("onayli"):
+            self.cevap(403, {"hata": "onay"})
+            return False
+        self.cihaz = c
+        guven.oturum(c["id"], self.connection, True)
+        guven.gorundu(c["id"], ip)
+        TELEFON.update(zaman=time.time(), ip=ip)
+        return True
+
+    def finish(self):
+        try:
+            super().finish()
+        finally:
+            if self.cihaz:
+                guven.oturum(self.cihaz["id"], self.connection, False)
+
+    def telefon_ucu(self, yol: str) -> bool:
+        """TLS sunucusunda /eslestir, /wake/*, /kumanda/*. True: istek burada yanıtlandı."""
+        if getattr(self.server, "yerel", False):
+            return False
+        if yol == "/eslestir" and self.command == "POST":
+            g = self.json_oku(2000)
+            k, y = guven.eslestir(str(g.get("sir", "")), str(g.get("ad", "")), self.client_address[0])
+            if k == 200:
+                kayit("eşleşme isteği:", self.client_address[0], "(PC'de onay bekliyor)")
+            self.cevap(k, y)
+            return True
+        if not yol.startswith(("/wake/", "/kumanda/")):
+            return False
+        if not self.eslesti():
+            return True
+        if yol.startswith("/kumanda/"):
+            self.kumanda(yol)
+        elif not WAKE["sinif"]:
+            self.cevap(503, {"hata": "wake"})
+        else:  # helm/wake.py işleyicisi aynı bağlantı ve durumla (aynı __dict__) çalışır
+            w = object.__new__(WAKE["sinif"])
+            w.__dict__ = self.__dict__
+            f = getattr(w, "do_" + self.command, None)
+            if not f:
+                self.cevap(405, {"ok": False})
+            elif yol == "/wake/al" and self.command == "POST":
+                self.sinirli(f)
+            else:
+                f()
+        return True
+
+    def sinirli(self, f):
+        """Büyük yükleme: aynı anda en çok 4 (/oge, /wake/al); fazlası 503 mesgul."""
+        if not YUKLEME.acquire(blocking=False):
+            self.close_connection = True
+            return self.cevap(503, {"hata": "mesgul"})
+        try:
+            f()
+        finally:
+            YUKLEME.release()
+
+    def json_oku(self, sinir: int) -> dict:
+        try:
+            uzun = int(self.headers.get("Content-Length") or 0)
+            g = json.loads(self.rfile.read(uzun).decode("utf-8")) if 0 < uzun <= sinir else {}
+        except (ValueError, UnicodeDecodeError):
+            g = {}
+        return g if isinstance(g, dict) else {}
+
+    def kumanda(self, yol: str):
+        """Kumanda vekili: cihazın Kumanda anahtarıyla imza + izin (varsayılan hiçbiri), sonra yerel çekirdek."""
+        c = self.cihaz
+        try:
+            uzun = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            uzun = -1
+        if not 0 <= uzun <= 8192:
+            self.close_connection = True
+            return self.cevap(413, {"hata": "buyuk"})
+        govde = self.rfile.read(uzun) if uzun else b""
+        h = self.headers
+        e = guven.imza_dogrula(c, self.command, yol, h.get("X-Zaman") or "", h.get("X-Nonce") or "", h.get("X-Imza") or "", govde)
+        if e:
+            return self.cevap(401, {"hata": e})
+        try:
+            j = json.loads(govde or b"{}")
+        except ValueError:
+            j = {}
+        j = j if isinstance(j, dict) else {}
+        iz = set(c.get("izinler") or [])
+        kapali = (503, {"hata": "kapali"})
+        if (self.command, yol) == ("GET", "/kumanda/durum"):
+            s, e = guven.kumanda_istek("/yerel/eylemler")
+            if s != 200:
+                return self.cevap(*kapali)
+            l = [{k: v for k, v in x.items() if k not in ("exe", "arg", "surec")} for x in e.get("eylemler", [])
+                 if guven.izin_adi(str(x.get("id", ""))) in iz]
+            ses = (guven.kumanda_istek("/yerel/ses")[1] or None) if "ses" in iz else None
+            return self.cevap(200, {"ad": AD, "eylemler": l, "ses": ses, "izinler": sorted(iz)})
+        if self.command != "POST" or yol not in ("/kumanda/calistir", "/kumanda/vazgec", "/kumanda/ses"):
+            return self.cevap(404, {"hata": "yok"})
+        eid, islem = str(j.get("id", "")), str(j.get("islem", ""))
+        gerek = {"/kumanda/calistir": guven.izin_adi(eid), "/kumanda/vazgec": "guc", "/kumanda/ses": "ses"}[yol]
+        if (yol == "/kumanda/calistir" and not eid) or gerek not in iz:
+            return self.cevap(403, {"hata": "izin"})
+        if yol == "/kumanda/ses" and islem not in ("+", "-", "sessiz"):
+            return self.cevap(400, {"hata": "islem"})
+        g = {"/kumanda/calistir": {"id": eid, "kuru": False}, "/kumanda/vazgec": {}, "/kumanda/ses": {"islem": islem}}[yol]
+        s, r = guven.kumanda_istek("/yerel/" + yol.rsplit("/", 1)[1], g, sn=2.0, cihaz_ad=c["ad"])
+        self.cevap(*(kapali if s == 0 else (s, r)))
 
     def do_GET(self):
         yol = self.path.split("?")[0]
+        if self.telefon_ucu(yol):
+            return
         if not (yol in ("/durum", "/incelemeler", "/profil", "/isler", "/ozet", "/canli") or yol.startswith("/kare/")):
             return self.cevap(404, {"ok": False})
         if not self.eslesti():
@@ -2208,6 +2323,8 @@ class Isleyici(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         """Kaldığı yerden yükleme: HEAD /oge/<id> → X-Alinan: PC'deki bayt (öğe tamamsa -1)."""
+        if self.telefon_ucu(self.path.split("?")[0]):
+            return
         m = re.fullmatch(r"/oge/([A-Za-z0-9-]{1,64})", self.path.split("?")[0])
         if not m:
             return self.cevap(404, b"", "text/plain")
@@ -2225,6 +2342,8 @@ class Isleyici(BaseHTTPRequestHandler):
             uzun = int(self.headers.get("Content-Length") or 0)
             kod = self.rfile.read(uzun).decode("utf-8") if 0 < uzun <= 20000 else ""
             return self.cevap(200, {"sonuc": KABUK.js(kod) if kod else None})
+        if self.telefon_ucu(self.path.split("?")[0]):
+            return
         if self.path == "/is":
             return self.is_al()
         if self.path == "/geri":
@@ -2233,8 +2352,10 @@ class Isleyici(BaseHTTPRequestHandler):
             return self.json_uc()
         if self.path != "/oge":
             return self.cevap(404, {"ok": False})
-        if not self.eslesti():
-            return
+        if self.eslesti():
+            self.sinirli(self.oge_al)
+
+    def oge_al(self):
         oid = re.sub(r"[^A-Za-z0-9-]", "", self.headers.get("X-Id") or "")
         tur = self.headers.get("X-Tur")
         try:
@@ -2290,7 +2411,7 @@ class Isleyici(BaseHTTPRequestHandler):
             yarim.replace(dizin / "veri")
             meta = {"id": oid, "tur": tur, "ad": unquote(self.headers.get("X-Ad") or ""),
                     "istek": unquote(self.headers.get("X-Not") or "").strip()[:500]}
-            meta["kaynak"] = kaynak_belirle(self.headers.get("X-Kaynak"), self.yerel(), self.headers.get("Origin"))
+            meta["kaynak"] = kaynak_belirle(self.headers.get("X-Kaynak"), self.yerel(), self.headers.get("Origin") if self.eklenti() else None)
             try:
                 toplam = max(0, min(int(self.headers.get("X-Toplam") or 0), 500))
             except ValueError:
@@ -2383,20 +2504,67 @@ def yerel_ipler() -> list[str]:
 
 
 class TekSunucu(ThreadingHTTPServer):
-    """Windows'ta SO_REUSEADDR ikinci bir Göz'ün de aynı porta bağlanmasına izin veriyor; port yalnız bizim olsun."""
+    """Windows'ta SO_REUSEADDR ikinci bir Göz'ün de aynı porta bağlanmasına izin veriyor; port yalnız bizim olsun.
+    Aynı anda en çok 64 bağlantı (doğrulanmamışlar dahil); fazlası hemen kapatılır."""
     allow_reuse_address = False
+    yerel = False
+
+    def __init__(self, *a, **k):
+        self.yer = threading.BoundedSemaphore(64)
+        super().__init__(*a, **k)
 
     def server_bind(self):
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
 
+    def process_request(self, request, client_address):
+        if not self.yer.acquire(blocking=False):
+            return self.shutdown_request(request)
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.yer.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.yer.release()
+
+
+class YerelSunucu(TekSunucu):
+    yerel = True
+
+
+class TlsSunucu(TekSunucu):
+    """El sıkışma kabul döngüsünde değil iş parçacığında (takılan istemci kabulü durdurmaz), 10 sn sınırla."""
+
+    def __init__(self, adres, isleyici, baglam):
+        self.baglam = baglam
+        super().__init__(adres, isleyici)
+
+    def finish_request(self, request, client_address):
+        request.settimeout(10)
+        try:
+            s = self.baglam.wrap_socket(request, server_side=True)
+        except (OSError, ValueError):  # düz HTTP, zaman aşımı, bozuk el sıkışma: yanıtsız kapanır
+            return
+        try:
+            self.RequestHandlerClass(s, client_address, self)
+        finally:
+            try:
+                s.close()
+            except OSError:
+                pass
+
 
 class Dinleyici:
     """Açık/kapalı anahtarı: HTTP sunucusu + Bonjour duyurusu birlikte açılır, birlikte tamamen kapanır."""
 
     def __init__(self):
-        self.sunucu, self.dur, self.ipler, self.hata = None, threading.Event(), [], ""
+        self.sunucu, self.yerel, self.dur, self.ipler, self.hata = None, None, threading.Event(), [], ""
 
     @property
     def acik(self) -> bool:
@@ -2407,13 +2575,18 @@ class Dinleyici:
             return
         try:
             # deneme kipinde yalnız bu PC: ağ açılmaz, güvenlik duvarı izin penceresi çıkmaz
-            self.sunucu = TekSunucu(("127.0.0.1" if DENEME else "0.0.0.0", PORT), Isleyici)
+            self.sunucu = TlsSunucu(("127.0.0.1" if DENEME else "0.0.0.0", PORT), Isleyici, guven.baglam())
+            self.yerel = YerelSunucu(("127.0.0.1", YEREL_PORT), Isleyici)
         except OSError as e:
-            self.hata = f"{PORT} kullanımda: {e}"
+            if self.sunucu:
+                self.sunucu.server_close()
+            self.sunucu = None
+            self.hata = f"{PORT}/{YEREL_PORT} kullanımda: {e}"
             kayit("açılamadı:", self.hata)
             return
         self.hata, self.dur = "", threading.Event()
-        threading.Thread(target=self.sunucu.serve_forever, daemon=True).start()
+        for s in (self.sunucu, self.yerel):
+            threading.Thread(target=s.serve_forever, daemon=True).start()
         if PORT == 8787:  # deneme portunda (GOZ_PORT) Bonjour yok: telefon gerçek Göz'ü bulsun
             threading.Thread(target=self.duyur, args=(self.dur,), daemon=True).start()
         kayit(f"dinliyor: {PORT}")
@@ -2422,9 +2595,10 @@ class Dinleyici:
         if not self.sunucu:
             return
         self.dur.set()
-        self.sunucu.shutdown()
-        self.sunucu.server_close()
-        self.sunucu, self.ipler = None, []
+        for s in (self.sunucu, self.yerel):
+            s.shutdown()
+            s.server_close()
+        self.sunucu, self.yerel, self.ipler = None, None, []
         kayit("kapandı")
 
     def duyur(self, dur: threading.Event):
@@ -2435,18 +2609,10 @@ class Dinleyici:
         # aynı adı kullanınca süzülmüş liste onunla birleşiyor, süzme işe yaramıyordu.
         host = re.sub(r"[^A-Za-z0-9-]", "-", AD) + "-helm"
 
-        def kumanda_acik() -> bool:  # Helm'in başlattığı Kumanda çekirdeği (8790) dinliyor mu
-            try:
-                socket.create_connection(("127.0.0.1", 8790), 0.3).close()
-                return True
-            except OSError:
-                return False
-
         try:
             while not dur.is_set():
                 try:
-                    durum = (yerel_ipler(), kumanda_acik())
-                    ipler, kum = durum
+                    durum = ipler = yerel_ipler()
                     if ipler and durum != onceki:
                         # Arayüz takılıp çıkınca eski Zeroconf soketleri bayat kalıyor: baştan kur.
                         if zc:
@@ -2456,11 +2622,8 @@ class Dinleyici:
                         adres = [socket.inet_aton(i) for i in ipler]
                         zc.register_service(ServiceInfo("_goz._tcp.local.", f"Göz {AD}._goz._tcp.local.", port=PORT,
                                                         addresses=adres, server=f"{host}.local."), allow_name_change=True)
-                        if kum:  # Kumanda'nın kendi Windows duyurusu ağ değişince düşüyor; aynı adreslerle biz de duyururuz
-                            zc.register_service(ServiceInfo("_kumanda._tcp.local.", f"{AD}._kumanda._tcp.local.", port=8790,
-                                                            addresses=adres, server=f"{host}.local."), allow_name_change=True)
                         onceki, self.ipler = durum, ipler
-                        kayit("duyuru:", ", ".join(ipler), "+ kumanda" if kum else "")
+                        kayit("duyuru:", ", ".join(ipler))
                 except Exception as e:
                     kayit("duyuru hatası:", e)
                 dur.wait(10)
@@ -2477,10 +2640,13 @@ class Kopru:
     """Göz sayfasının arka ucu: arayuz.html -> window.pywebview.api.goz.<ad>(). Kabuk sözleşmesi: durum(), kapat()."""
 
     def durum(self) -> dict:
-        es = ESLESME.read_text(encoding="utf-8").strip() if ESLESME.exists() else ""
+        cl = guven.cihazlar()
+        on = [c for c in cl if c["onayli"]]
         return {"acik": DINLEYICI.acik, "ad": AD, "port": PORT,
                 "ipler": DINLEYICI.ipler or (yerel_ipler() if DINLEYICI.acik else []),
-                "eslesme": {"var": bool(es), "kimlik": es[:8], "zaman": TELEFON.get("zaman"), "ip": TELEFON.get("ip")},
+                "eslesme": {"var": bool(on), "kimlik": ", ".join(c["ad"] for c in on), "zaman": TELEFON.get("zaman"),
+                            "ip": TELEFON.get("ip")},
+                "cihazlar": cl, "eslestirme": guven.eslestirme_durum(), "yerel_port": YEREL_PORT,
                 # "alt" (Popen kümesi) JSON'a çevrilemez: giderse durum() düşer, pencere son halinde donar
                 "islenenler": [{k: v for k, v in dict(x).items() if k != "alt"} for x in list(CALISAN.values())], "hata": DINLEYICI.hata,
                 "son_hata": SON_HATA.get("metin", ""), "dogrulama": DOGRULA_SAY[0],
@@ -2532,13 +2698,31 @@ class Kopru:
         DINLEYICI.ac() if acik else DINLEYICI.kapat()
         return self.durum()
 
-    def eslesmeyi_unut(self) -> dict:
-        with KILIT:
-            ESLESME.unlink(missing_ok=True)
-        TELEFON.clear()
-        for f in ESLESME_DEGISTI:
-            f()
+    # --- cihazlar (docs/PROTOCOL-V2.md): eşleşme yalnız buradan açılır, yeni cihaz burada onaylanır ---
+    def eslestirme_ac(self) -> dict:
+        """QR: {metin, svg, kalan}. Ağ kapalıysa açılır (telefon bağlanabilsin)."""
+        DINLEYICI.ac()
+        return guven.eslestirme_ac(PORT, DINLEYICI.ipler or yerel_ipler(), AD)
+
+    def eslestirme_kapat(self) -> dict:
+        guven.eslestirme_kapat()
         return self.durum()
+
+    def cihaz_onayla(self, cid: str) -> dict:
+        guven.onayla(str(cid))
+        return self.durum()
+
+    def cihaz_kaldir(self, cid: str) -> dict:
+        guven.iptal(str(cid))
+        return self.durum()
+
+    def cihaz_izin(self, cid: str, ad: str, acik: bool) -> dict:
+        guven.izin(str(cid), str(ad), bool(acik))
+        return self.durum()
+
+    def eklenti_jetonu(self) -> bool:
+        """Tarayıcı eklentisinin yerel jetonu panoya (eklenti menüsüne yapıştırılır)."""
+        return panoya(guven.yerel_jeton())
 
     def incelemeler(self) -> list[dict]:
         return incelemeler()
@@ -2706,8 +2890,10 @@ def denetim():
     assert notu_coz("**Neden tutmuş olabilir:** n")["neden"] == "n"
     yeni = "**Ne anlatıyor:** a\n**Doğru mu:** d\n**İşimize yarar mı:** y\n**Biçim:** b"
     assert notu_coz(yeni) == {"konu": "a", "dogru": "d", "yarar": "y", "bicim": "b"}
-    assert yerel_istek("127.0.0.1", None) and yerel_istek("127.0.0.1", "chrome-extension://abc")
-    assert not yerel_istek("127.0.0.1", "https://kotu.site") and not yerel_istek("192.168.1.5", None)
+    j = guven.yerel_jeton()
+    assert yerel_istek(f"127.0.0.1:{YEREL_PORT}", j) and yerel_istek(f"localhost:{YEREL_PORT}", j)
+    assert not yerel_istek(f"127.0.0.1:{YEREL_PORT}", j + "x") and not yerel_istek("kotu.site", j)
+    assert not yerel_istek(f"127.0.0.1:{YEREL_PORT}", "")
     m = IS_SATIRI.match("- [x] 2026-10-29 · Paketi dene · [inceleme](ilham/20261029-194207/not.md) <!-- a1b2c3d4 -->")
     assert m and m.group(1) == "x" and m.group(3) == "Paketi dene" and m.group(4) == "20261029-194207"
     assert IS_SATIRI.match("- [ ] 2026-10-29 · Elle yazılan iş <!-- 0f0f0f0f -->").group(4) is None

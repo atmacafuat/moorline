@@ -6,27 +6,17 @@ GET'ler helm.kumanda_istek ile; durum kodu gereken POST'lar (/yerel/eylemler 400
 POST /yerel/eylemler dosyayı baştan yazar, yorumlar gider: ilk yazımdan önce bir kez eylemler.txt.yedek bırakılır.
 HELM_KUMANDA (deneme): helm.KUMANDA yerine açılacak exe (helm.py okur).
 """
-import ctypes, http.client, json, shutil, threading, time
+import ctypes, json, shutil, threading, time
 from pathlib import Path
 
-import helm
+import guven, helm
 
 EXE = helm.KUMANDA
 
 
 def _post(yol: str, govde: dict, sn: float = 2.0) -> tuple[int, dict]:
-    """(durum kodu, JSON). Bağlantı yoksa (0, {})."""
-    b = json.dumps(govde, ensure_ascii=False, separators=(",", ":")).encode()
-    try:
-        c = http.client.HTTPConnection("127.0.0.1", 8790, timeout=sn)
-        c.request("POST", yol, b, {"X-Yerel": "1", "Content-Type": "application/json"})
-        r = c.getresponse()
-        try:
-            return r.status, json.loads(r.read() or b"{}")
-        except ValueError:
-            return r.status, {}
-    except (OSError, http.client.HTTPException):
-        return 0, {}
+    """(durum kodu, JSON). Bağlantı yoksa (0, {}). Çekirdeğin yerel jetonuyla."""
+    return guven.kumanda_istek(yol, govde, sn)
 
 
 def _calisan_exe() -> Path | None:
@@ -98,11 +88,9 @@ class Sayfa:
         helm.kayit("kumanda: sayfadan başlatıldı")
         return True
 
-    def kod(self) -> dict | None:
-        return helm.kumanda_istek("/yerel/kod", {})
-
-    def kaldir(self, cid: str) -> bool:
-        return helm.kumanda_istek("/yerel/kaldir", {"id": str(cid)}) is not None
+    def cihazlar(self) -> list:
+        """Telefonlar Göz'ün kaydında (guven.py): eşleşme, onay, izin ve kaldırma Göz köprüsünden."""
+        return guven.cihazlar()
 
     def eylemler(self) -> dict | None:
         return helm.kumanda_istek("/yerel/eylemler")
