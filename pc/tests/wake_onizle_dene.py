@@ -10,7 +10,7 @@ import functools, http.server, json, os, shutil, sys, tempfile, threading, time,
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
-GOZ = Path(__file__).resolve().parents[2]
+GOZ = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else GOZ / "tasarim" / "helm" / "ekran" / "wake-onizle"
 TMP = Path(tempfile.mkdtemp(prefix="wake-onizle-"))
 K = TMP / "Wake"

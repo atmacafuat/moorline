@@ -288,6 +288,21 @@ body.surukle .birak b{transform:none}
      <div data-g><div class="grup-bas">Görünüm</div><div class="grup">
       <div class="satir"><span class="ikon"><svg class="ic"><use href="#tema"/></svg></span><div class="metin"><div class="m1">Tema</div></div><div class="seg kucuk" id="temasec" role="group" aria-label="Tema"><button data-t="sistem" data-v="sistem">Sistem</button><button data-t="acik" data-v="acik">Açık</button><button data-t="koyu" data-v="koyu">Koyu</button></div></div>
      </div></div>
+     <div data-g id="a-sen"><div class="grup-bas">Sen</div><div class="grup">
+      <div class="satir"><span class="ikon"><svg class="ic"><use href="#kisi"/></svg></span><input class="g-alan a-tam" id="k-ad" placeholder="Ad" maxlength="40" autocomplete="off" aria-label="Ad"></div>
+      <div class="satir"><span class="ikon"><svg class="ic"><use href="#grid"/></svg></span><input class="g-alan a-tam" id="k-proje" placeholder="Projeler, ilgi alanları (virgülle)" autocomplete="off" aria-label="Projeler"></div>
+      <div class="satir"><span class="ikon"><svg class="ic"><use href="#text"/></svg></span><div class="metin"><div class="m1">Dil</div></div><div class="seg kucuk" id="k-dil" role="group" aria-label="Dil"><button data-v="tr">TR</button><button data-v="en">EN</button></div></div>
+      <div class="satir"><span class="ikon"><svg class="ic"><use href="#spark"/></svg></span><div class="metin"><div class="m1">AI</div></div><div class="seg kucuk" id="k-ai" role="group" aria-label="AI sağlayıcı"><button data-v="anthropic">Claude</button><button data-v="codex">Codex</button><button data-v="kapali">Kapalı</button></div></div>
+      <div class="satir"><span class="ikon"><svg class="ic"><use href="#key"/></svg></span><input class="g-alan a-tam" id="k-anahtar" type="password" placeholder="Anthropic API anahtarı" autocomplete="off" aria-label="API anahtarı"></div>
+      <div class="satir"><span class="ikon"><svg class="ic"><use href="#para"/></svg></span><div class="metin"><div class="m1">Aylık tavan</div></div><input class="g-alan a-sayi" id="k-tavan" type="number" min="0" step="1" placeholder="$ ∞" aria-label="Aylık tavan (dolar)"></div>
+      <div class="satir"><span class="ikon"><svg class="ic"><use href="#repo"/></svg></span><div class="metin"><div class="m1">Git eşitle</div></div><div class="seg kucuk" id="k-git" role="group" aria-label="Git eşitle"><button data-v="0">Kapalı</button><button data-v="1">Açık</button></div></div>
+      <div class="satir"><span class="ikon"><svg class="ic"><use href="#bookmark"/></svg></span><input class="g-alan a-tam" id="k-aktar" placeholder="Aktarım klasörü (Obsidian vb.)" autocomplete="off" aria-label="Aktarım klasörü"></div>
+     </div></div>
+     <div data-g><div class="grup-bas">Veri</div><div class="grup">
+      <button class="satir" id="k-disa"><span class="ikon"><svg class="ic"><use href="#up"/></svg></span><div class="metin"><div class="m1">Profili dışa aktar</div><div class="m2 mono">zip</div></div></button>
+      <button class="satir" id="k-sifirla"><span class="ikon"><svg class="ic"><use href="#tekrar"/></svg></span><div class="metin"><div class="m1">Profili sıfırla</div></div></button>
+      <button class="satir" id="k-sil"><span class="ikon"><svg class="ic"><use href="#trash"/></svg></span><div class="metin"><div class="m1">Tüm verilerimi sil</div><div class="m2 mono" id="k-veri"></div></div></button>
+     </div></div>
      <div data-g id="v-ayar"><div class="grup-bas">Göz</div><div class="grup">
       <div class="satir"><span class="ikon"><svg class="ic"><use href="#phone"/></svg></span><div class="metin"><div class="m1" id="a-tel">Eşleşme yok</div><div class="m2 mono" id="a-tel2"></div></div><button class="hapd" id="unut">Unut</button></div>
       <div class="satir"><span class="ikon"><svg class="ic"><use href="#chrome"/></svg></span><div class="metin"><div class="m1">Chrome eklentisi</div><div class="m2 mono" id="a-chr"></div></div></div>
@@ -295,7 +310,7 @@ body.surukle .birak b{transform:none}
       <div class="satir"><span class="ikon"><svg class="ic"><use href="#key"/></svg></span><div class="metin"><div class="m1">API anahtarı</div><div class="m2 mono" id="a-api"></div></div></div>
       <div class="satir"><span class="ikon"><svg class="ic"><use href="#para"/></svg></span><div class="metin"><div class="m1">Bu ay</div></div><span class="deger mono" id="a-mal"></span></div>
       <button class="satir" data-ac="profil.md"><span class="ikon"><svg class="ic"><use href="#prof"/></svg></span><div class="metin"><div class="m1">profil.md</div></div><svg class="ic"><use href="#dis"/></svg></button>
-      <button class="satir" id="klasor"><span class="ikon"><svg class="ic"><use href="#folder"/></svg></span><div class="metin"><div class="m1">Göz klasörü</div><div class="m2 mono">ilham · notlar · işler</div></div><svg class="ic"><use href="#dis"/></svg></button>
+      <button class="satir" id="klasor"><span class="ikon"><svg class="ic"><use href="#folder"/></svg></span><div class="metin"><div class="m1">Veri klasörü</div><div class="m2 mono">ilham · notlar · işler</div></div><svg class="ic"><use href="#dis"/></svg></button>
      </div></div>
     </div>
     <div class="a-sut">
@@ -311,6 +326,14 @@ body.surukle .birak b{transform:none}
  </div>
 </div>
 
+<dialog class="kurulum" id="kurulum" aria-label="Kurulum"><form method="dialog" id="kur-f">
+ <svg class="ic kur-ik"><use href="#h-helm"/></svg>
+ <input class="g-alan" id="kr-ad" placeholder="Ad" maxlength="40" autocomplete="off" aria-label="Ad">
+ <input class="g-alan" id="kr-proje" placeholder="Projeler, ilgi alanları (virgülle)" autocomplete="off" aria-label="Projeler">
+ <div class="seg kucuk" id="kr-dil" role="group" aria-label="Dil"><button type="button" data-v="tr" class="on">TR</button><button type="button" data-v="en">EN</button></div>
+ <div class="seg kucuk" id="kr-ai" role="group" aria-label="AI sağlayıcı"><button type="button" data-v="anthropic">Claude</button><button type="button" data-v="codex">Codex</button><button type="button" data-v="kapali">Kapalı</button></div>
+ <button class="hapd koyu buyuk">Başla</button>
+</form></dialog>
 <div class="birak"><b>Bırak</b></div>
 <div class="tostlar" id="tostlar" aria-live="polite"></div>
 <div class="secbar" id="secbar" hidden></div>
@@ -327,7 +350,7 @@ const saat=t=>t.slice(11,16);
 const ic=(i,s='')=>`<svg class="ic"${s?` style="${s}"`:''}><use href="#${i}"/></svg>`;
 let INC=[], LISTE=[], gorulen=null, durum={}, ARA='', ETK='', GIZ=false, YENI_F=false, PARTI_F='', DIZ='gun', INC_ANAHTAR='', ilk=true, ONCEKI=null, OZ_AC=false, KANAL='', KAN_TUM=false, GV='', PRO_OYNA=false;
 const ACIK=new Set(), SECIM=new Set();
-let PROJ=['Shorts fabrikası','Eskiler','Göz','MineDesk','Flux','TelKam','SleeveWide','Genel'];
+let PROJ=['Genel'];
 const DURUM_AD={geldi:'Geldi',indiriliyor:'İndiriliyor',dinleniyor:'Dinleniyor',inceleniyor:'İnceleniyor',hazir:'Hazır',tekrar:'Tekrar',hata:'Hata',iptal:'İptal',bekliyor:'Bekliyor'};
 const ADIM_DURUM={indir:'indiriliyor',dokum:'dinleniyor',incele:'inceleniyor'};
 const CANLI=new Set(['indiriliyor','dinleniyor','inceleniyor']);
@@ -600,6 +623,7 @@ function haftaCiz(){const {v,g}=haftaSay(), m=Math.max(1,...v);
 function durumBos(){return !durum.acik||!!durum.api}
 function durumCiz(d){
   durum=d;
+  if(d.kurulum&&!KUR_SORDU)kurulumAc();
   if(ilk){ilk=false;sekme(SEKME_ES[d.ayar?.sekme]||'bugun',false,false);if(d.kaldigi_yer)tost(`${d.kaldigi_yer} gönderi kaldığı yerden`,{tur:'canli'})}
   const l=d.islenenler||[], b=d.bekleyenler||[], isliyor=!!l.length;
   $('#app').classList.toggle('off',!d.acik);$('#app').classList.toggle('isliyor',d.acik&&isliyor);$('#app').classList.toggle('hatali',!!(d.hata||d.api));
@@ -908,7 +932,7 @@ async function profilCiz(){
   const p=await api().profil();
   const n=new Date(), ay=gunStr(n).slice(0,7), gay=gunStr(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7), gor=INC.filter(r=>!r.gizli);
   const bu=gor.filter(r=>r.tarih.startsWith(ay)).length, ge=gor.filter(r=>r.tarih.startsWith(gay)).length;
-  $('#p-top').textContent=p.toplam; $('#p-alt').textContent=`bu ay ${bu} · geçen ay ${ge} · günde ${(bu/n.getDate()).toFixed(1)}`;
+  $('#p-top').textContent=p.toplam; $('#p-alt').textContent=p.toplam<5?`profil oluşuyor · ${p.toplam}/5`:`bu ay ${bu} · geçen ay ${ge} · günde ${(bu/n.getDate()).toFixed(1)}`;
   $('#p-or').textContent=p.oruntuler.length||'';
   $('#p-list').innerHTML=p.oruntuler.map(o=>`<div class="or" title="${esc(o.ayrinti)}"><span>${esc(o.ad)}</span><span class="guc5">${Array.from({length:5},(_,i)=>`<i class="${i<Math.min(o.sayi,5)?'d':''}"></i>`).join('')}</span></div>`).join('')||`<div class="bosd"><b>—</b></div>`;
   $('#p-gn').textContent=p.gonderilenler.length||''; $('#p-gk').hidden=!p.gonderilenler.length;
@@ -925,6 +949,34 @@ async function profilCiz(){
     $$('#kanic .kr b').forEach((b,i)=>b.animate([{transform:'scaleX(0)'},{transform:'none'}],{duration:700,delay:150+i*50,easing:'cubic-bezier(.2,.9,.2,1)',fill:'backwards'}))}
 }
 
+
+/* ---------- kişi: ilk açılış kurulum kartı + Ayarlar > Sen / Veri ---------- */
+let KUR_SORDU=false;
+async function kisiCiz(k){
+  k=k||await api().kisi();
+  $('#k-ad').value=k.ad;$('#k-proje').value=k.projeler.join(', ');
+  $('#k-dil')._sec(k.dil,false);$('#k-ai')._sec(k.ai_saglayici,false);$('#k-git')._sec(k.git_esitle?'1':'0',false);
+  $('#k-tavan').value=k.aylik_tavan_dolar||'';$('#k-aktar').value=k.aktar_klasoru;
+  $('#k-anahtar').placeholder=k.anahtar?'••••••••':'Anthropic API anahtarı';$('#k-veri').textContent=k.veri;
+  PROJ=k.projeler;$('#isproje').innerHTML='';
+}
+const kisiYaz=async alan=>kisiCiz(await api().kisi_yaz(alan));
+$('#k-ad').addEventListener('change',e=>kisiYaz({ad:e.target.value}));
+$('#k-proje').addEventListener('change',e=>kisiYaz({projeler:e.target.value}));
+$('#k-tavan').addEventListener('change',e=>kisiYaz({aylik_tavan_dolar:e.target.value||0}));
+$('#k-aktar').addEventListener('change',e=>kisiYaz({aktar_klasoru:e.target.value}));
+$('#k-anahtar').addEventListener('change',async e=>{const ok=await api().anahtar_kaydet(e.target.value);e.target.value='';
+  tost(ok?'Anahtar kaydedildi':'Anahtar kaydedilemedi',{alt:ok?'':'pip install keyring'});kisiCiz()});
+Helm.seg($('#k-dil'),v=>kisiYaz({dil:v}));Helm.seg($('#k-ai'),v=>kisiYaz({ai_saglayici:v}));Helm.seg($('#k-git'),v=>kisiYaz({git_esitle:v==='1'}));
+$('#k-disa').onclick=async e=>{const f=await bas(e.currentTarget,()=>api().profil_disa());if(f)tost('Dışa aktarıldı',{alt:f})};
+onayli($('#k-sifirla'),'Sıfırla?',async()=>{await api().profil_sifirla();if(GV==='pro')profilCiz()});
+onayli($('#k-sil'),'Her şey silinsin?',async()=>{await api().tum_veriyi_sil();location.reload()});
+Helm.seg($('#kr-dil'));Helm.seg($('#kr-ai'));
+function kurulumAc(){KUR_SORDU=true;const d=$('#kurulum');if(d.open)return;
+  api().kisi().then(k=>$('#kr-ai')._sec(k.ai_saglayici,false));d.showModal();$('#kr-ad').focus()}
+$('#kur-f').onsubmit=async()=>{const on=id=>document.querySelector(id+'>button.on')?.dataset.v;
+  await api().kisi_yaz({ad:$('#kr-ad').value,projeler:$('#kr-proje').value,dil:on('#kr-dil')||'tr',ai_saglayici:on('#kr-ai')||''});
+  $('#isproje').innerHTML='';isSay()};
 // 1 sn yoklama yalnız Göz sayfası görünürken; tepside/küçükken/başka sayfada hiç çağrı yok (Ayarlar açılınca bir kez: helm/ayarlar.js)
 let DZ=0, DSUR=false, GOZ_GOR=false;
 const goruluyor=()=>Helm.gorunur('goz');

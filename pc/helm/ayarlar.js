@@ -103,6 +103,7 @@
     }
     telefon(Helm.tel);
     ciz();
+    if (typeof kisiCiz === 'function') kisiCiz().catch(console.error);
     try {
       const a = await Helm.api('helm').ayarlar();
       $('#a-surum').textContent = a.surum ? 'Helm ' + a.surum : '';

@@ -16,7 +16,7 @@ CIHAZ = "11111111-2222-3333-4444-555555555555"
 goz = types.SimpleNamespace(DINLEYICI=types.SimpleNamespace(acik=True), ESLESME=TMP / "eslesme.txt", AD="DENEME-PC",
                             DENEME=True, PORT=8799, TELEFON={}, kayit=lambda *a: print("  [pc]", *a))
 sys.modules["goz"] = goz
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "helm"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "helm"))
 import wake  # noqa: E402
 
 wake.KAYIT = TMP / "wake.json"

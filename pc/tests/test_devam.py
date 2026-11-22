@@ -1,7 +1,7 @@
 """Kaldığı yerden yükleme (TRANSFER-PLAN 3. madde) uçtan uca: geçici klasörde gerçek Isleyici, 127.0.0.1:8799.
 Gerçek gelen/, ilham/ ve kuyruğa dokunmaz. Çalıştır: py -3.11 tasarim/yenileme/test_devam.py"""
 import http.client, pathlib, socket, sys, tempfile, threading, time
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import goz
 
 t = pathlib.Path(tempfile.mkdtemp())

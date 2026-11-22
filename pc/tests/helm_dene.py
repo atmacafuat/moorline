@@ -35,7 +35,7 @@ def kur(w=1280, h=800, sayfa="goz", ornek=8):
         shutil.copytree(d, TMP / "ilham" / d.name, dirs_exist_ok=True)  # kopya: gerçek ilham/'e dokunulmaz
     (TMP / "profil.md").write_text("# Zevk profili (deneme)\n\n## Örüntüler\n- **Kodla animasyon** — deneme\n", encoding="utf-8")
     (TMP / "isler.md").write_text("# İşler\n\n## Genel\n- [ ] 2026-11-12 · Deneme işi <!-- 0a0b0c0d -->\n", encoding="utf-8")
-    ayar_yaz(pencere={"x": 60, "y": 40, "w": w, "h": h, "max": False}, sekme="inc", sayfa=sayfa)
+    ayar_yaz(pencere={"x": 60, "y": 40, "w": w, "h": h, "max": False}, sekme="inc", sayfa=sayfa, ad="Deneme")  # ad: kurulum kartı çıkmasın
 
 
 def ayar_yaz(**k):
