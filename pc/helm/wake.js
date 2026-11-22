@@ -54,7 +54,7 @@
 
   // satır simgesi: resimde gerçek küçük resim (127.0.0.1 jetonlu uç; HEIC PC'de çevrilir), yüklenmezse tür simgesi kalır
   const kk = o => `<span class="kk">${ik(turIk(o.ad))}${turIk(o.ad) === 'foto' && D?.onizle
-    ? `<img class="kkr" src="${D.onizle}${o.id}?j=${D.jeton}&k=1" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}</span>`;
+    ? `<img class="kkr" src="${D.onizle}${o.id}?j=${D.jeton}&k=1" alt="" loading="lazy" decoding="async" data-sil>` : ''}</span>`;
   const ONZ = (yon, c) => c ? '' : ` data-onz data-yon="${yon}" tabindex="0" role="button" aria-haspopup="dialog"`;
   // satırlar: aynı id ve aynı durumdaki satır yeniden kurulmaz, yalnız ilerleme/alt yazı değişir (geçişler oynasın)
   function gidenSatir(o, c, s) {
