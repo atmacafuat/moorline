@@ -154,7 +154,8 @@ public sealed unsafe class Engine
     public event Action CapsChanged, StateChanged;
     public volatile int Session;              // +1 per opened control link (new phone session)
     public bool Stopped => stop;
-    public bool Wifi => Cfg.I.Mode == "wifi";
+    public const bool WifiEnabled = false;   // v1: Wi-Fi disabled, see docs/SECURITY-DECISIONS.md #7
+    public bool Wifi => WifiEnabled && Cfg.I.Mode == "wifi";
 
     volatile bool stop;
     volatile bool restart;

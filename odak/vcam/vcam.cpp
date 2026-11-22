@@ -7,6 +7,8 @@
 // + IMFSampleAllocatorControl; IMFMediaStream2 + IKsControl; both expose IMFAttributes). CPU only, NV12 only.
 #include <windows.h>
 #include <sddl.h>
+#include <wtsapi32.h>
+#pragma comment(lib, "wtsapi32.lib")
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mferror.h>
@@ -251,6 +253,34 @@ struct Stream : IMFMediaStream2, IMFAttributes, IKsControl
         _hdr = nullptr; _map = nullptr;
     }
 
+    // SID string of the user who may map the frame: our own token user, or, when we run as the
+    // Frame Server (LocalService/SYSTEM), the user of the active console session.
+    static wchar_t* UserSid()
+    {
+        wchar_t* out = nullptr;
+        HANDLE tok = nullptr;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
+            BYTE buf[128]; DWORD n = 0;
+            if (GetTokenInformation(tok, TokenUser, buf, sizeof(buf), &n)) {
+                PSID sid = ((TOKEN_USER*)buf)->User.Sid;
+                if (!IsWellKnownSid(sid, WinLocalServiceSid) && !IsWellKnownSid(sid, WinLocalSystemSid) && !IsWellKnownSid(sid, WinNetworkServiceSid))
+                    ConvertSidToStringSidW(sid, &out);
+            }
+            CloseHandle(tok);
+        }
+        if (out) return out;
+        DWORD sess = WTSGetActiveConsoleSessionId();
+        LPWSTR user = nullptr, dom = nullptr; DWORD ul = 0, dl = 0;
+        if (sess != 0xFFFFFFFF && WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, sess, WTSUserName, &user, &ul) && WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, sess, WTSDomainName, &dom, &dl) && user && *user) {
+            wchar_t acct[512]; swprintf(acct, 512, L"%s\\%s", dom ? dom : L"", user);
+            BYTE sb[SECURITY_MAX_SID_SIZE]; DWORD sn = sizeof(sb), dn = 256; wchar_t dname[256]; SID_NAME_USE use;
+            if (LookupAccountNameW(nullptr, acct, (PSID)sb, &sn, dname, &dn, &use)) ConvertSidToStringSidW((PSID)sb, &out);
+        }
+        if (user) WTSFreeMemory(user);
+        if (dom) WTSFreeMemory(dom);
+        return out;
+    }
+
     // Creates Global\TelKamFrame (works in the Frame Server: LocalService has SeCreateGlobalPrivilege),
     // or opens it if a user-session process loaded us. Retried at most once per second.
     TelKamHeader* Map()
@@ -260,9 +290,13 @@ struct Stream : IMFMediaStream2, IMFAttributes, IKsControl
         if (_lastTry && now - _lastTry < 1000) return nullptr;
         _lastTry = now ? now : 1;
         PSECURITY_DESCRIPTOR sd = nullptr;
-        // SYSTEM, LocalService, Administrators: all; interactive users: read+write; medium integrity label
-        ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;GRGW;;;IU)S:(ML;;NW;;;ME)", SDDL_REVISION_1, &sd, nullptr);
+        // v1 hardening: SYSTEM, LocalService (Frame Server) and the one interactive user only; medium integrity label
+        wchar_t sddl[256];
+        wchar_t* usid = UserSid();
+        if (!usid) return nullptr;   // fail closed: no user SID, no mapping
+        swprintf(sddl, 256, L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;%s)S:(ML;;NW;;;ME)", usid);
+        LocalFree(usid);
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, &sd, nullptr);
         SECURITY_ATTRIBUTES sa = { sizeof(sa), sd, FALSE };
         HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, &sa, PAGE_READWRITE, 0, TELKAM_MAP_SIZE, MapName());
         bool created = h && GetLastError() != ERROR_ALREADY_EXISTS;

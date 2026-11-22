@@ -36,7 +36,7 @@ public sealed class Cfg
 
     static readonly string File_ = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Flux", "settings.json");
     public static readonly Cfg I = Load();
-    static Cfg Load() { try { return JsonSerializer.Deserialize<Cfg>(File.ReadAllText(File_)) ?? new Cfg(); } catch { return new Cfg(); } }
+    static Cfg Load() { Cfg c; try { c = JsonSerializer.Deserialize<Cfg>(File.ReadAllText(File_)) ?? new Cfg(); } catch { c = new Cfg(); } c.Mode = "usb"; return c; }  // v1: Wi-Fi disabled, see docs/SECURITY-DECISIONS.md #7
     static readonly object sl = new();
     /// <summary>UI ve oturum is parcacigindan cagrilir: kilitli, gecici dosya + yer degistirme (yarim JSON kalmaz).</summary>
     public void Save()

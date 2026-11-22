@@ -96,7 +96,7 @@ public sealed class Oturum
     public void SetLink(string mode, string ip, string code)
     {
         var g = Cfg.I; bool modeCh = mode != null && mode != g.Mode, ch = modeCh;
-        if (mode != null) g.Mode = mode;
+        if (mode != null && mode != "wifi") g.Mode = mode;   // v1: Wi-Fi disabled
         if (ip != null && ip != g.Ip) { g.Ip = ip; ch = true; }
         if (code != null && code != g.Code) { g.Code = code; ch = true; }
         if (!ch) return;

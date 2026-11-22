@@ -32,7 +32,8 @@ public sealed class Cfg
     static readonly string File_ = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Odak", "settings.json");
     public static readonly Cfg I = Load();
 
-    static Cfg Load()
+    static Cfg Load() { var c = Load0(); c.Mode = "usb"; return c; }   // v1: Wi-Fi disabled, see docs/SECURITY-DECISIONS.md #7
+    static Cfg Load0()
     {
         try { return JsonSerializer.Deserialize<Cfg>(File.ReadAllText(File_)) ?? new Cfg(); }
         catch { return new Cfg(); }

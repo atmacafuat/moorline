@@ -85,7 +85,7 @@
 
             <Grid x:Name="Bottom" Grid.Row="2">
                 <TextBlock x:Name="ErrText" FontSize="11" Foreground="#80FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"/>
-                <Grid x:Name="WifiBox" VerticalAlignment="Bottom" Height="40" Margin="0,0,0,8">
+                <Grid x:Name="WifiBox" Visibility="Collapsed" VerticalAlignment="Bottom" Height="40" Margin="0,0,0,8">
                     <Button x:Name="WifiLink" Style="{StaticResource Quiet}" Click="WifiLink_Click" HorizontalAlignment="Center" AutomationProperties.Name="Wi-Fi">
                         <StackPanel Orientation="Horizontal">
                             <ContentControl x:Name="WifiIcon" Margin="0,0,8,0" VerticalAlignment="Center"/>

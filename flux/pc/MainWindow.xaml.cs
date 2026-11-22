@@ -121,7 +121,7 @@ public partial class MainWindow : Window
             Cfg.I.Mode = i == 1 ? "wifi" : "usb"; Cfg.I.Save(); Sync();
             if (link.Enabled) link.Cur?.Close();   // yeni moda gec
         };
-        Rows.Children.Add(Col(8, Lbl("Bağlantı"), sLink));
+        // v1: Wi-Fi disabled, see docs/SECURITY-DECISIONS.md #7 (sLink not shown)
 
         rateVal = Val();
         slRate = new ThinSlider(10, 150, 5);

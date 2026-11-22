@@ -231,19 +231,19 @@
               <StackPanel x:Name="PgCam">
                 <Border Style="{StaticResource Sect}" BorderThickness="0" Padding="0,16,0,28">
                   <StackPanel>
-                    <Grid Margin="0,0,0,16"><TextBlock Text="Pozlama" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" HorizontalAlignment="Right"><StackPanel x:Name="SegAe" Orientation="Horizontal"/></Border></Grid>
+                    <Grid Margin="0,0,0,16"><TextBlock Text="Pozlama" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" Visibility="Collapsed" HorizontalAlignment="Right"><StackPanel x:Name="SegAe" Orientation="Horizontal"/></Border></Grid>
                     <StackPanel x:Name="PozBody"/>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Sect}">
                   <StackPanel>
-                    <Grid Margin="0,0,0,16"><TextBlock Text="Odak" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" HorizontalAlignment="Right"><StackPanel x:Name="SegAf" Orientation="Horizontal"/></Border></Grid>
+                    <Grid Margin="0,0,0,16"><TextBlock Text="Odak" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" Visibility="Collapsed" HorizontalAlignment="Right"><StackPanel x:Name="SegAf" Orientation="Horizontal"/></Border></Grid>
                     <StackPanel x:Name="OdakBody"/>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Sect}">
                   <StackPanel>
-                    <Grid Margin="0,0,0,16"><TextBlock Text="Beyaz dengesi" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" HorizontalAlignment="Right"><StackPanel x:Name="SegAwb" Orientation="Horizontal"/></Border></Grid>
+                    <Grid Margin="0,0,0,16"><TextBlock Text="Beyaz dengesi" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" Visibility="Collapsed" HorizontalAlignment="Right"><StackPanel x:Name="SegAwb" Orientation="Horizontal"/></Border></Grid>
                     <StackPanel x:Name="WbBody"/>
                   </StackPanel>
                 </Border>
@@ -281,9 +281,9 @@
               <StackPanel x:Name="PgLink" Visibility="Collapsed">
                 <Border Style="{StaticResource Sect}" BorderThickness="0" Padding="0,16,0,28">
                   <StackPanel>
-                    <Grid Margin="0,0,0,16"><TextBlock Text="Bağlantı" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" HorizontalAlignment="Right"><StackPanel x:Name="SegLink" Orientation="Horizontal"/></Border></Grid>
+                    <Grid Margin="0,0,0,16"><TextBlock Text="Bağlantı" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" Visibility="Collapsed" HorizontalAlignment="Right"><StackPanel x:Name="SegLink" Orientation="Horizontal"/></Border></Grid>
                     <TextBlock x:Name="LinkNote" Foreground="{DynamicResource Text2}" TextWrapping="Wrap" LineHeight="19"/>
-                    <StackPanel x:Name="WifiBody" Margin="0,18,0,0">
+                    <StackPanel x:Name="WifiBody" Visibility="Collapsed" Margin="0,18,0,0">
                       <TextBlock Text="Telefonun IP adresi" Style="{StaticResource Lbl}" Margin="0,0,0,8"/>
                       <TextBox x:Name="TbIp" MaxLength="15" FontFamily="{DynamicResource FxMedium}"/>
                       <TextBlock Text="Eşleştirme kodu" Style="{StaticResource Lbl}" Margin="0,16,0,8"/>
@@ -292,7 +292,7 @@
                     </StackPanel>
                   </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Sect}">
+                <Border Style="{StaticResource Sect}" Visibility="Collapsed">
                   <StackPanel>
                     <TextBlock Text="Telefonda Wi-Fi" Style="{StaticResource SectionTitle}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
                     <ToggleButton x:Name="TgWifi" Style="{StaticResource Switch}" Content="Wi-Fi yayını açık" HorizontalAlignment="Left"/>

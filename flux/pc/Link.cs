@@ -7,6 +7,7 @@ namespace Flux;
 public sealed class Link
 {
     public const int Port = 5200;
+    const bool WifiEnabled = false;   // v1: Wi-Fi disabled, see docs/SECURITY-DECISIONS.md #7
     public volatile string Status = "Kapalı";
     public volatile string Via = "";
     public volatile bool Enabled;
@@ -48,7 +49,7 @@ public sealed class Link
             Socket sock = null; string code;
             try
             {
-                if (Cfg.I.Mode == "usb")
+                if (!WifiEnabled || Cfg.I.Mode == "usb")
                 {
                     code = "usb"; Via = "USB";
                     try { sock = Mux.Connect(Port); }

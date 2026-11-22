@@ -75,7 +75,8 @@ static class Headless
     {
         var c = Cfg.I;
         string mode = (string)j["mode"] ?? c.Mode, ip = ((string)j["ip"] ?? c.Ip).Trim(), code = ((string)j["code"] ?? c.Code).Trim();
-        if (mode is not ("usb" or "wifi")) { Hata("mode: usb|wifi"); return; }
+        if (mode == "wifi") { Hata("wifi disabled"); return; }
+        if (mode != "usb") { Hata("mode: usb"); return; }
         if (ip != "" && !(IPAddress.TryParse(ip, out var a) && a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)) { Hata("ip gecersiz"); return; }
         if (code != "" && !(code.Length == 6 && code.All(char.IsAsciiDigit))) { Hata("code 6 hane"); return; }
         int res = (int?)j["res"] ?? c.ResIndex, rot = (int?)j["rot"] ?? c.Rot, pos = (int?)j["pos"] ?? c.Pos;

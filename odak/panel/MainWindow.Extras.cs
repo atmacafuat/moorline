@@ -68,7 +68,7 @@ public partial class MainWindow
         Tgs["portrait_blur"] = TgBlur; Tgs["auto_frame"] = TgFrame; Tgs["wifi_enabled"] = TgWifi;
         foreach (var (k, tg) in Tgs) { var key = k; var t = tg; t.Click += (_, _) => { tgTouched[key] = DateTime.UtcNow; E.Set(key, t.IsChecked == true); }; }
 
-        foreach (var (lab, val) in new[] { ("USB", "usb"), ("Wi-Fi", "wifi") })
+        foreach (var (lab, val) in new[] { ("USB", "usb") })   // v1: Wi-Fi disabled
         {
             var rb = new RadioButton { Content = lab, GroupName = "link", Tag = val, Style = (Style)FindResource("SegItem") };
             rb.Click += (_, _) => { if (Cfg.I.Mode == val) return; if (demo) Cfg.I.Mode = val; else K.SetLink(val, null, null); SyncLinkUi(); };
@@ -99,7 +99,7 @@ public partial class MainWindow
     void SyncLinkUi()
     {
         linkLoading = true;
-        bool wifi = Cfg.I.Mode == "wifi";
+        bool wifi = Engine.WifiEnabled && Cfg.I.Mode == "wifi";
         foreach (RadioButton rb in SegLink.Children) rb.IsChecked = (string)rb.Tag == Cfg.I.Mode;
         TbIp.Text = Cfg.I.Ip; TbCode.Text = Cfg.I.Code;
         linkLoading = false;

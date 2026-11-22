@@ -145,7 +145,8 @@ static class Headless
     static bool Link(JsonElement r)
     {
         var mode = Oturum.Sx(r, "mode");
-        if (mode != null && mode is not ("usb" or "wifi")) { Err("baglanti: mode usb ya da wifi"); return false; }
+        if (mode == "wifi") { Err("wifi disabled"); return false; }
+        if (mode != null && mode != "usb") { Err("baglanti: mode usb"); return false; }
         K.SetLink(mode, Oturum.Sx(r, "ip")?.Trim(), Oturum.Sx(r, "code")?.Trim());
         return true;
     }

@@ -13,12 +13,12 @@ public partial class MainWindow
     const string DemoCaps = """
     {"type":"caps","cameras":[{"id":"u","device_type":"BuiltInUltraWideCamera","position":"back"},{"id":"w","device_type":"BuiltInWideAngleCamera","position":"back"},{"id":"f","device_type":"BuiltInWideAngleCamera","position":"front"}],
      "formats":[{"w":3840,"h":2160,"max_fps":30},{"w":1920,"h":1080,"max_fps":60},{"w":1280,"h":720,"max_fps":60}],
-     "codecs":["h264","hevc"],"portrait_blur":true,"auto_frame":true,"wifi":{"enabled":true,"ip":"192.168.1.42","port_video":5000,"port_control":5001},
+     "codecs":["h264","hevc"],"portrait_blur":true,"auto_frame":true,"wifi":{"enabled":false,"ip":"192.168.1.42","port_video":5000,"port_control":5001},
      "iso_min":25,"iso_max":3200,"exp_min_ns":250000,"exp_max_ns":66666667,"ev_min":-2,"ev_max":2,"zoom_min":1,"zoom_max":5,
      "ae_custom":true,"af_lock":true,"af_lens_position":true,"wb_gains":true,"torch":true,"focus_point":true}
     """;
     const string DemoState = """
-    {"type":"state","camera":"w","w":1920,"h":1080,"fps":60,"codec":"hevc","bitrate":10000000,"portrait_blur":true,"blur_strength":0.6,"auto_frame":false,"wifi_enabled":true,"ip":"192.168.1.42","ae":"manual","iso":125,"exposure_ns":8333333,"ev":0,"af":"auto","lens_position":0.62,
+    {"type":"state","camera":"w","w":1920,"h":1080,"fps":60,"codec":"hevc","bitrate":10000000,"portrait_blur":true,"blur_strength":0.6,"auto_frame":false,"wifi_enabled":false,"ip":"192.168.1.42","ae":"manual","iso":125,"exposure_ns":8333333,"ev":0,"af":"auto","lens_position":0.62,
      "awb":"manual","kelvin":5200,"tint":6,"zoom":1.4,"torch":false,"thermal":"nominal"}
     """;
 
@@ -29,7 +29,7 @@ public partial class MainWindow
         E.HasCaps = E.HasState = true;
         E.Connected = true; E.Status = "Bağlı"; E.Fps = 59.8; E.Mbps = 10.1; E.ShmOpened = true; E.Written = 1000;
         var g = Cfg.I;   // yalniz bellekte: demo hicbir sey kaydetmez
-        g.Mode = "wifi"; g.Ip = "192.168.1.42"; g.Code = "482913";
+        g.Mode = "usb"; g.Ip = "192.168.1.42"; g.Code = "482913";
         g.Sharp = 35; g.Contrast = 12; g.Bright = 0; g.Sat = 18; g.Warm = 10; g.Lut = @"C:\Luts\Sicak-film.cube"; g.LutStrength = 70;
         ApplyCaps();
         SyncLinkUi(); SyncImg();
