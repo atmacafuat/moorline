@@ -3,7 +3,7 @@
 # Beklenen: MF ve ffmpeg yolunda "desen ... uyum=100%" + "kareler farkli", yazici durunca "kart".
 $bin = Join-Path $PSScriptRoot 'bin'
 $out = Join-Path $env:TEMP 'telkam-dogrula'
-$ffmpeg = 'C:\Users\ufuat\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe'
+$ffmpeg = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe'
 $analiz = Join-Path $PSScriptRoot 'analiz.py'
 New-Item -ItemType Directory -Force $out | Out-Null
 Remove-Item "$out\*" -ErrorAction SilentlyContinue

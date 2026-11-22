@@ -20,9 +20,9 @@ SURUM = "1.0"
 SAYFALAR = ("goz", "kumanda", "ekran", "kamera", "wake")  # arka ucu olan sayfalar
 ARAYUZ_SAYFA = ["ayarlar"]  # yalnız arayüz (tek başına Göz'de de)
 SIMGE = KOK / "helm.ico"
-KUMANDA = Path(os.environ.get("HELM_KUMANDA") or r"C:\AI\Projeler\kumanda\uygulama\kumanda.exe")  # HELM_KUMANDA: deneme
+KUMANDA = Path(os.environ.get("HELM_KUMANDA") or KOK.parent / "kumanda" / "pc" / "target" / "release" / "kumanda.exe")  # HELM_KUMANDA ezer
 # Göz ile aynı kilit: Helm ve tek başına Göz aynı anda açılmaz (aynı gelen/ sırası, aynı 8787)
-TEK_AD = r"Local\atmacafuat.goz" + ("" if goz.PORT == 8787 else f".{goz.PORT}")
+TEK_AD = r"Local\moorline.goz" + ("" if goz.PORT == 8787 else f".{goz.PORT}")
 # --wake: sağ tık Helm'i yalnız Wake için başlattı (helm/wake.py sagtik_gonder): ana pencere gizli, Kumanda yok;
 # küçük pencereler ve aktarımlar bitince süreç kapanır. Helm ikinci kez açılırsa ana pencere gelir, normal Helm olur.
 WAKE_KIP = "--wake" in sys.argv
@@ -125,7 +125,7 @@ def simge_koy(pencere):
             u.SetClassLongPtrW(h, sinif, ik)
         # Açık AppUserModelID'li pencerede görev çubuğu simgeyi pencere özelliklerinden alır; yoksa pythonw simgesi çıkar
         from win32com.propsys import propsys, pscon
-        betik = KOK / ("goz.py" if P["kimlik"] == "atmacafuat.goz" else "helm.py")
+        betik = KOK / ("goz.py" if P["kimlik"] == "moorline.goz" else "helm.py")
         ps = propsys.SHGetPropertyStoreForWindow(h, propsys.IID_IPropertyStore)
         for anahtar, deger in ((pscon.PKEY_AppUserModel_ID, P["kimlik"]),
                                (pscon.PKEY_AppUserModel_RelaunchIconResource, f"{SIMGE},0"),
@@ -500,10 +500,10 @@ class Kopru:
             setattr(self, ad, a)
 
 
-def main(ad: str = "Helm", sayfalar=SAYFALAR, kimlik: str = "atmacafuat.helm"):
+def main(ad: str = "Helm", sayfalar=SAYFALAR, kimlik: str = "moorline.helm"):
     import webview
     global SIMGE
-    if kimlik == "atmacafuat.goz":  # `pyw goz.py`: tek başına Göz kendi simgesiyle
+    if kimlik == "moorline.goz":  # `pyw goz.py`: tek başına Göz kendi simgesiyle
         SIMGE = KOK / "goz.ico"
     if not tek_ornek():
         return
@@ -519,6 +519,9 @@ def main(ad: str = "Helm", sayfalar=SAYFALAR, kimlik: str = "atmacafuat.helm"):
         KUMANDA_D["hal"] = "basliyor"
         threading.Thread(target=kumanda_baslat, daemon=True).start()
     os.chdir(KOK)  # arayuz.html göreli yolu; pywebview kendi 127.0.0.1 sunucusundan kareleri de sunar
+    import bottle  # kareler (ilham/...) kullanıcı verisinde: pywebview'in dosya sunucusu onları VERI'den versin
+    _sf = bottle.static_file
+    bottle.static_file = lambda f, root, **kw: _sf(f, root=str(goz.VERI) if f.startswith("ilham/") else root, **kw)
     yer = pencere_yeri()
     # ?v=: pywebview static_file önbellek başlığı koymuyor, WebView2 eski dosyayı gösterebiliyor (helm/ dahil)
     v = int(max(f.stat().st_mtime for f in [KOK / "arayuz.html", *(KOK / "helm").glob("*.*")]))
@@ -568,7 +571,7 @@ def main(ad: str = "Helm", sayfalar=SAYFALAR, kimlik: str = "atmacafuat.helm"):
         with socket.socket() as so:  # boş port: iki örnek (ör. deneme kopyası) birbirinin dosyasını sunmasın
             so.bind(("127.0.0.1", 0))
             port = so.getsockname()[1]
-        webview.start(http_server=True, http_port=port, private_mode=False, storage_path=str(KOK / ".webview"))
+        webview.start(http_server=True, http_port=port, private_mode=False, storage_path=str(goz.VERI / ".webview"))
     finally:
         kapanis()
     os._exit(0)  # işçi iş üstündeyse bile süreç tamamen bitsin; iş tutamacı kapanır, alt süreçler biter

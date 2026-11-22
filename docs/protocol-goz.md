@@ -18,7 +18,7 @@ IP yok: PC kendini yerel ağda Bonjour ile duyurur, telefon adıyla bulur. Aynı
   - `X-Id`: öğenin uuid'i (aynı id ikinci kez gelirse yeniden işlenmez, yine 200)
   - `X-Tur`: `link` | `foto` | `video`
   - `X-Ad`: dosya adı, yüzde kodlanmış (link için boş olabilir)
-  - `X-Not`: isteğe bağlı, Fuat'ın notu, yüzde kodlanmış (ör. "danstaki geçişe bak"). İnceleme bu noktaya odaklanır,
+  - `X-Not`: isteğe bağlı, kullanıcının notu, yüzde kodlanmış (ör. "danstaki geçişe bak"). İnceleme bu noktaya odaklanır,
     not.md başına `**Senin notun:**` yazılır (`bolum.istek`). Link gövdesinde URL'nin yanındaki metin de not sayılır.
   - Gövde: `link` → UTF-8 düz metin URL; `foto` → JPEG baytları (telefon HEIC'i JPEG'e çevirir, uzun kenar ≤ 2048);
     `video` → dosya baytları olduğu gibi (mov/mp4). En fazla 500 MB.
@@ -74,7 +74,7 @@ IP yok: PC kendini yerel ağda Bonjour ile duyurur, telefon adıyla bulur. Aynı
 - `tur` artık `Makale` ya da `Repo` da olabilir: video olmayan linkler sayfa modunda (okunabilir metin + og:image kapak) incelenir.
 
 ## v9
-- "Fuat neden paylaşmış" bölümü kaldırıldı (`bolum.fuat` artık gelmez; eski notlarda da gösterilmez).
+- "<ad> neden paylaşmış" bölümü kaldırıldı (`bolum.fuat` artık gelmez; eski notlarda da gösterilmez).
 - İnceleme öğesine `"geri": "" | "ilham" | "yarar" | "yanlis"` (tek dokunuş geri bildirim) ve `"gizli": bool` eklendi.
   `/incelemeler` gizlenenleri döndürmez. Örüntü güncellemesi `ilham`/`yarar`'ı ağırlıklı kullanır, `yanlis`'i profile katmaz.
 - `POST /geri` gövde `{"id": "<inceleme id>", "tur": "ilham|yarar|yanlis"}` → 200 `{"ok": true}`. Aynı türü yeniden göndermek
@@ -152,5 +152,5 @@ Görünen adlar: Geldi, İndiriliyor, Dinleniyor, İnceleniyor, Hazır, Tekrar, 
 - Klasör: PC→telefon tek dosya `<ad>.zip` (sıkıştırmasız, anında üretilir, `Transfer-Encoding: chunked`, `boy` yaklaşık);
   telefon→PC zip'siz, dosya başına `POST /wake/al` + `X-Klasor` (yüzde kodlu göreli yol, `Tatil/Gün 1`; `..` atılır).
 - Gelen klasör: Al penceresinde seçilen > tür kuralı (`wake.json` `kural`) > `İndirilenler\Wake`.
-- Sağ tık (HKCU `*\shell\Wake`) yolu `wake-giden.txt`'ye yazar; açık Helm'e `Local\atmacafuat.goz.wake` olayı, kapalıysa
+- Sağ tık (HKCU `*\shell\Wake`) yolu `wake-giden.txt`'ye yazar; açık Helm'e `Local\moorline.goz.wake` olayı, kapalıysa
   `helm.py --wake` (gizli ana pencere, iş bitince kapanır). Gönder penceresi kuyruğa yalnız Gönder'e basılınca alır.

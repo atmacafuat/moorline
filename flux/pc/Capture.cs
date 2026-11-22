@@ -8,7 +8,7 @@ namespace Flux;
 /// zamanlayici/AUD tahmini yok, kare bolunmez. Annex-B'ye cevrilip gonderilir.</summary>
 public sealed class Capture : IDisposable
 {
-    const string FfmpegFallback = @"C:\Users\ufuat\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe";
+    static readonly string FfmpegFallback = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe");
     readonly Process p;
     readonly Action<byte[], bool> onAu;
     byte[] buf = new byte[1 << 22]; int len;

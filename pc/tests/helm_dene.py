@@ -12,7 +12,7 @@ import ctypes, json, os, pathlib, shutil, subprocess, sys, tempfile, time, urlli
 import win32api, win32con, win32gui, win32process
 
 ctypes.windll.user32.SetProcessDPIAware()
-GOZ = pathlib.Path(__file__).resolve().parents[2]
+GOZ = pathlib.Path(__file__).resolve().parents[1]  # pc/
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="helm-deneme-"))
 PORT = 8799
 PID = [0]
@@ -30,7 +30,8 @@ def kur(w=1280, h=800, sayfa="goz", ornek=8):
         shutil.copy(GOZ / f, TMP / f)
     shutil.copytree(GOZ / "helm", TMP / "helm", ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
     shutil.copytree(GOZ / "fontlar", TMP / "fontlar", dirs_exist_ok=True)
-    for d in sorted(d for d in (GOZ / "ilham").glob("*/") if (d / "kare1.jpg").exists() and (d / "not.md").exists())[-ornek:]:
+    shutil.copytree(GOZ / "prompts", TMP / "prompts", dirs_exist_ok=True)
+    for d in sorted(d for d in (pathlib.Path(os.environ.get("APPDATA", "")) / "Moorline" / "ilham").glob("*/") if (d / "kare1.jpg").exists() and (d / "not.md").exists())[-ornek:]:
         shutil.copytree(d, TMP / "ilham" / d.name, dirs_exist_ok=True)  # kopya: gerçek ilham/'e dokunulmaz
     (TMP / "profil.md").write_text("# Zevk profili (deneme)\n\n## Örüntüler\n- **Kodla animasyon** — deneme\n", encoding="utf-8")
     (TMP / "isler.md").write_text("# İşler\n\n## Genel\n- [ ] 2026-11-12 · Deneme işi <!-- 0a0b0c0d -->\n", encoding="utf-8")
@@ -44,7 +45,7 @@ def ayar_yaz(**k):
 
 
 def ortam(tema="", deneme=True):
-    e = {**os.environ, "GOZ_PORT": str(PORT), "GOZ_DENEME_SN": "1.5"}
+    e = {**os.environ, "GOZ_PORT": str(PORT), "GOZ_DENEME_SN": "1.5", "MOORLINE_VERI": str(TMP)}
     if deneme: e["GOZ_DENEME"] = "1"
     if tema: e["GOZ_TEMA"] = tema
     e.pop("CLAUDE_KREDI_API_KEY", None)
@@ -278,7 +279,7 @@ OMUR = r'''import sys, threading, time
 sys.argv = [sys.argv[0]]
 import goz, helm
 goz.acilis_isleri = lambda: None      # açılışta ücretli API işi yok
-goz.beynim_yaz = lambda: None; goz.kaydet = lambda m: None
+goz.aktar_yaz = lambda: None; goz.kaydet = lambda m: None
 def sonra():
     time.sleep(6)
     threading.Thread(target=goz.calistir, args=(["yt-dlp", "--socket-timeout", "120", "http://10.255.255.1/v"],), daemon=True).start()
@@ -304,7 +305,7 @@ def cocuklar(kok_pid):
 
 
 def kendi(ad):
-    """Bu betiğin (ve açtığı Helm'lerin) torunu olan `ad` süreçleri: Fuat'ın o sırada açtığına dokunulmaz."""
+    """Bu betiğin (ve açtığı Helm'lerin) torunu olan `ad` süreçleri: kullanıcının o sırada açtığına dokunulmaz."""
     return [pid for pid, n in cocuklar(os.getpid()) if n.lower() == ad.lower()]
 
 
@@ -452,7 +453,7 @@ def ekran_sayfa(out):
 
 
 # ---------------------------------------------------------------- Kamera (B4, Odak)
-KAMERA_H264 = r"C:\Users\ufuat\AppData\Local\Temp\claude\d5c980f5074f8dc1\ffd2f5dc-2474-4507-b087-bd76c78d67bb\scratchpad\deneme.h264"
+KAMERA_H264 = os.environ.get("KAMERA_H264") or str(pathlib.Path(tempfile.gettempdir()) / "deneme.h264")  # örnek H.264 akışı
 KAMERA_EXE = r"C:\AI\Projeler\telefon-kamera\panel\bin\Release\net10.0-windows\Odak.exe"
 KAMERA_AYAR = [pathlib.Path(os.environ["APPDATA"]) / "Odak",  # bu Python'un gördüğü dosya (Store Python ile Claude kabuğu farklı kopya görür)
                pathlib.Path(os.environ["LOCALAPPDATA"]) / "Packages" / "PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0" / "LocalCache" / "Roaming" / "Odak"]
@@ -1013,7 +1014,7 @@ def kumanda_senaryo(out):
             for c in kumanda_yerel("GET", "durum")[1].get("cihazlar", []):  # önceki turun cihazı
                 kumanda_yerel("POST", "kaldir", {"id": c["id"]})
             kumanda_q("#km-esle"); time.sleep(1.2)
-            kumanda_esles(js("document.querySelector('.km-rakam b').textContent").replace(" ", ""), "iPhone 16 · Fuat")
+            kumanda_esles(js("document.querySelector('.km-rakam b').textContent").replace(" ", ""), "iPhone 16 · Deneme")
             kumanda_tel("POST", "/calistir", {"id": "anydesk"}); time.sleep(4.5)
             cek(f"kumanda-{tema}{ek}", out)
             kumanda_q("#km-esle"); time.sleep(3.2); cek(f"kumanda-kod-{tema}{ek}", out)
@@ -1028,14 +1029,14 @@ def kumanda_senaryo(out):
 
 # ---------------------------------------------------------------- uçtan uca, gerçek kip (B5)
 # py -3.13 tasarim/helm/helm_dene.py uc [cikti]
-# Deneme kipi DEĞİL: yalıtık kopya, GOZ_PORT 8805 (Bonjour yok), açılış API işleri ve Beynim yazımı kapalı. Kumanda: gerçek
+# Deneme kipi DEĞİL: yalıtık kopya, GOZ_PORT 8805 (Bonjour yok), açılış API işleri ve dışa aktarım kapalı. Kumanda: gerçek
 # uygulama\kumanda.exe, yalıtık APPDATA, KUMANDA_KURU=1. Flux ve Odak gerçek exe (Odak ODAK_H264 dosyasından akar).
 # JS: kopyadaki koşturucu 8806'da yalnız 127.0.0.1'e helm.js() açar (gerçek kipte /deneme/js yok).
 UC = r'''import http.server, json, sys, threading, time
 sys.argv = [sys.argv[0]]
 import goz, helm
 goz.acilis_isleri = lambda: None      # açılışta ücretli API işi yok
-goz.beynim_yaz = lambda: None; goz.kaydet = lambda m: None
+goz.aktar_yaz = lambda: None; goz.kaydet = lambda m: None
 
 class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):

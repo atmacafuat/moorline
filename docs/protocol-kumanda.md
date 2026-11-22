@@ -8,8 +8,8 @@ Yalnız ev ağı. HTTP/1.1 + JSON (UTF-8). Port **8790**.
 
 ## Eşleşme
 - PC'de ayar penceresi açıkken 6 haneli kod üretilir; 60 sn geçerli, tek kullanımlık. 5 yanlış denemede 60 sn kilit.
-- `POST /eslestir` gövde `{"kod":"482913","cihaz":"iPhone · Fuat"}`
-  - 200 → `{"id":"c1a2b3","anahtar":"<base64 32 bayt>","ad":"Monster-FuatBaran"}`
+- `POST /eslestir` gövde `{"kod":"482913","cihaz":"iPhone · Ayşe"}`
+  - 200 → `{"id":"c1a2b3","anahtar":"<base64 32 bayt>","ad":"Masaustu-PC"}`
   - 401 → `{"hata":"kod"}` · 429 → `{"hata":"kilit","sure":60}`
 - Telefon `id` + `anahtar`ı Keychain'de saklar. Anahtar bir daha ağda dolaşmaz.
 
@@ -25,7 +25,7 @@ Kurallar: |şimdi − X-Zaman| > 30 sn → 401; son 60 sn'de görülen nonce →
 ## Uçlar
 `GET /durum` →
 ```json
-{"ad":"Monster-FuatBaran","eylemler":[
+{"ad":"Masaustu-PC","eylemler":[
   {"id":"claude","ad":"Claude","simge":"sparkle","tur":"uygulama","acik":true,"one":true},
   {"id":"anydesk","ad":"AnyDesk","simge":"display.2","tur":"uygulama","acik":false},
   {"id":"kilitle","ad":"Kilitle","simge":"lock","tur":"guc"},
@@ -47,7 +47,7 @@ Kurallar: |şimdi − X-Zaman| > 30 sn → 401; son 60 sn'de görülen nonce →
 ## Yalnız 127.0.0.1 (ayar penceresi / Helm ↔ çekirdek)
 - Uzak adresten gelirse 404. `X-Yerel: 1` başlığı yoksa ya da `Host` 127.0.0.1/localhost değilse 403 `{"hata":"baslik"}`
   (tarayıcı sayfası bu başlığı ön istek olmadan gönderemez; Host denetimi DNS rebinding'e karşı). Gövde 8192 baytı aşarsa 413 `{"hata":"buyuk","sinir":8192}`.
-- `GET /yerel/durum` → `{"kod":"482913","kalan":48,"ad":"Monster-FuatBaran","ip":"192.168.1.20","cihazlar":[{"id","cihaz","son":"kilitle · 2 dk"}],"cpu":0.0,"ram_mb":2.8,"uyanma_dk":0}`
+- `GET /yerel/durum` → `{"kod":"482913","kalan":48,"ad":"Masaustu-PC","ip":"192.168.1.20","cihazlar":[{"id","cihaz","son":"kilitle · 2 dk"}],"cpu":0.0,"ram_mb":2.8,"uyanma_dk":0}`
   - Kod **üretmez**: geçerli kod yoksa `"kod":"","kalan":0`.
 - `POST /yerel/kod` → yeni kod `{"kod":"482913","kalan":60}` (60 sn, tek kullanımlık; eskisi geçersiz olur).
 - `GET /yerel/eylemler` → `{"eylemler":[...]}`: imzalı `/durum` ile aynı liste; uygulamalarda ayrıca ham `exe`, `arg`, `surec`.

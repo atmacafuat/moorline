@@ -135,7 +135,7 @@ public sealed unsafe class Engine
     public const int PW = 640, PH = 360;
     const int Fs4K = 3840 * 2160 * 3 / 2;
     const string Map = @"Global\TelKamFrame";
-    const string FfmpegFallback = @"C:\Users\ufuat\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe";
+    static readonly string FfmpegFallback = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe");
 
     // state shared with UI
     public volatile string Status = "iPhone bekleniyor";

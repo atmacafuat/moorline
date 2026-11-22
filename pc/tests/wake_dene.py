@@ -10,7 +10,7 @@ sys.stdout.reconfigure(encoding="utf-8")  # cp1252 konsolda "GEÇTİ" yazarken �
 
 MB = int(sys.argv[1]) if len(sys.argv) > 1 else 1024
 TMP = Path(tempfile.mkdtemp(prefix="wake-dene-"))
-os.environ.update(WAKE_KLASOR=str(TMP / "Wake"), WAKE_PORT="8803")
+os.environ.update(WAKE_KLASOR=str(TMP / "Wake"), WAKE_PORT="8803", MOORLINE_VERI=str(TMP))
 CIHAZ = "11111111-2222-3333-4444-555555555555"
 (TMP / "eslesme.txt").write_text(CIHAZ, encoding="utf-8")
 goz = types.SimpleNamespace(DINLEYICI=types.SimpleNamespace(acik=True), ESLESME=TMP / "eslesme.txt", AD="DENEME-PC",

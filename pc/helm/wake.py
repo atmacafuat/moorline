@@ -27,8 +27,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parents[1]
-SPOOL = KOK / "wake-giden.txt"   # sağ tık buraya satır ekler
-KAYIT = KOK / "wake.json"        # giden kuyruğu + gelen geçmişi + tür kuralları (yerel, gitignore)
+sys.path.insert(0, str(KOK))  # sağ tık kipi: surec (veri klasörü kuralı goz.py ile ortak)
+from surec import veri_klasoru  # noqa: E402
+VERI = veri_klasoru()
+SPOOL = VERI / "wake-giden.txt"   # sağ tık buraya satır ekler
+KAYIT = VERI / "wake.json"        # giden kuyruğu + gelen geçmişi + tür kuralları
 ANAHTAR = r"Software\Classes\*\shell\Wake"
 ANAHTAR_K = r"Software\Classes\Directory\shell\Wake"  # klasöre sağ tık (yalnız kullanıcı anahtarı açınca kurulur)
 PARCA = 1 << 20
@@ -45,7 +48,7 @@ ONIZ_TUR = {**dict.fromkeys(FOTO | HEIC | {".svg", ".avif", ".ico"}, "resim"),
                              ".ts", ".css", ".html", ".bat", ".ps1", ".sh"), "metin")}
 JETON = secrets.token_hex(16)     # önizleme ucu jetonu: yalnız bu Helm'in sayfası (127.0.0.1) okur
 METIN_EN_COK = 64 << 10
-ONB = KOK / "wake-onbellek"      # çevrilen önizlemeler + küçük resimler (yerel, gitignore)
+ONB = VERI / "wake-onbellek"      # çevrilen önizlemeler + küçük resimler
 CEVIR_KILIT = threading.Lock()   # ponytail: tek kilit, aynı anda tek çeviri; liste uzunsa ilk açılış birkaç sn sürer
 
 
@@ -96,7 +99,7 @@ def indirilenler() -> Path:
     if os.environ.get("WAKE_KLASOR"):
         return Path(os.environ["WAKE_KLASOR"])
     if os.environ.get("GOZ_DENEME") or "--deneme" in sys.argv:  # deneme kopyası gerçek İndirilenler'e yazmaz
-        return KOK / "wake-indirilen"
+        return VERI / "wake-indirilen"
     try:  # kullanıcı İndirilenler'i taşımış olabilir
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
@@ -105,18 +108,27 @@ def indirilenler() -> Path:
         return Path.home() / "Downloads" / "Wake"
 
 
-KISA = {"Downloads": "İndirilenler", "Pictures": "Resimler", "Desktop": "Masaüstü", "Documents": "Belgeler",
-        "Videos": "Videolar", "Music": "Müzik"}
+class _DosyaBilgi(ctypes.Structure):  # SHFILEINFOW
+    _fields_ = [("hIcon", ctypes.c_void_p), ("iIcon", ctypes.c_int), ("dwAttributes", ctypes.c_uint32),
+                ("szDisplayName", ctypes.c_wchar * 260), ("szTypeName", ctypes.c_wchar * 80)]
+
+
+def gorunen_ad(p: Path) -> str:
+    """Windows'un yerelleştirilmiş klasör adı (Türkçe Windows'ta Downloads → "İndirilenler"); olmazsa son parça."""
+    b = _DosyaBilgi()
+    if ctypes.windll.shell32.SHGetFileInfoW(str(p), 0, ctypes.byref(b), ctypes.sizeof(b), 0x200):  # SHGFI_DISPLAYNAME
+        return b.szDisplayName or p.name
+    return p.name
 
 
 def kisa(p) -> str:
-    """Pencerede gösterilen klasör adı: ev klasörü altındaysa "İndirilenler\\Wake", değilse tam yol."""
+    """Pencerede gösterilen klasör adı: ev klasörü altındaysa "İndirilenler\\Wake" (sistem dilinde), değilse tam yol."""
     p = Path(p)
     if p == indirilenler():
-        return "İndirilenler\\Wake"
+        return gorunen_ad(p.parent) + "\\Wake"
     try:
         r = p.relative_to(Path.home()).parts
-        r = [KISA.get(r[0], r[0]), *r[1:]] if r else list(p.parts)
+        r = [gorunen_ad(Path.home() / r[0]), *r[1:]] if r else list(p.parts)
     except ValueError:
         r = list(p.parts)
     s = "\\".join(r).replace("\\\\", "\\")
@@ -131,7 +143,7 @@ def pythonw() -> str:
 def cihazlar() -> list:
     """Eşleşmiş cihazlar: [{"id", "ad", "tur"}]. Şimdilik Göz eşleşmesi tek telefon; liste yapısı birden çoğuna hazır."""
     goz = sys.modules.get("goz")
-    es = goz.ESLESME if goz else KOK / "eslesme.txt"
+    es = goz.ESLESME if goz else VERI / "eslesme.txt"
     return [{"id": "iphone", "ad": "iPhone", "tur": "telefon"}] if es.exists() and es.read_text(encoding="utf-8").strip() else []
 
 
@@ -251,7 +263,7 @@ def spool_ekle(yollar, cihaz: str | None = None):
 def tek_ad() -> str:
     """Helm'in tek örnek adı (helm.TEK_AD ile aynı kural; sağ tık kipi helm'i yüklemez)."""
     p = int(os.environ.get("GOZ_PORT", 8787))
-    return r"Local\atmacafuat.goz" + ("" if p == 8787 else f".{p}")
+    return r"Local\moorline.goz" + ("" if p == 8787 else f".{p}")
 
 
 def sagtik_gonder(yollar, cihaz: str | None = None):
@@ -524,7 +536,7 @@ class Isleyici(BaseHTTPRequestHandler):
             return self.cevap(403, {"ok": False}) and False
         if goz and not goz.DINLEYICI.acik:
             return self.cevap(503, {"ok": False}) and False
-        es = goz.ESLESME if goz else KOK / "eslesme.txt"
+        es = goz.ESLESME if goz else VERI / "eslesme.txt"
         beklenen = es.read_text(encoding="utf-8").strip() if es.exists() else ""
         if not beklenen or not hmac.compare_digest((self.headers.get("X-Cihaz") or "").strip().encode(), beklenen.encode()):
             if goz:

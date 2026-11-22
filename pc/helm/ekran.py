@@ -12,7 +12,8 @@ from pathlib import Path
 
 import helm
 
-FLUX = Path(os.environ.get("FLUX_EXE") or r"C:\AI\Projeler\uygulamalar\flux\cikti\pc\Flux.exe")
+FLUX = Path(os.environ.get("FLUX_EXE")  # FLUX_EXE ezer; yoksa depodaki derleme çıktısı
+            or Path(__file__).resolve().parents[2] / "flux" / "pc" / "bin" / "Release" / "net10.0-windows" / "Flux.exe")
 FFMPEG_YEDEK = Path(os.environ.get("LOCALAPPDATA", "")) / r"Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe"  # Flux Capture.cs ile aynı
 ISARET = Path(os.environ.get("TEMP", ".")) / "flux.canli"
 AYAR_DOSYA = Path(os.environ.get("APPDATA", "")) / "Flux" / "settings.json"

@@ -11,7 +11,8 @@ from pathlib import Path
 import goz
 import helm
 
-EXE = Path(os.environ.get("ODAK_EXE", r"C:\AI\Projeler\telefon-kamera\panel\bin\Release\net10.0-windows\Odak.exe"))
+EXE = Path(os.environ.get("ODAK_EXE")  # ODAK_EXE ezer; yoksa depodaki derleme çıktısı
+           or Path(__file__).resolve().parents[2] / "odak" / "panel" / "bin" / "Release" / "net10.0-windows" / "Odak.exe")
 ORNEK = goz.DENEME and os.environ.get("HELM_KAMERA_ORNEK") == "1"
 KOMUTLAR = {"set", "goruntu", "ayna", "baglanti", "set_listele", "set_kaydet", "set_yukle", "set_sil", "onizleme"}
 

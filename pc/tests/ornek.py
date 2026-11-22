@@ -1,9 +1,11 @@
 """Salt okur: ilham/ içinden en yeni 60 incelemeyi ornek.js'ye (window.ORNEK) döker. goz modülünü import etmez."""
-import json, re, time, urllib.parse
+import json, re, sys, time, urllib.parse
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parents[2]
-ILHAM = KOK / "ilham"
+sys.path.insert(0, str(KOK / "pc"))
+from surec import veri_klasoru  # noqa: E402
+ILHAM = veri_klasoru() / "ilham"
 BOLUMLER = {"ne anlatıyor": "konu", "doğru": "dogru", "işimize": "yarar", "biçim": "bicim",
             "başlık": "baslik", "ne": "ne", "kanca": "kanca", "görsel": "gorsel", "anlatım": "anlatim",
             "neden": "neden", "somut": "fikir", "bizim": "fikir", "tek somut": "fikir", "senin notun": "istek"}

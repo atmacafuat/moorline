@@ -771,7 +771,7 @@ def isle(meta: dict, dizin: Path, d: dict | None = None) -> Path | None:
 
 
 def istek_satiri(istek: str) -> str:
-    return (f"\n- FUAT'IN NOTU (gönderirken yazdı): \"{istek}\". İncelemeyi buna göre yap: bu noktayı gönderide ara ve "
+    return (f"\n- KULLANICININ NOTU (gönderirken yazdı): \"{istek}\". İncelemeyi buna göre yap: bu noktayı gönderide ara ve "
             "\"Ne anlatıyor\"da ona ayrıca yer ver; \"İşimize yarar mı\" bu notu doğrudan ele alsın (ne yapacağız, nasıl). "
             "Gönderide bu konu yoksa bunu açıkça söyle.") if istek else ""
 
@@ -2854,4 +2854,4 @@ if __name__ == "__main__":  # tek başına Göz: aynı kabuk, yalnız Göz (+ Ay
     denetim()
     sys.modules["goz"] = sys.modules["__main__"]  # kabuk `import goz` ile bu modülü alsın, ikinci kopyayı değil
     import helm
-    helm.main(ad="Göz", sayfalar=("goz",), kimlik="atmacafuat.goz")
+    helm.main(ad="Göz", sayfalar=("goz",), kimlik="moorline.goz")
