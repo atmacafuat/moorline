@@ -23,7 +23,8 @@ async function ciz() {
 }
 
 async function durumCiz() {
-  const { acik } = await yaz({ tur: "kalp" });
+  const { acik, anahtar } = await yaz({ tur: "kalp" });
+  $("#anahtar").hidden = anahtar;
   $("#kok").classList.toggle("kapali", !acik);
   $("#durum").textContent = acik ? "Açık" : "Kapalı";
   const e = $("#gonder span"); if (e && !$("#gonder").classList.contains("tamam")) e.textContent = acik ? "Gönder" : "Sıraya al";
@@ -58,6 +59,7 @@ async function gonder() {
   $("#nota").onclick = () => { $("#nota").hidden = true; $("#not").hidden = false; $("#not").focus(); };
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && ok && !$("#gonder").disabled) { e.preventDefault(); gonder(); } });
   if (ok) $("#gonder").focus();
+  $("#jetonk").onclick = async () => { await yaz({ tur: "jeton", jeton: $("#jeton").value }); $("#jeton").value = ""; durumCiz(); };
   durumCiz();
   ciz();
 })();

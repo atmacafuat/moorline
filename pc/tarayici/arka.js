@@ -1,9 +1,11 @@
 // Göz'e gönder 2.0: sıra (Göz kapalıyken bekler), sağ tık, köşeye bırakma, kalp atışı. Protokol: ../PROTOKOL.md (v10)
-const GOZ = "http://127.0.0.1:8787";
+// Göz yerel ucu (yalnız 127.0.0.1, düz HTTP): her istekte X-Yerel-Jeton (Helm ▸ Göz ayarları ▸ Eklenti anahtarı)
+const GOZ = "http://127.0.0.1:8788";
 let akis = Promise.resolve();
 
 const al = async (k, v) => (await chrome.storage.local.get({ [k]: v }))[k];
 const sira = () => al("sira", []);
+const jh = async () => ({ "X-Yerel-Jeton": await al("jeton", "") });
 
 async function rozet(metin, renk, sure) {
   await chrome.action.setBadgeBackgroundColor({ color: renk });
@@ -22,11 +24,11 @@ async function yolla(o) {
   try {
     const r = await fetch(GOZ + "/oge", {
       method: "POST",
-      headers: { "X-Tur": "link", "X-Id": o.id, "X-Ad": "", "X-Kaynak": "chrome", "X-Not": encodeURIComponent(o.not || ""), "Content-Type": "text/plain" },
+      headers: { ...(await jh()), "X-Tur": "link", "X-Id": o.id, "X-Ad": "", "X-Kaynak": "chrome", "X-Not": encodeURIComponent(o.not || ""), "Content-Type": "text/plain" },
       body: o.url,
     });
-    // Kalıcı ret (400, 413 ...) sırayı tıkamasın: düşür. 403 (Göz yerel isteği henüz kabul etmiyor) bekler.
-    return r.ok || (r.status >= 400 && r.status < 500 && r.status !== 403);
+    // Kalıcı ret (400, 413 ...) sırayı tıkamasın: düşür. 401/403 (anahtar yok ya da yanlış) bekler.
+    return r.ok || (r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403);
   } catch {
     return false;
   }
@@ -65,9 +67,9 @@ async function gonder(url, not = "", baslik = "") {
 
 async function kalp() {
   try {
-    const r = await fetch(GOZ + "/kalp", { method: "POST" });
-    const j = await r.json();
-    await chrome.storage.local.set({ goz: { acik: !!j.acik, zaman: Date.now() } });
+    const r = await fetch(GOZ + "/kalp", { method: "POST", headers: await jh() });
+    const j = r.ok ? await r.json() : {};
+    await chrome.storage.local.set({ goz: { acik: !!j.acik, anahtar: r.status !== 401, zaman: Date.now() } });
     return !!j.acik;
   } catch {
     await chrome.storage.local.set({ goz: { acik: false, zaman: Date.now() } });
@@ -98,14 +100,18 @@ chrome.alarms.onAlarm.addListener(async () => { if (await kalp()) await bosalt()
 chrome.runtime.onMessage.addListener((m, _k, cevap) => {
   (async () => {
     if (m.tur === "gonder") return cevap(await gonder(m.url, m.not, m.baslik));
-    if (m.tur === "kalp") { const a = await kalp(); if (a) await bosalt(); await bekleyen(); return cevap({ acik: a }); }
+    if (m.tur === "kalp") {
+      const a = await kalp(); if (a) await bosalt(); await bekleyen();
+      return cevap({ acik: a, anahtar: (await al("goz", {})).anahtar !== false });
+    }
+    if (m.tur === "jeton") { await chrome.storage.local.set({ jeton: String(m.jeton || "").trim() }); return cevap({ acik: await kalp() }); }
     if (m.tur === "sil") {
       await zincir(async () => chrome.storage.local.set({ sira: (await sira()).filter((x) => x.id !== m.id) }));
       await bekleyen();
       return cevap({ ok: true });
     }
     if (m.tur === "canli") {
-      try { return cevap(await (await fetch(GOZ + "/canli")).json()); } catch { return cevap(null); }
+      try { return cevap(await (await fetch(GOZ + "/canli", { headers: await jh() })).json()); } catch { return cevap(null); }
     }
     cevap(null);
   })();

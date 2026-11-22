@@ -350,18 +350,8 @@
 
   /* ---------- eşleşme kodu ---------- */
   const CEVRE = 2 * Math.PI * 20;
-  async function kodUret() {
-    const b = $('#km-esle');
-    b.setAttribute('aria-busy', 'true');
-    let r = null;
-    try { r = await api().kod(); } catch (e) { console.error(e); }
-    b.removeAttribute('aria-busy');
-    if (!r?.kod) { window.tost?.('Kod alınamadı', { tur: 'hata' }); return; }
-    S.kod = r.kod; S.kalan = r.kalan; onceki = (S.cihazlar || []).map(c => c.id);
-    const on = $('.km-halka .on');
-    on.style.transition = 'none'; on.style.strokeDashoffset = 0; void on.getBoundingClientRect();
-    kodCiz(true);
-    dongu();
+  async function kodUret() {  // telefon eşleşmesi artık Göz ayarlarında (QR + onay + izinler)
+    window.Helm?.git('ayarlar'); setTimeout(() => document.getElementById('esle')?.click(), 80);
   }
   function kodCiz(yeni) {
     const var_ = !!S.kod && S.kalan > 0, hal = $('.km-hal'), on = $('.km-halka .on');

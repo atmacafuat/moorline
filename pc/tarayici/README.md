@@ -1,8 +1,10 @@
-# Göz'e gönder 2.0 (Chrome / Edge)
+# Göz'e gönder 2.1 (Chrome / Edge)
 
 Kurulum (bir kez; 1.0 yüklüyse önce kaldır):
 1. `chrome://extensions` (Edge: `edge://extensions`) aç, Geliştirici modunu aç.
 2. "Paketlenmemiş öğe yükle" > bu `tarayici` klasörünü seç.
+3. Helm ▸ Göz ▸ Ayarlar ▸ **Eklenti anahtarı** (panoya kopyalar) → eklenti menüsündeki kutuya yapıştır, Kaydet.
+   Göz yerel ucu `127.0.0.1:8788` yalnız bu anahtarla yanıt verir (başka uygulama ya da web sayfası gönderemez).
 
 Kullanım:
 - **Simge:** menü açar (göndermez). Sekme başlığı ve adresi, isteğe bağlı not, **Gönder** (Enter). Göz açık/kapalı, bekleyenler (silinebilir), son gönderilenlerin Göz'deki durumu.

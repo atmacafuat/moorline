@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Göz'e gönder",
-  "version": "2.0",
+  "version": "2.1",
   "description": "Sayfayı, linki, resmi ya da videoyu Göz'e gönderir; linki köşedeki Göz'e sürükleyip bırakabilirsin.",
   "permissions": ["contextMenus", "storage", "alarms", "activeTab"],
-  "host_permissions": ["http://127.0.0.1:8787/*"],
+  "host_permissions": ["http://127.0.0.1:8788/*"],
   "background": { "service_worker": "arka.js" },
   "action": { "default_title": "Göz", "default_popup": "menu.html" },
   "content_scripts": [{ "matches": ["<all_urls>"], "js": ["birak.js"], "run_at": "document_idle" }],

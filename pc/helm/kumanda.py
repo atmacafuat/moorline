@@ -68,7 +68,8 @@ class Sayfa:
     def durum(self) -> dict:
         t = time.perf_counter()
         d = helm.kumanda_istek("/yerel/durum")
-        if d is not None:  # ms: Helm → çekirdek gidiş-dönüş (telefonun gecikmesi çekirdekte ölçülmüyor)
+        if d is not None:  # ms: Helm → çekirdek gidiş-dönüş; cihazlar Göz'ün kaydından (çekirdek artık tutmaz)
+            d["cihazlar"] = [{"id": c["id"], "cihaz": c["ad"], "son": "—"} for c in guven.cihazlar() if c["onayli"]]
             return {"hazir": True, "hal": "canli", "ms": round((time.perf_counter() - t) * 1000, 1), **d}
         k = helm.KUMANDA_D
         if k["hal"] == "hata":
