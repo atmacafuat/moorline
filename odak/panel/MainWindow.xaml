@@ -1,0 +1,333 @@
+<Window x:Class="Odak.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:o="clr-namespace:Odak"
+        Title="Odak" Icon="odak.ico" Width="1440" Height="900" MinWidth="1240" MinHeight="700"
+        Background="{DynamicResource Bg0}" Foreground="{DynamicResource Text1}"
+        FontFamily="{DynamicResource UiRegular}" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Theme.xaml"/>
+        <ResourceDictionary Source="Controls.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
+
+      <Style x:Key="Engrave" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource FxMedium}"/>
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="Black" Opacity="0.65" ShadowDepth="1" Direction="270" BlurRadius="0"/></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="Lbl" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource UiMedium}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text2}"/>
+      </Style>
+      <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource FxSemiBold}"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+      </Style>
+      <Style x:Key="Sect" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        <Setter Property="Padding" Value="0,26,0,28"/>
+      </Style>
+      <Style x:Key="StSpan" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1,0,0,0"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+      </Style>
+      <Style x:Key="SegSub" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource FxMedium}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Margin" Value="6,2,0,0"/><Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text3}"/>
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="StNum" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource FxMedium}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text1}"/>
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        <Setter Property="FontSize" Value="12"/>
+      </Style>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+
+  <Grid x:Name="Root">
+    <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="*"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+
+    <!-- ================= Baslik cubugu (Mica yalniz burada) ================= -->
+    <Border x:Name="TitleBar" Grid.Row="0" Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+      <Border Background="{DynamicResource TitleBrush}">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+            <Grid Width="22" Height="22">
+              <Ellipse Fill="#0B0A09" Stroke="{DynamicResource LineStrong}" StrokeThickness="0.6" Margin="0.3"/>
+              <Ellipse Width="10.4" Height="10.4" Fill="#14213B" Stroke="{DynamicResource Accent}" StrokeThickness="1.3"/>
+              <Ellipse Width="2.6" Height="2.6" Fill="#5C83C4" Opacity="0.7" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8.3,8.3,0,0"/>
+            </Grid>
+            <TextBlock Text="Odak" Style="{StaticResource SectionTitle}" Margin="10,0,0,0"/>
+            <TextBlock Text="iPhone kamerası" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="40,0,0,0" Height="30">
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Height="24" Margin="0,0,24,0"/>
+            <TextBlock Text="Ayar seti" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <ComboBox x:Name="CbPre" Width="180" Tag="Ayar seçin" WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,10,0"/>
+            <Button x:Name="BtnSave" Content="Kaydet" WindowChrome.IsHitTestVisibleInChrome="True"/>
+            <Popup x:Name="SavePop" PlacementTarget="{Binding ElementName=BtnSave}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-24">
+              <Border Background="{DynamicResource Bg2}" BorderBrush="{DynamicResource LineStrong}" BorderThickness="1" CornerRadius="10" Margin="24,4,24,40" Padding="14">
+                <Border.Effect><DropShadowEffect Color="Black" Opacity="0.5" BlurRadius="40" ShadowDepth="16" Direction="270"/></Border.Effect>
+                <StackPanel Width="236">
+                  <TextBlock Text="Ayar seti adı" Style="{StaticResource Lbl}" Margin="0,0,0,8"/>
+                  <TextBox x:Name="TbName" Margin="0,0,0,12"/>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="BtnDelete" Content="Sil" Margin="0,0,8,0"/>
+                    <Button x:Name="BtnSaveOk" Content="Kaydet" Style="{StaticResource PrimaryBtn}"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </Popup>
+          </StackPanel>
+
+          <StackPanel Grid.Column="3" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+            <!-- Windows 11'in kendi simge fontu: her olcekte keskin -->
+            <Button x:Name="BtnMin" Style="{StaticResource WinBtn}"><TextBlock Text="&#xE921;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"/></Button>
+            <Button x:Name="BtnMax" Style="{StaticResource WinBtn}"><TextBlock x:Name="MaxGlyph" Text="&#xE922;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"/></Button>
+            <Button x:Name="BtnClose" Style="{StaticResource WinClose}"><TextBlock Text="&#xE8BB;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"/></Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Border>
+
+    <!-- ================= Ana alan ================= -->
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="400"/></Grid.ColumnDefinitions>
+
+      <!-- Sol: paspartu + onizleme + alt kontrol guvertesi -->
+      <Border Grid.Column="0" Background="{DynamicResource Mat}" Padding="24,24,24,0">
+        <Grid x:Name="LeftGrid">
+          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+          <Viewbox x:Name="Pvbox" Stretch="Uniform" StretchDirection="Both" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Grid x:Name="PvHost" Width="992" Height="558" Background="{DynamicResource Void}" ClipToBounds="True">
+              <Image x:Name="Pv" Stretch="Uniform" Cursor="Cross" MouseLeftButtonDown="PvClick" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <Rectangle Height="80" VerticalAlignment="Top" Fill="{DynamicResource ScrimTop}" IsHitTestVisible="False"/>
+              <Rectangle Height="80" VerticalAlignment="Bottom" Fill="{DynamicResource ScrimBottom}" IsHitTestVisible="False"/>
+
+              <!-- Cerceve cizgileri -->
+              <Path x:Name="Brackets" StrokeThickness="1.25" IsHitTestVisible="False" Data="M12.6,44 V12.6 H44 M948,12.6 H979.4 V44 M979.4,514 V545.4 H948 M44,545.4 H12.6 V514"/>
+
+              <!-- Canli rozeti -->
+              <Border x:Name="Badge" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,22,0,0" Height="28" CornerRadius="14" Background="{DynamicResource Scrim}" Padding="10,0,12,0" IsHitTestVisible="False">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Grid Width="10" Height="10" Margin="0,0,8,0">
+                    <Ellipse x:Name="RingOuter" StrokeThickness="1"/>
+                    <Ellipse x:Name="RingDot" Width="4" Height="4"/>
+                  </Grid>
+                  <TextBlock x:Name="BadgeText" Text="Bekliyor" FontFamily="{DynamicResource UiSemiBold}"/>
+                  <TextBlock x:Name="BadgeTimer" Margin="8,0,0,0" FontFamily="{DynamicResource UiMedium}" Foreground="{DynamicResource Text2}" Typography.NumeralAlignment="Tabular" Visibility="Collapsed"/>
+                </StackPanel>
+              </Border>
+
+              <TextBlock x:Name="PvFmt" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,26,24,0" FontFamily="{DynamicResource FxMedium}" Foreground="{DynamicResource Text1}" IsHitTestVisible="False">
+                <TextBlock.Effect><DropShadowEffect Color="Black" Opacity="0.6" BlurRadius="2" ShadowDepth="1" Direction="270"/></TextBlock.Effect>
+              </TextBlock>
+
+              <Canvas x:Name="FocusLayer" IsHitTestVisible="False">
+                <Grid x:Name="FocusMark" Width="72" Height="72" Opacity="0">
+                  <Path Stroke="{DynamicResource Accent}" StrokeThickness="1" Data="M0.5,14 V0.5 H14 M58,0.5 H71.5 V14 M71.5,58 V71.5 H58 M14,71.5 H0.5 V58"/>
+                  <Ellipse Width="3" Height="3" Fill="{DynamicResource Accent}"/>
+                  <TextBlock Text="Odak noktası" FontSize="12" Foreground="{DynamicResource Accent}" FontFamily="{DynamicResource UiMedium}" Margin="84,0,-100,0" VerticalAlignment="Top">
+                    <TextBlock.Effect><DropShadowEffect Color="Black" Opacity="0.7" BlurRadius="2" ShadowDepth="1" Direction="270"/></TextBlock.Effect>
+                  </TextBlock>
+                </Grid>
+              </Canvas>
+
+              <TextBlock x:Name="PvHint" Text="Odaklamak için görüntüye tıklayın" FontSize="12" Foreground="#C9C4BC" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24,0,0,20" IsHitTestVisible="False">
+                <TextBlock.Effect><DropShadowEffect Color="Black" Opacity="0.7" BlurRadius="2" ShadowDepth="1" Direction="270"/></TextBlock.Effect>
+              </TextBlock>
+
+              <!-- Uyari karti -->
+              <Border x:Name="WarnCard" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24" MaxWidth="340" CornerRadius="10" Background="{DynamicResource Bg1Card}" BorderThickness="3,0,0,0" Padding="16,12,16,14" IsHitTestVisible="False">
+                <Border.Effect><DropShadowEffect Color="Black" Opacity="0.5" BlurRadius="40" ShadowDepth="16" Direction="270"/></Border.Effect>
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <Path x:Name="WarnIcon" Data="M6,0.8 L11.4,10.6 H0.6 Z M6,4.4 V7.4 M6,8.8 V9" StrokeThickness="1.2" StrokeLineJoin="Round" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="WarnTitle" FontFamily="{DynamicResource UiSemiBold}"/>
+                  </StackPanel>
+                  <TextBlock x:Name="WarnText" Foreground="{DynamicResource Text2}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Viewbox>
+
+          <!-- Alt kontrol guvertesi -->
+          <Grid Grid.Row="1" x:Name="Deck" Margin="0,28,0,20">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+            <StackPanel Grid.Column="0" Grid.Row="0" VerticalAlignment="Top">
+              <TextBlock Text="Kamera" Style="{StaticResource Lbl}" Margin="0,0,0,10"/>
+              <Border Style="{StaticResource SegBox}" HorizontalAlignment="Left"><StackPanel x:Name="SegCam" Orientation="Horizontal"/></Border>
+            </StackPanel>
+
+            <Border Grid.Column="1" Grid.Row="0" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="28,0,28,0" Margin="28,0,0,0">
+              <StackPanel x:Name="ZoomBody"/>
+            </Border>
+
+            <Border Grid.Column="2" Grid.Row="0" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="28,0,0,0">
+              <StackPanel VerticalAlignment="Top" Margin="0,2,0,0">
+                <ToggleButton x:Name="TgTorch" Style="{StaticResource Switch}" Content="Fener" HorizontalAlignment="Left"/>
+                <ToggleButton x:Name="TgMirror" Style="{StaticResource Switch}" HorizontalAlignment="Left" Margin="0,4,0,0">
+                  <StackPanel Orientation="Horizontal"><TextBlock Text="Ayna"/><TextBlock Text="yalnız PC'de" Foreground="{DynamicResource Text3}" Margin="8,0,0,0"/></StackPanel>
+                </ToggleButton>
+              </StackPanel>
+            </Border>
+
+            <StackPanel Grid.Column="0" Grid.Row="1" Margin="0,30,0,0">
+              <TextBlock Text="Format" Style="{StaticResource Lbl}" Margin="0,0,0,10"/>
+              <ComboBox x:Name="CbFmt" Width="236" HorizontalAlignment="Left" Tag="Format seçin"/>
+            </StackPanel>
+            <Border Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="28,0,0,0" Margin="28,30,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel x:Name="BitBody"/>
+                <StackPanel Grid.Column="1" Margin="40,0,0,0">
+                  <TextBlock Text="Kodek" Style="{StaticResource Lbl}" Margin="0,0,0,10"/>
+                  <Border Style="{StaticResource SegBox}" HorizontalAlignment="Left"><StackPanel x:Name="SegCodec" Orientation="Horizontal"/></Border>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <!-- Sag: sekmeler (Kamera / Görüntü / Bağlantı) -->
+      <Border Grid.Column="1" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Border Style="{StaticResource SegBox}" Margin="28,18,28,0">
+            <UniformGrid Rows="1">
+              <RadioButton x:Name="TabCam" GroupName="tab" Content="Kamera" Style="{StaticResource SegItem}" IsChecked="True"/>
+              <RadioButton x:Name="TabImg" GroupName="tab" Content="Görüntü" Style="{StaticResource SegItem}"/>
+              <RadioButton x:Name="TabLink" GroupName="tab" Content="Bağlantı" Style="{StaticResource SegItem}"/>
+            </UniformGrid>
+          </Border>
+          <ScrollViewer Grid.Row="1" x:Name="SideScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
+            <Grid Margin="28,8,28,0">
+              <!-- Sayfa 1: Kamera (telefon) -->
+              <StackPanel x:Name="PgCam">
+                <Border Style="{StaticResource Sect}" BorderThickness="0" Padding="0,16,0,28">
+                  <StackPanel>
+                    <Grid Margin="0,0,0,16"><TextBlock Text="Pozlama" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" HorizontalAlignment="Right"><StackPanel x:Name="SegAe" Orientation="Horizontal"/></Border></Grid>
+                    <StackPanel x:Name="PozBody"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Sect}">
+                  <StackPanel>
+                    <Grid Margin="0,0,0,16"><TextBlock Text="Odak" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" HorizontalAlignment="Right"><StackPanel x:Name="SegAf" Orientation="Horizontal"/></Border></Grid>
+                    <StackPanel x:Name="OdakBody"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Sect}">
+                  <StackPanel>
+                    <Grid Margin="0,0,0,16"><TextBlock Text="Beyaz dengesi" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" HorizontalAlignment="Right"><StackPanel x:Name="SegAwb" Orientation="Horizontal"/></Border></Grid>
+                    <StackPanel x:Name="WbBody"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <!-- Sayfa 2: Görüntü -->
+              <StackPanel x:Name="PgImg" Visibility="Collapsed">
+                <Border Style="{StaticResource Sect}" BorderThickness="0" Padding="0,16,0,28">
+                  <StackPanel x:Name="PhoneFx">
+                    <Grid Margin="0,0,0,10"><TextBlock Text="Telefonda işleme" Style="{StaticResource SectionTitle}"/><TextBlock Text="telefon yapar, ısıtabilir" Foreground="{DynamicResource Text3}" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
+                    <ToggleButton x:Name="TgBlur" Style="{StaticResource Switch}" Content="Arka planı bulanıklaştır" HorizontalAlignment="Left"/>
+                    <StackPanel x:Name="BlurBody" Margin="0,8,0,0"/>
+                    <ToggleButton x:Name="TgFrame" Style="{StaticResource Switch}" Content="Otomatik kadraj" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Sect}">
+                  <StackPanel>
+                    <Grid Margin="0,0,0,16">
+                      <StackPanel Orientation="Horizontal"><TextBlock Text="Görüntü ayarları" Style="{StaticResource SectionTitle}"/><TextBlock Text="yalnız PC'de" Foreground="{DynamicResource Text3}" Margin="10,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                      <Button x:Name="BtnImgReset" Content="Sıfırla" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <StackPanel x:Name="ImgBody"/>
+                    <Grid Margin="0,22,0,0">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                      <Button x:Name="BtnLut" Content="LUT seç…"/>
+                      <TextBlock x:Name="LutName" Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Text="LUT yok"/>
+                      <Button x:Name="BtnLutClear" Grid.Column="2" Content="Kaldır"/>
+                    </Grid>
+                    <StackPanel x:Name="LutBody" Margin="0,18,0,0"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <!-- Sayfa 3: Bağlantı -->
+              <StackPanel x:Name="PgLink" Visibility="Collapsed">
+                <Border Style="{StaticResource Sect}" BorderThickness="0" Padding="0,16,0,28">
+                  <StackPanel>
+                    <Grid Margin="0,0,0,16"><TextBlock Text="Bağlantı" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource SegBox}" HorizontalAlignment="Right"><StackPanel x:Name="SegLink" Orientation="Horizontal"/></Border></Grid>
+                    <TextBlock x:Name="LinkNote" Foreground="{DynamicResource Text2}" TextWrapping="Wrap" LineHeight="19"/>
+                    <StackPanel x:Name="WifiBody" Margin="0,18,0,0">
+                      <TextBlock Text="Telefonun IP adresi" Style="{StaticResource Lbl}" Margin="0,0,0,8"/>
+                      <TextBox x:Name="TbIp" MaxLength="15" FontFamily="{DynamicResource FxMedium}"/>
+                      <TextBlock Text="Eşleştirme kodu" Style="{StaticResource Lbl}" Margin="0,16,0,8"/>
+                      <TextBox x:Name="TbCode" MaxLength="6" FontFamily="{DynamicResource FxMedium}" Width="140" HorizontalAlignment="Left"/>
+                      <Button x:Name="BtnIpUse" Content="Telefondaki IP'yi kullan" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,16,0,0"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Sect}">
+                  <StackPanel>
+                    <TextBlock Text="Telefonda Wi-Fi" Style="{StaticResource SectionTitle}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                    <ToggleButton x:Name="TgWifi" Style="{StaticResource Switch}" Content="Wi-Fi yayını açık" HorizontalAlignment="Left"/>
+                    <TextBlock x:Name="WifiInfo" Foreground="{DynamicResource Text2}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Grid>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- ================= Durum seridi ================= -->
+    <Border Grid.Row="2" Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+      <Grid TextElement.FontSize="12.5" TextElement.Foreground="{DynamicResource Text2}">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Orientation="Horizontal" Margin="16,0,0,0">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Height="16" Margin="0,0,16,0">
+          <Grid Width="10" Height="10" Margin="0,0,8,0"><Ellipse x:Name="StRing" StrokeThickness="1"/><Ellipse x:Name="StDot" Width="4" Height="4"/></Grid>
+          <TextBlock x:Name="StConn" Foreground="{DynamicResource Text1}"/>
+        </StackPanel>
+        <Border Style="{StaticResource StSpan}"><TextBlock x:Name="StFmt" Style="{StaticResource StNum}"/></Border>
+        <Border Style="{StaticResource StSpan}"><TextBlock x:Name="StFps"/></Border>
+        <Border Style="{StaticResource StSpan}"><TextBlock x:Name="StMbps"/></Border>
+        <Border Style="{StaticResource StSpan}">
+          <StackPanel Orientation="Horizontal">
+            <Path x:Name="StWarnIcon" Data="M6,0.8 L11.4,10.6 H0.6 Z M6,4.4 V7.4 M6,8.8 V9" StrokeThickness="1.2" StrokeLineJoin="Round" Margin="0,0,7,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+            <TextBlock x:Name="StTherm"/>
+          </StackPanel>
+        </Border>
+        <Border x:Name="StErrBox" Style="{StaticResource StSpan}" Visibility="Collapsed"><TextBlock x:Name="StErr" Foreground="{DynamicResource Warn}" MaxWidth="380" TextTrimming="CharacterEllipsis"/></Border>
+      </StackPanel>
+      <TextBlock x:Name="StVcam" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0"/>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

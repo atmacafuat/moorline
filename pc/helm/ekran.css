@@ -1,0 +1,165 @@
+/* Ekran sayfası (B3, Flux): [data-sayfa="ekran"] altında. Taslak: tasarim/helm/pc-taslak.html "ekran" bölümü.
+   Önizleme kutusu (film) iki temada da koyu; kırmızı yalnız Aç, canlı noktası ve yerleşimdeki iPhone. */
+[data-sayfa="ekran"] .govde{display:flex;flex-direction:column}
+[data-sayfa="ekran"] .ek{flex:1;min-height:500px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:16px}
+[data-sayfa="ekran"] .sut{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0}
+[data-sayfa="ekran"] .kutu .kb{margin-bottom:12px}
+
+/* .segm eski genel sınıf (arayuz.html); deneme seçicisi için duruyor, görünüm kabuğun .seg'i */
+/* arayuz.html'deki eski .seg (repeat(5) + .seg i{height:4px}) kabuğun .seg'ini bozuyor: burada geri alınır */
+[data-sayfa="ekran"] .seg{grid-template-columns:none}
+[data-sayfa="ekran"] .seg>i.sh{height:auto;background:var(--hap)}
+[data-sayfa="ekran"] .seg.segm{display:inline-grid;gap:0;padding:3px;border:0;border-radius:18px;background:var(--yuzey2)}
+[data-sayfa="ekran"] .seg.segm>button{height:auto;padding:0 14px;border-radius:0;font:500 13px var(--sans);color:var(--gumus);background:none}
+[data-sayfa="ekran"] .seg.segm.kucuk>button{padding:0 11px;font-size:12.5px}
+[data-sayfa="ekran"] .seg.segm>button.on,[data-sayfa="ekran"] .seg.segm>button:hover{color:var(--murekkep)}
+
+/* ---------- önizleme ---------- */
+[data-sayfa="ekran"] .onz{padding:16px;display:flex;flex-direction:column;gap:14px;min-height:0}
+[data-sayfa="ekran"] .ekr{position:relative;flex:1;min-height:0;border-radius:16px;background:var(--film);display:grid;place-items:center;overflow:hidden;container-type:size}
+[data-sayfa="ekran"] .tel-y{position:relative;width:min(88cqw,(100cqh - 84px) * 2.17);aspect-ratio:2.17;border-radius:30px;padding:9px;
+  background:linear-gradient(150deg,#3a3c41,#16171a 18%,#0c0d0f 50%,#1a1b1e 82%,#3a3c41);
+  box-shadow:inset 0 0 0 1.5px #4a4d53,inset 0 0 0 4px #0a0a0b,0 30px 60px -20px rgba(0,0,0,.7);transition:width .45s var(--yay),height .45s var(--yay)}
+[data-sayfa="ekran"] .ek[data-rot="1"] .tel-y{width:min(60cqw,82cqh / 2.17);aspect-ratio:1/2.17;border-radius:26px}
+[data-sayfa="ekran"] .ekr-ic{position:relative;width:100%;height:100%;border-radius:22px;overflow:hidden;background:#050607}
+[data-sayfa="ekran"] .ada-y{position:absolute;left:14px;top:50%;width:9px;height:34px;margin-top:-17px;border-radius:5px;background:#000;z-index:3}
+[data-sayfa="ekran"] .ek[data-rot="1"] .ada-y{left:50%;top:14px;width:34px;height:9px;margin:0 0 0 -17px}
+[data-sayfa="ekran"] .masa{position:absolute;inset:0;background:radial-gradient(90% 120% at 70% 10%,#2c3138,#121418 70%)}
+[data-sayfa="ekran"] .masa .pen{position:absolute;border-radius:7px;background:#1d2026;box-shadow:0 10px 24px -8px rgba(0,0,0,.6);overflow:hidden}
+[data-sayfa="ekran"] .masa .pen::before{content:'';position:absolute;left:0;right:0;top:0;height:12px;background:#24272e}
+[data-sayfa="ekran"] .masa .gc{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;gap:5px;padding:4px 8px;border-radius:8px;background:rgba(30,33,38,.8)}
+[data-sayfa="ekran"] .masa .gc i{width:12px;height:12px;border-radius:3px;background:#3a3e46}
+[data-sayfa="ekran"] .masa .gc i:nth-child(3){background:#8E939B}
+[data-sayfa="ekran"] .satirlar{position:absolute;inset:18px 10px 8px}
+[data-sayfa="ekran"] .satirlar i{display:block;height:4px;border-radius:2px;background:#3a3e46;margin-bottom:6px}
+[data-sayfa="ekran"] .satirlar i.k{background:#F0553A}
+[data-sayfa="ekran"] .ek[data-rot="1"] .masa .pen{left:8%!important;width:84%!important}
+[data-sayfa="ekran"] .ek[data-rot="1"] .masa .pen+.pen{top:52%!important;height:34%!important}
+[data-sayfa="ekran"] .ek[data-rot="1"] .masa .pen:first-child{top:7%!important;height:40%!important}
+
+[data-sayfa="ekran"] .ekr-ust{position:absolute;top:12px;left:12px;right:12px;display:flex;align-items:center;gap:8px;z-index:4;min-width:0}
+[data-sayfa="ekran"] .canli-r,[data-sayfa="ekran"] .olc{height:24px;padding:0 9px;border-radius:12px;display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,.5);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);white-space:nowrap;min-width:0;overflow:hidden}
+[data-sayfa="ekran"] .canli-r{font:600 11px var(--sans);color:#fff}
+[data-sayfa="ekran"] .canli-r .tad{font-weight:500;color:#c9ccd1;overflow:hidden;text-overflow:ellipsis}
+[data-sayfa="ekran"] .canli-r .ic{width:12px;height:12px;color:#c9ccd1}
+[data-sayfa="ekran"] .olc{margin-left:auto;font-size:11px;color:#c9ccd1;flex:none}
+[data-sayfa="ekran"] .olc:empty{display:none}
+
+/* boş / durum katmanı */
+[data-sayfa="ekran"] .ekr-bos{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:5;background:var(--film);padding:20px;text-align:center}
+[data-sayfa="ekran"] .ek[data-asama="canli"] .ekr-bos{display:none}
+[data-sayfa="ekran"] .ek:not([data-asama="canli"]) .ekr-ust{display:none}
+[data-sayfa="ekran"] .ciz{width:200px;height:110px;flex:none;fill:none;stroke:#5C6169;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-bottom:4px;overflow:visible}
+[data-sayfa="ekran"] .ciz .ct{transition:stroke .22s}
+[data-sayfa="ekran"] :is([data-asama="bekliyor"],[data-asama="basliyor"]) .ciz .ct{stroke-dasharray:4 5;stroke:#8E939B}
+[data-sayfa="ekran"] :is([data-asama="eksik"],[data-asama="zaten"],[data-asama="hata"]) .ciz{opacity:.55}
+[data-sayfa="ekran"] .dk{display:flex;align-items:center;gap:10px;min-width:0;color:var(--kart-yazi)}
+[data-sayfa="ekran"] [data-asama="kapali"] .dk{display:none}
+[data-sayfa="ekran"] .dad{font:400 32px/1 var(--serif);white-space:nowrap}
+[data-sayfa="ekran"] .nok{width:8px;height:8px;border-radius:50%;flex:none;display:grid;place-items:center;background:#8E939B}
+[data-sayfa="ekran"] .nok .ic{display:none;width:15px;height:15px;color:var(--kart-yazi);stroke-width:2}
+[data-sayfa="ekran"] :is([data-asama="hata"],[data-asama="eksik"],[data-asama="zaten"]) .nok{background:none;width:16px;height:16px}
+[data-sayfa="ekran"] :is([data-asama="hata"],[data-asama="eksik"],[data-asama="zaten"]) .nok .ic{display:block}
+[data-sayfa="ekran"] .dmet{max-width:440px;margin-top:-6px;font:400 12px/1.45 var(--mono);color:#8E939B;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+[data-sayfa="ekran"] .dmet:empty{display:none}
+[data-sayfa="ekran"] .eks{list-style:none;margin:-4px 0 0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+[data-sayfa="ekran"] .eks:empty{display:none}
+[data-sayfa="ekran"] .eks li{height:26px;padding:0 10px 0 8px;border-radius:13px;background:rgba(255,255,255,.07);display:inline-flex;align-items:center;gap:6px;font:500 12px var(--mono);color:var(--kart-yazi)}
+[data-sayfa="ekran"] .eks .ic{width:12px;height:12px;color:#8E939B}
+
+[data-sayfa="ekran"] .acd{position:relative;height:46px;min-width:46px;width:auto;border:0;border-radius:23px;background:var(--kir);color:#fff;font:600 14px var(--sans);padding:0 26px;
+  display:inline-flex;align-items:center;justify-content:center;overflow:hidden;transition:padding .35s var(--yay),transform .15s ease-out,opacity .2s}
+[data-sayfa="ekran"] .acd:hover{filter:brightness(1.08)}
+[data-sayfa="ekran"] .acd:active{transform:scale(.95)}
+[data-sayfa="ekran"] .acd .yz{transition:opacity .15s}
+[data-sayfa="ekran"] .acd .yh{position:absolute;inset:7px;width:32px;height:32px;opacity:0;transform:rotate(-90deg)}
+[data-sayfa="ekran"] .acd .yh circle{fill:none;stroke:#fff;stroke-width:2.6;stroke-dasharray:88;stroke-dashoffset:88;stroke-linecap:round}
+[data-sayfa="ekran"] .acd.yukle{padding:0;width:46px;pointer-events:none}
+[data-sayfa="ekran"] .acd.yukle .yz{opacity:0}
+[data-sayfa="ekran"] .acd.yukle .yh{opacity:1}
+[data-sayfa="ekran"] .acd.yukle .yh circle{animation:ek-yh 1.1s var(--cik) forwards}
+@keyframes ek-yh{to{stroke-dashoffset:0}}
+[data-sayfa="ekran"] .acd[disabled]{opacity:.35;pointer-events:none}
+/* süreç açıkken (bekliyor/hata) kapatma alt şeritteki Durdur'da; başlarken halka kalır */
+[data-sayfa="ekran"] .ek[data-surec="1"] .acd:not(.yukle){display:none}
+
+/* alt şerit */
+[data-sayfa="ekran"] .alt-s{display:flex;align-items:center;gap:10px;min-width:0}
+[data-sayfa="ekran"] .alt-s .seg button .ic{width:14px;height:14px}
+[data-sayfa="ekran"] .wifi{display:none;align-items:center;gap:8px;min-width:0}
+[data-sayfa="ekran"] [data-mode="wifi"] .wifi{display:flex;animation:ek-gir .22s var(--cik)}
+@keyframes ek-gir{from{opacity:0;transform:translateX(-6px)}}
+[data-sayfa="ekran"] .wifi input{height:32px;min-width:0;border:0;border-radius:16px;background:transparent;color:var(--murekkep);font:400 12px var(--mono);padding:0 10px;outline:0;
+  transition:background-color .15s,box-shadow .15s}
+[data-sayfa="ekran"] .wifi .ip{width:124px}
+[data-sayfa="ekran"] .wifi .kod{width:76px;letter-spacing:.08em}
+[data-sayfa="ekran"] .wifi input::placeholder{color:var(--ikincil)}
+[data-sayfa="ekran"] .wifi input:hover{background:var(--yuzey2)}
+[data-sayfa="ekran"] .wifi input:focus{background:var(--yuzey2);box-shadow:inset 0 0 0 1px var(--cizgi)}
+[data-sayfa="ekran"] .wifi .ip.yanlis{box-shadow:inset 0 0 0 1px var(--kir)}
+[data-sayfa="ekran"] .ayirb{margin-left:auto}
+[data-sayfa="ekran"] .ayirb[hidden]+.durb{margin-left:auto}
+[data-sayfa="ekran"] .alt-s .hapd .ic{width:15px;height:15px}
+
+/* ---------- kalite ---------- */
+[data-sayfa="ekran"] .seg.tam{display:grid;width:100%}
+[data-sayfa="ekran"] .kalite-d{font-size:12px;color:var(--gumus);margin-top:10px;height:16px;overflow:hidden;white-space:nowrap}
+[data-sayfa="ekran"] .hiz{display:flex;align-items:center;gap:12px;margin-top:10px}
+[data-sayfa="ekran"] .hiz input{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:24px;background:none;margin:0;cursor:pointer;--p:50}
+[data-sayfa="ekran"] .hiz input::-webkit-slider-runnable-track{height:6px;border-radius:3px;
+  background:linear-gradient(var(--murekkep),var(--murekkep)) 0 0/calc(var(--p) * 1%) 100% no-repeat,var(--yuzey3)}
+[data-sayfa="ekran"] .hiz input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:11px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .2s var(--sicra)}
+[data-sayfa="ekran"] .hiz input:active::-webkit-slider-thumb{transform:scale(1.15)}
+[data-sayfa="ekran"] .hiz input:focus-visible{outline:0}
+[data-sayfa="ekran"] .hiz input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color-mix(in srgb,var(--murekkep) 18%,transparent),0 2px 6px rgba(0,0,0,.35)}
+[data-sayfa="ekran"] .mbv{font-size:12.5px;width:66px;text-align:right;flex:none}
+
+/* ---------- yerleşim ---------- */
+[data-sayfa="ekran"] .yerk{flex:1;display:flex;flex-direction:column;min-height:0}
+[data-sayfa="ekran"] .yer{position:relative;flex:1;min-height:150px;border-radius:16px;overflow:hidden;
+  background:radial-gradient(70% 60% at 50% 45%,color-mix(in srgb,var(--murekkep) 5%,transparent),transparent 70%),var(--yuzey2)}
+[data-sayfa="ekran"] .yerc{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);display:block;overflow:visible;touch-action:none}
+[data-sayfa="ekran"] .yerc .ms1{stop-color:color-mix(in srgb,var(--murekkep) 6%,transparent)}
+[data-sayfa="ekran"] .yerc .ms2{stop-color:transparent}
+[data-sayfa="ekran"] .masa-k{stroke:color-mix(in srgb,var(--murekkep) 10%,transparent);stroke-width:1}
+[data-sayfa="ekran"] .bolge rect{fill:transparent;cursor:pointer}
+[data-sayfa="ekran"] .ekpc{pointer-events:none}
+[data-sayfa="ekran"] .ekpc .cerc{fill:#0c0d0f;stroke:#3a3d43;stroke-width:1.5}
+[data-sayfa="ekran"] .ekpc .ayak{fill:#4a4e56}
+:root[data-tema="acik"] [data-sayfa="ekran"] .ekpc .ayak{fill:#2a2d33}
+[data-sayfa="ekran"] .ekpc .pen{fill:#1f232a}
+[data-sayfa="ekran"] .ekpc text{font:400 34px var(--serif);fill:#F2F3F5;text-anchor:middle;dominant-baseline:central}
+[data-sayfa="ekran"] .hayal rect{fill:transparent;stroke:color-mix(in srgb,var(--kir) 70%,transparent);stroke-width:1.5;stroke-dasharray:4 4;opacity:0;pointer-events:none;
+  transition:opacity .18s,x .35s var(--cik),y .35s var(--cik),width .35s var(--cik),height .35s var(--cik)}
+[data-sayfa="ekran"] .hayal rect.hedef{opacity:1}
+[data-sayfa="ekran"] .tel{cursor:grab;outline:0;transition:transform .6s var(--sicra)}
+[data-sayfa="ekran"] .tel.anlik{transition:none;cursor:grabbing}
+[data-sayfa="ekran"] .tel .kasa{fill:var(--kir);stroke:rgba(255,255,255,.2);stroke-width:1.5;transform-box:fill-box;transform-origin:center;
+  filter:drop-shadow(0 6px 8px color-mix(in srgb,var(--kir) 45%,transparent))}
+[data-sayfa="ekran"] .tel.anlik .kasa{stroke:rgba(255,255,255,.34);filter:drop-shadow(0 10px 12px color-mix(in srgb,var(--kir) 60%,transparent))}
+[data-sayfa="ekran"] .tel:focus-visible .kasa{stroke:#fff;stroke-width:2}
+[data-sayfa="ekran"] .tel text{font:400 20px var(--serif);fill:#fff;text-anchor:middle;dominant-baseline:central;transform-box:fill-box;transform-origin:center;transition:transform .45s var(--yay);pointer-events:none}
+[data-sayfa="ekran"] .yer-alt{display:flex;align-items:center;gap:8px;margin-top:10px;min-width:0}
+[data-sayfa="ekran"] .yerd{font-size:12px;color:var(--gumus);white-space:nowrap}
+[data-sayfa="ekran"] .yer-alt .hapd{margin-left:auto}
+[data-sayfa="ekran"] kbd{font:500 10.5px var(--mono);padding:2px 6px;border-radius:5px;background:var(--yuzey3);color:var(--gumus)}
+
+/* ---------- dar pencere: önizleme üstte, kartlar yan yana ---------- */
+@media (max-width:1020px){
+  [data-sayfa="ekran"] .ek{flex:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;min-height:0;gap:12px}
+  [data-sayfa="ekran"] .ekr{flex:none;height:300px}
+  [data-sayfa="ekran"] .sut{flex-direction:row;gap:12px}
+  [data-sayfa="ekran"] .sut>.kutu{flex:1 1 0;min-width:0}
+  [data-sayfa="ekran"] .yer{min-height:170px}
+  [data-sayfa="ekran"] .dad{font-size:28px}
+}
+@media (max-width:760px){
+  [data-sayfa="ekran"] .sut{flex-direction:column}
+  [data-sayfa="ekran"] .wifi .ip{width:100px}
+}
+@media (prefers-reduced-motion:reduce){
+  [data-sayfa="ekran"] .tel,[data-sayfa="ekran"] .tel text,[data-sayfa="ekran"] .hayal rect,[data-sayfa="ekran"] .tel-y,[data-sayfa="ekran"] .acd{transition:none}
+  [data-sayfa="ekran"] .acd.yukle .yh circle{animation:none;stroke-dashoffset:0}
+  [data-sayfa="ekran"] [data-mode="wifi"] .wifi{animation:none}
+}

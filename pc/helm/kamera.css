@@ -1,0 +1,214 @@
+/* Kamera (B4, Odak) — pc-taslak dili. Kurallar [data-sayfa="kamera"] altında; belirteçler arayuz.html :root'ta.
+   Düzen: solda vizör kartı (diyafram, sahne, görüntü, alt şerit), sağda kart sütunu (yalnız Odak açıkken; kendi içinde kayar). */
+[data-sayfa="kamera"] .govde{overflow:hidden}
+[data-sayfa="kamera"] .kam{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 372px;grid-template-rows:minmax(0,1fr);gap:16px}
+[data-sayfa="kamera"] .kam:not([data-a=bekliyor]):not([data-a=canli]){grid-template-columns:minmax(0,1fr)}
+[data-sayfa="kamera"] .kam:not([data-a=bekliyor]):not([data-a=canli]) .panel{display:none}
+
+/* ---------- sol: vizör kartı ---------- */
+[data-sayfa="kamera"] .sol{min-height:0;min-width:0;display:flex}
+[data-sayfa="kamera"] .onizle{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;padding:16px;container-type:inline-size}
+[data-sayfa="kamera"] .vizor{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:var(--film);container-type:size;display:grid;place-items:center;isolation:isolate}
+[data-sayfa="kamera"] .kam[data-a=canli] .vizor.kareli{cursor:crosshair}
+[data-sayfa="kamera"] .cerceve{position:relative;width:min(100cqw,calc(100cqh * var(--ar,1.7778)));aspect-ratio:var(--ar,1.7778);overflow:hidden}
+[data-sayfa="kamera"] .sah{position:absolute;inset:0;transition:filter .5s var(--cik)}
+[data-sayfa="kamera"] .sah svg{width:100%;height:100%;display:block}
+[data-sayfa="kamera"] .sah .kz{transition:transform .7s var(--cik)}
+[data-sayfa="kamera"] .kam:is([data-a=bekliyor],[data-a=canli]) .sah{filter:grayscale(.85) brightness(.45)}
+[data-sayfa="kamera"] .kare{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .32s var(--cik)}
+[data-sayfa="kamera"] .kareli .kare{opacity:1}
+[data-sayfa="kamera"] .kare.banyo{animation:k-banyo 1.1s var(--cik)}
+@keyframes k-banyo{0%{filter:brightness(.1) grayscale(1)}45%{filter:brightness(.55) grayscale(.7)}100%{filter:none}}
+/* kısa kopma: son kare sönük kalır; gecikmeli ki set yükleme gibi saniyelik boru yenilemeleri titretmesin */
+[data-sayfa="kamera"] .kam[data-a=bekliyor] .kareli .kare{opacity:.18;filter:grayscale(1);transition:opacity .32s var(--cik) 1.5s,filter .32s var(--cik) 1.5s}
+
+/* üçte bir ızgarası + köşe imleri */
+[data-sayfa="kamera"] .ucte{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s .3s;--l:rgba(255,255,255,.2);background:
+  linear-gradient(90deg,transparent calc(33.33% - .5px),var(--l) calc(33.33% - .5px),var(--l) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),var(--l) calc(66.66% - .5px),var(--l) calc(66.66% + .5px),transparent calc(66.66% + .5px)),
+  linear-gradient(transparent calc(33.33% - .5px),var(--l) calc(33.33% - .5px),var(--l) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),var(--l) calc(66.66% - .5px),var(--l) calc(66.66% + .5px),transparent calc(66.66% + .5px))}
+[data-sayfa="kamera"] .kam:is([data-a=bekliyor],[data-a=canli]) .ucte{opacity:1}
+[data-sayfa="kamera"] .kose{position:absolute;inset:18px;pointer-events:none}
+[data-sayfa="kamera"] .kose i{position:absolute;width:18px;height:18px;border:1.5px solid rgba(255,255,255,.7)}
+[data-sayfa="kamera"] .kose i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-radius:6px 0 0 0}
+[data-sayfa="kamera"] .kose i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-radius:0 6px 0 0}
+[data-sayfa="kamera"] .kose i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-radius:0 0 0 6px}
+[data-sayfa="kamera"] .kose i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-radius:0 0 6px 0}
+
+/* diyafram: kapalıyken altı yaprak kapatır, Odak açılınca döne döne açılır; mercek değişince (.kirp) bir an kısılır */
+[data-sayfa="kamera"] .iris{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+[data-sayfa="kamera"] .iris .bl{fill:#131417;stroke:#2c2f35;stroke-width:.5;transform:rotate(var(--a));transition:transform .5s var(--cik)}
+[data-sayfa="kamera"] .kam:is([data-a=bekliyor],[data-a=canli]) .iris .bl{transform:rotate(var(--a)) translateY(82px) rotate(28deg);transition:transform .8s var(--yay)}
+/* kapalı: düz levha yerine kısılmış mercek; ortadaki küçük açıklıktan sönük sahne görünür, Aç düğmesi ona oturur */
+[data-sayfa="kamera"] .kam:is([data-a=kapali],[data-a=basliyor]) .iris .bl{transform:rotate(var(--a)) translateY(11px) rotate(6deg)}
+[data-sayfa="kamera"] .kam[data-a=basliyor] .iris .bl{transform:rotate(var(--a)) translateY(16px) rotate(9deg)}
+[data-sayfa="kamera"] .kam:is([data-a=kapali],[data-a=basliyor]) .sah{filter:grayscale(1) brightness(.32)}
+[data-sayfa="kamera"] .kam:is([data-a=bekliyor],[data-a=canli]) .vizor.kirp .iris .bl{transform:rotate(var(--a)) translateY(46px) rotate(14deg);transition:transform .22s cubic-bezier(.4,0,1,1)}
+
+/* vizör üstü: Canlı + süre, çözünürlük · fps · Mbps (yalnız görüntü varken) */
+[data-sayfa="kamera"] .vz-ust{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;z-index:4;opacity:0;transform:translateY(-4px);transition:opacity .25s var(--cik),transform .25s var(--cik);pointer-events:none}
+[data-sayfa="kamera"] .kam[data-a=canli] .vz-ust,[data-sayfa="kamera"] .kam[data-a=bekliyor] .kareli .vz-ust{opacity:1;transform:none}
+[data-sayfa="kamera"] .canli-r,[data-sayfa="kamera"] .olc{height:24px;padding:0 9px;border-radius:12px;display:inline-flex;align-items:center;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);white-space:nowrap}
+[data-sayfa="kamera"] .canli-r{gap:6px;font:600 11px var(--sans);color:#fff}
+[data-sayfa="kamera"] .kam[data-a=bekliyor] .canli-r .nokta{background:#8E939B}
+[data-sayfa="kamera"] .sure{font:500 11px var(--mono);opacity:.75;margin-left:2px}
+[data-sayfa="kamera"] .sure:empty{display:none}
+[data-sayfa="kamera"] .olc{margin-left:auto;font:400 11px var(--mono);color:#c9ccd1;font-variant-numeric:tabular-nums}
+[data-sayfa="kamera"] .kam:not([data-a=canli]) .olc:has(.cz-c:empty){display:none}
+[data-sayfa="kamera"] .olc>span:not(:empty)+span::before{content:"·";margin:0 7px;opacity:.6}
+[data-sayfa="kamera"] .hs{display:none;align-items:baseline}
+[data-sayfa="kamera"] .kam[data-a=canli] .hs{display:inline-flex}
+[data-sayfa="kamera"] .hs em{font-style:normal;margin-left:4px;opacity:.7}
+[data-sayfa="kamera"] .hs .r{display:inline-block;height:1.25em;line-height:1.25em;overflow:hidden;vertical-align:top}
+[data-sayfa="kamera"] .hs .r>span{display:flex;flex-direction:column;transition:transform .38s var(--cik)}
+[data-sayfa="kamera"] .hs .r i{font-style:normal;height:1.25em}
+[data-sayfa="kamera"] .hf,[data-sayfa="kamera"] .hm{display:inline-flex;height:1.25em;line-height:1.25em}
+
+/* orta: durum + Aç */
+[data-sayfa="kamera"] .bekle{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;color:var(--kart-yazi);transition:opacity .22s var(--cik)}
+[data-sayfa="kamera"] .kareli .bekle{opacity:0;pointer-events:none}
+[data-sayfa="kamera"] .kam[data-a=bekliyor] .kareli .bekle{opacity:1;transition-delay:1.5s}
+[data-sayfa="kamera"] .bekle .cz{width:min(176px,34%);color:#8E939B}
+[data-sayfa="kamera"] .bekle .cz:empty{display:none}
+[data-sayfa="kamera"] .bekle .ciz{width:100%;height:auto;display:block}
+[data-sayfa="kamera"] .bekle b{font:400 30px/1.05 var(--serif);text-shadow:0 2px 18px rgba(0,0,0,.5)}
+[data-sayfa="kamera"] .bekle b:empty{display:none}
+[data-sayfa="kamera"] .bekle small{font:400 12px var(--mono);color:#8E939B;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-sayfa="kamera"] .bekle small:empty{display:none}
+[data-sayfa="kamera"] .acd{position:relative;height:46px;min-width:46px;width:auto;margin-top:6px;border:0;border-radius:23px;background:var(--kir);color:#fff;font:600 14px var(--sans);padding:0 30px;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;
+  box-shadow:0 10px 26px -10px color-mix(in srgb,var(--kir) 70%,transparent);transition:padding .35s var(--yay),transform .15s ease-out,filter .2s}
+[data-sayfa="kamera"] .acd:hover{filter:brightness(1.08)}
+[data-sayfa="kamera"] .acd:active{transform:scale(.95)}
+[data-sayfa="kamera"] .acd .yz{transition:opacity .15s}
+[data-sayfa="kamera"] .acd .yh{position:absolute;left:7px;top:7px;width:32px;height:32px;opacity:0;transform:rotate(-90deg)}
+[data-sayfa="kamera"] .acd .yh circle{fill:none;stroke:#fff;stroke-width:2.6;stroke-dasharray:88;stroke-dashoffset:88;stroke-linecap:round}
+[data-sayfa="kamera"] .acd.yukle{padding:0;width:46px}
+[data-sayfa="kamera"] .acd.yukle .yz{opacity:0}
+[data-sayfa="kamera"] .acd.yukle .yh{opacity:1}
+[data-sayfa="kamera"] .acd.yukle .yh circle{animation:k-yh 1.1s var(--cik) forwards}
+@keyframes k-yh{to{stroke-dashoffset:0}}
+[data-sayfa="kamera"] .kam:is([data-a=bekliyor],[data-a=canli],[data-a=eksik]) .acd{display:none}
+
+/* dokun-odakla karesi (tek atım) */
+[data-sayfa="kamera"] .halka{position:absolute;width:76px;height:76px;margin:-38px 0 0 -38px;z-index:2;pointer-events:none;opacity:0;border:1.5px solid #fff;border-radius:12px;box-shadow:0 0 0 .5px rgba(0,0,0,.3)}
+[data-sayfa="kamera"] .halka::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:3px;background:var(--kir)}
+[data-sayfa="kamera"] .halka.vur{animation:k-halka 1.4s cubic-bezier(.2,.9,.2,1) forwards}
+@keyframes k-halka{0%{opacity:0;transform:scale(1.6)}25%{opacity:1;transform:scale(.92)}45%{opacity:1;transform:scale(1.04)}60%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:none}}
+
+/* alt şerit: USB/Wi-Fi, IP + kod, sanal kamera, Kes */
+[data-sayfa="kamera"] .eylem{display:none;align-items:center;gap:10px;flex-wrap:wrap;min-height:34px}
+[data-sayfa="kamera"] .kam:is([data-a=bekliyor],[data-a=canli]) .eylem{display:flex}
+[data-sayfa="kamera"] .mod .ic{width:15px;height:15px}
+[data-sayfa="kamera"] .kalan{display:none}
+[data-sayfa="kamera"] .kam[data-mod=wifi] .kalan{display:block}
+[data-sayfa="kamera"] .kalan input{height:32px;width:128px;padding:0 12px;border-radius:16px;border:0;background:var(--yuzey2);color:var(--murekkep);font:400 12px var(--mono);outline:0;transition:box-shadow .2s}
+[data-sayfa="kamera"] .kalan.kod input{width:76px;letter-spacing:.08em}
+[data-sayfa="kamera"] .kalan input:focus{box-shadow:0 0 0 1.5px var(--gumus)}
+[data-sayfa="kamera"] .kalan input::placeholder{color:var(--gumus)}
+[data-sayfa="kamera"] .kalan.istek input{box-shadow:0 0 0 1.5px var(--kir)}
+[data-sayfa="kamera"] .kalan.istek input::placeholder{color:var(--kir)}
+[data-sayfa="kamera"] .vk{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--gumus);white-space:nowrap}
+[data-sayfa="kamera"] .vk .nokta{background:var(--ikincil);transition:background-color .3s}
+[data-sayfa="kamera"] .kam[data-a=canli] .vk .nokta{background:var(--kir)}
+[data-sayfa="kamera"] .acb{margin-left:auto}
+[data-sayfa="kamera"] .acb .ic{width:14px;height:14px;stroke-width:2}
+@container (max-width:560px){[data-sayfa="kamera"] .vk{display:none}}
+
+/* ---------- sağ: kart sütunu ---------- */
+[data-sayfa="kamera"] .panel{min-height:0;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;scrollbar-width:none;border-radius:22px;animation:k-panel .32s var(--cik)}
+[data-sayfa="kamera"] .panel::-webkit-scrollbar{display:none}
+[data-sayfa="kamera"] .panel.tasar{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 48px),transparent)}
+@keyframes k-panel{from{opacity:0;transform:translateX(10px)}}
+[data-sayfa="kamera"] .panel>.kutu{flex:none}
+[data-sayfa="kamera"] .panel>.kutu:empty,[data-sayfa="kamera"] .panel>[hidden]{display:none}
+
+/* Mercek */
+[data-sayfa="kamera"] .seg.lens{display:grid;width:100%}
+[data-sayfa="kamera"] .seg.lens>button.mono{font:500 12.5px var(--mono)}
+[data-sayfa="kamera"] .mercek .ks{margin-top:14px}
+[data-sayfa="kamera"] .satirlar{margin-top:6px}
+[data-sayfa="kamera"] .satir-a{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0;font-size:14px}
+[data-sayfa="kamera"] .satir-a+.satir-a{border-top:.5px solid var(--cizgi)}
+[data-sayfa="kamera"] .satir-a>span{flex:1;min-width:0}
+[data-sayfa="kamera"] .satir-a>.ic{color:var(--gumus)}
+[data-sayfa="kamera"] .mercek .kb+.satirlar{margin-top:-8px}
+
+/* Renk + biçim çipleri */
+[data-sayfa="kamera"] .cipler{display:flex;gap:6px;flex-wrap:wrap}
+[data-sayfa="kamera"] .cipler>.cip{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;border:0;border-radius:15px;background:var(--yuzey2);font:500 13px var(--sans);white-space:nowrap;color:var(--murekkep);
+  transition:background-color .2s,color .2s,transform .15s ease-out,opacity .2s}
+[data-sayfa="kamera"] .cipler>.cip:hover:not(.on):not(:disabled){background:var(--yuzey3)}
+[data-sayfa="kamera"] .cipler>.cip:active:not(:disabled){transform:scale(.95)}
+[data-sayfa="kamera"] .cipler>.cip.on{background:var(--murekkep);color:var(--zemin)}
+[data-sayfa="kamera"] .cipler>.cip:disabled{opacity:.35}
+[data-sayfa="kamera"] .cipler>.cip.mono{font:500 11.5px var(--mono);height:28px;padding:0 11px}
+[data-sayfa="kamera"] .lutad{max-width:170px;overflow:hidden;text-overflow:ellipsis;display:block!important;line-height:30px}
+[data-sayfa="kamera"] .lutb{color:var(--gumus)!important}
+[data-sayfa="kamera"] .lutb .ic{width:14px;height:14px;stroke-width:2}
+
+/* Ön ayar (Odak setleri) */
+[data-sayfa="kamera"] .setler{padding:10px 0 6px}
+[data-sayfa="kamera"] .setler .kb{padding:0 18px;margin-bottom:4px}
+[data-sayfa="kamera"] .hapd.yeni .ic{width:15px;height:15px}
+[data-sayfa="kamera"] .liste .satir{min-height:48px;padding:0 12px 0 18px;gap:8px;--girinti:18px;transition:background-color .15s,opacity .2s}
+[data-sayfa="kamera"] .liste .set:hover{background:var(--yuzey2)}
+[data-sayfa="kamera"] .set .ya{flex:1;min-width:0;align-self:stretch;border:0;background:none;padding:0;text-align:left;font:500 14px var(--sans);color:var(--murekkep);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-sayfa="kamera"] .set .tik{color:var(--kir);display:grid;transform:scale(0);transition:transform .42s var(--sicra)}
+[data-sayfa="kamera"] .set.sel .tik{transform:none}
+[data-sayfa="kamera"] .set .sil{width:0;height:28px;padding:0;border:0;border-radius:14px;background:var(--yuzey3);color:var(--murekkep);display:grid;place-items:center;opacity:0;overflow:hidden;margin-left:-8px;
+  transition:width .2s var(--cik),opacity .15s,margin .2s var(--cik),background-color .2s,color .2s}
+[data-sayfa="kamera"] .set .sil .ic{width:13px;height:13px;stroke-width:2}
+[data-sayfa="kamera"] .set:hover .sil,[data-sayfa="kamera"] .set.sor .sil{width:28px;opacity:1;margin-left:0}
+[data-sayfa="kamera"] .set.sor .sil{background:var(--kir);color:#fff}
+[data-sayfa="kamera"] .set.gidiyor{opacity:.3;pointer-events:none}
+[data-sayfa="kamera"] .giris input{width:100%;height:46px;border:0;background:none;color:var(--murekkep);font:500 14px var(--sans);outline:0}
+[data-sayfa="kamera"] .giris input::placeholder{color:var(--gumus)}
+[data-sayfa="kamera"] .liste:not(:has(>:not([hidden]))){display:none}
+
+/* ince ayar: bölümler (özet satırı + açılır içerik) */
+[data-sayfa="kamera"] .bolumler{padding:2px 18px}
+[data-sayfa="kamera"] .bol+.bol{border-top:.5px solid var(--cizgi)}
+[data-sayfa="kamera"] .bol summary{list-style:none;display:flex;align-items:center;gap:10px;height:52px;cursor:pointer}
+[data-sayfa="kamera"] .bol summary::-webkit-details-marker{display:none}
+[data-sayfa="kamera"] .bb{font:600 14px var(--sans);color:var(--murekkep);white-space:nowrap}
+[data-sayfa="kamera"] .oz{flex:1;min-width:0;text-align:right;font:400 11.5px var(--mono);color:var(--gumus);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s}
+[data-sayfa="kamera"] .bol[open] .oz{opacity:0}
+[data-sayfa="kamera"] .oto{font:400 10.5px var(--mono);color:var(--gumus);text-transform:uppercase;letter-spacing:.07em}
+[data-sayfa="kamera"] .bol summary>.ic{width:14px;height:14px;color:var(--gumus);transition:transform .22s var(--cik)}
+[data-sayfa="kamera"] .bol[open] summary>.ic{transform:rotate(90deg)}
+[data-sayfa="kamera"] .bi{display:grid;gap:16px;padding:0 0 18px;animation:k-gir .22s var(--cik)}
+@keyframes k-gir{from{opacity:0;transform:translateY(-4px)}}
+[data-sayfa="kamera"] .bi .satir-a{min-height:36px;padding:0;border:0}
+[data-sayfa="kamera"] .not{font:400 11px var(--mono);color:var(--gumus);text-transform:uppercase;letter-spacing:.07em}
+[data-sayfa="kamera"] .alt-b{font:400 10.5px var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--gumus);margin-bottom:-8px}
+[data-sayfa="kamera"] .seg.kodek{justify-self:start}
+
+/* kaydırıcı: 6 px iz, dolgu başlangıç (--a) ile değer (--p) arasında; mono değer sağda; çift tık sıfırlar */
+[data-sayfa="kamera"] .ks{display:grid;gap:8px}
+[data-sayfa="kamera"] .ke{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:var(--gumus)}
+[data-sayfa="kamera"] .ke b{font:500 12px var(--mono);color:var(--murekkep);font-variant-numeric:tabular-nums}
+[data-sayfa="kamera"] .ks input{-webkit-appearance:none;appearance:none;width:100%;height:22px;margin:0;background:none;cursor:pointer}
+[data-sayfa="kamera"] .ks input::-webkit-slider-runnable-track{height:6px;border-radius:3px;
+  background:linear-gradient(90deg,var(--yuzey3) min(var(--a,0%),var(--p)),var(--murekkep) min(var(--a,0%),var(--p)),var(--murekkep) max(var(--a,0%),var(--p)),var(--yuzey3) max(var(--a,0%),var(--p)))}
+[data-sayfa="kamera"] .ks.iki input::-webkit-slider-runnable-track{background:linear-gradient(var(--gumus),var(--gumus)) var(--a) 50%/1.5px 6px no-repeat,
+  linear-gradient(90deg,var(--yuzey3) min(var(--a),var(--p)),var(--murekkep) min(var(--a),var(--p)),var(--murekkep) max(var(--a),var(--p)),var(--yuzey3) max(var(--a),var(--p)))}
+[data-sayfa="kamera"] .ks input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.12);transition:transform .2s var(--sicra)}
+[data-sayfa="kamera"] .ks input:active::-webkit-slider-thumb{transform:scale(1.15)}
+[data-sayfa="kamera"] .ks input:focus-visible{outline:0}
+[data-sayfa="kamera"] .ks input:focus-visible::-webkit-slider-thumb{box-shadow:0 2px 6px rgba(0,0,0,.35),0 0 0 3px var(--gumus)}
+
+/* dar pencere (820x560) */
+@media (max-width:1020px){
+  [data-sayfa="kamera"] .kam{grid-template-columns:minmax(0,1fr) 284px;gap:12px}
+  [data-sayfa="kamera"] .govde{padding-bottom:18px}
+  [data-sayfa="kamera"] .onizle{padding:12px;gap:12px}
+  [data-sayfa="kamera"] .panel{gap:12px}
+  [data-sayfa="kamera"] .panel>.kutu:not(.setler){padding:14px 16px}
+  [data-sayfa="kamera"] .panel>.bolumler{padding:0 16px}
+  [data-sayfa="kamera"] .bekle b{font-size:24px}
+  [data-sayfa="kamera"] .kose{inset:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  [data-sayfa="kamera"] .hs .r>span,[data-sayfa="kamera"] .kare,[data-sayfa="kamera"] .iris .bl,[data-sayfa="kamera"] .sah .kz{transition:none!important}
+  [data-sayfa="kamera"] .halka.vur{animation-duration:.01s}
+  [data-sayfa="kamera"] .kare.banyo,[data-sayfa="kamera"] .panel,[data-sayfa="kamera"] .bi{animation:none}
+}

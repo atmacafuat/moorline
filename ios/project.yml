@@ -1,0 +1,126 @@
+name: Goz
+options:
+  bundleIdPrefix: $(MOORLINE_BUNDLE_PREFIX)
+  deploymentTarget:
+    iOS: "26.0"
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Goz:
+    type: application
+    platform: iOS
+    sources:
+      - Goz
+      - Ortak
+      - Flux   # yalnız uygulama hedefi; GozPaylas'a girmez
+      - Odak
+    dependencies:
+      - target: GozPaylas
+      - target: WakePaylas
+      - sdk: AppIntents.framework
+    info:
+      path: Goz/Info.plist
+      properties:
+        CFBundleDisplayName: "Helm"
+        LSRequiresIPhoneOS: true
+        CFBundleDevelopmentRegion: tr
+        CFBundleLocalizations:
+          - tr
+        UIRequiresFullScreen: true
+        NSLocalNetworkUsageDescription: "Helm, yerel ağdaki bilgisayarına paylaştıklarını gönderir, onu uzaktan yönetir ve telefonu ikinci ekran ya da kamera olarak bağlar."
+        NSPhotoLibraryAddUsageDescription: "Helm, bilgisayardan Wake ile gönderdiğin fotoğraf ve videoları Fotoğraflar'a ekler."
+        NSPhotoLibraryUsageDescription: "Helm, Wake ile gelen fotoğraf ve videoları Fotoğraflar'a ekler ve uygulamada önizlemen için açar."
+        # Wake: PC'den gelen dosyalar Dosyalar › Helm › Wake'te görünür
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSCameraUsageDescription: "Helm, telefonu USB ya da Wi-Fi ile bilgisayarına kamera olarak bağlamak için kamerayı kullanır."
+        NSBonjourServices:
+          - _goz._tcp
+          - _kumanda._tcp
+          - _flux._tcp
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UILaunchScreen: {}
+        # Goz/Fontlar (OFL, lisanslar yanında); paylaşım uzantısı sistem yazısında kalır.
+        UIAppFonts:
+          - Geist-Regular.ttf
+          - Geist-Medium.ttf
+          - Geist-SemiBold.ttf
+          - Geist-Bold.ttf
+          - GeistMono-Regular.ttf
+          - GeistMono-Medium.ttf
+          - InstrumentSerif-Regular.ttf
+          - InstrumentSerif-Italic.ttf
+        CADisableMinimumFrameDurationOnPhone: true
+        # Yön ekran başına Temsilci'deki maskeyle kilitlenir (varsayılan dikey).
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationPortraitUpsideDown
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(MOORLINE_BUNDLE_PREFIX).goz
+        PRODUCT_NAME: Goz
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Goz/Goz.entitlements
+  GozPaylas:
+    type: app-extension
+    platform: iOS
+    sources:
+      - GozPaylas
+      - Ortak
+    info:
+      path: GozPaylas/Info.plist
+      properties:
+        CFBundleDisplayName: "Göz"
+        NSLocalNetworkUsageDescription: "Göz, paylaştığın bağlantı ve fotoğrafları aynı Wi-Fi ağındaki bilgisayarına göndermek için yerel ağa erişir."
+        NSBonjourServices:
+          - _goz._tcp
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+              NSExtensionActivationSupportsMovieWithMaxCount: 3
+              NSExtensionActivationSupportsText: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(MOORLINE_BUNDLE_PREFIX).goz.paylas
+        PRODUCT_NAME: GozPaylas
+        CODE_SIGN_ENTITLEMENTS: GozPaylas/GozPaylas.entitlements
+  WakePaylas:
+    type: app-extension
+    platform: iOS
+    sources:
+      - WakePaylas
+      - Ortak
+    info:
+      path: WakePaylas/Info.plist
+      properties:
+        CFBundleDisplayName: "Wake"
+        NSLocalNetworkUsageDescription: "Wake, paylaştığın dosyaları aynı Wi-Fi ağındaki bilgisayarına olduğu gibi gönderir."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            # Dosya, foto, video ve klasör (Dosyalar). Web bağlantısı (public.url) tek başına eşleşmez.
+            NSExtensionActivationRule: 'SUBQUERY(extensionItems, $e, SUBQUERY($e.attachments, $a, SUBQUERY($a.registeredTypeIdentifiers, $t, ($t UTI-CONFORMS-TO "public.data" AND NOT ($t UTI-CONFORMS-TO "public.url")) OR $t UTI-CONFORMS-TO "public.directory").@count >= 1).@count >= 1).@count >= 1'
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(MOORLINE_BUNDLE_PREFIX).goz.wake
+        PRODUCT_NAME: WakePaylas
+        CODE_SIGN_ENTITLEMENTS: WakePaylas/WakePaylas.entitlements

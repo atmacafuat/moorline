@@ -1,0 +1,235 @@
+import Foundation
+import Network
+
+// Tanı listesi satırı: adres ("ip:port"), son deneme ("HTTP 401 · 23 ms" / "URLError -1001 · 3000 ms"), kabul.
+struct Deneme: Identifiable, Equatable {
+    let adres: String
+    let sonuc: String
+    let ok: Bool
+    var id: String { adres }
+}
+
+@MainActor
+final class Bulucu: ObservableObject {
+    @Published var taban: URL?
+    @Published var ad: String?
+    @Published private(set) var servisler: [String] = []
+    @Published private(set) var denemeler: [Deneme] = []
+
+    private var tarayici: NWBrowser?
+    private var baglanti: NWConnection?
+    private var cozucular: [Cozucu] = []
+    private var gorulen: [NWEndpoint] = []
+    private var nesil = 0   // durdur/yeni sonuç eski çözümü geçersiz kılar
+    private let tur: String
+    // Bulunan adresi doğrular, PC adını döner (nil = geçersiz). İkinci argüman Bonjour örnek adı.
+    private let dogrula: (URL, String) async -> String?
+    private var sonAnahtar: String { "bulucu.son." + tur }
+
+    init(tur: String = "_goz._tcp",
+         dogrula: @escaping (URL, String) async -> String? = { u, _ in await Gonderici.durum(u) }) {
+        self.tur = tur
+        self.dogrula = dogrula
+    }
+
+    func basla() {
+        if Demo.acik { if Demo.durum != "pcyok" { taban = Demo.taban; ad = "Fuat-PC" }; return }
+        guard tarayici == nil else { return }
+        let b = NWBrowser(for: .bonjour(type: tur, domain: nil), using: .tcp)
+        b.browseResultsChangedHandler = { [weak self] sonuclar, _ in
+            let eps = sonuclar.map { $0.endpoint }.sorted { "\($0)" < "\($1)" }
+            Task { @MainActor in self?.sonuc(eps) }
+        }
+        b.stateUpdateHandler = { [weak self] durum in
+            if case .failed = durum { Task { @MainActor in self?.yeniden() } }
+        }
+        tarayici = b
+        b.start(queue: .main)
+    }
+
+    func durdur() {
+        tarayici?.cancel(); tarayici = nil
+        baglanti?.cancel(); baglanti = nil
+        cozucular.forEach { $0.durdur() }; cozucular = []
+        gorulen = []
+        nesil += 1
+    }
+
+    func yeniden() { durdur(); basla() }
+
+    private func sonuc(_ eps: [NWEndpoint]) {
+        guard !eps.isEmpty else {
+            nesil += 1
+            taban = nil; ad = nil; gorulen = []; servisler = []; baglanti?.cancel(); return
+        }
+        if eps == gorulen { return }
+        gorulen = eps
+        nesil += 1
+        let n = nesil
+        var adlar: [(String, String, String)] = []
+        for ep in eps {
+            if case let .service(isim, t, alan, _) = ep { adlar.append((isim, t, alan)) }
+        }
+        servisler = adlar.map { $0.0 }
+        Task { await cozVeDene(n, adlar, eps[0]) }
+    }
+
+    // Tüm servislerin tüm IPv4 adresleri sırayla denenir (son çalışan önce, 169.254 en sona); ilk HTTP yanıtı veren kazanır.
+    // USB takılıyken PC 172.20.10.x'te iki adres duyurur; yanıtsız olan atlanır, tek adrese kilitlenilmez.
+    private func cozVeDene(_ n: Int, _ adlar: [(String, String, String)], _ ilk: NWEndpoint) async {
+        var adaylar: [String] = []
+        for (isim, t, alan) in adlar {
+            let c = Cozucu(isim, t, alan)
+            cozucular.append(c)
+            let bulunan = await c.coz()
+            for a in bulunan where !adaylar.contains(a) { adaylar.append(a) }
+            guard n == nesil else { return }
+        }
+        cozucular = []
+        if adaylar.isEmpty, let a = await nwCoz(ilk) { adaylar = [a] }   // NetService boş döndüyse eski yol
+        guard n == nesil else { return }
+        let son = UserDefaults.standard.string(forKey: sonAnahtar)
+        let yerel = { (a: String) in a.hasPrefix("169.254.") }
+        let sirali = adaylar.filter { $0 == son }
+            + adaylar.filter { $0 != son && !yerel($0) }
+            + adaylar.filter { $0 != son && yerel($0) }
+        let servis = adlar.first?.0 ?? ""
+        var liste: [Deneme] = []
+        denemeler = []
+        for a in sirali {
+            guard let u = URL(string: "http://\(a)") else { continue }
+            let (yanit, metin) = await dene(u)
+            guard n == nesil else { return }
+            var kabul = false
+            if yanit, let isim = await dogrula(u, servis) {
+                guard n == nesil else { return }
+                taban = u; ad = isim; kabul = true
+                UserDefaults.standard.set(a, forKey: sonAnahtar)
+            }
+            liste.append(Deneme(adres: a, sonuc: metin, ok: kabul))
+            denemeler = liste
+            if kabul { return }
+        }
+        // Hiçbiri yanıt vermedi: eski taban da bu adreslerdense bırakılır; bir sonraki duyuru/yenilemede yeniden denenir.
+        if let t = taban, sirali.contains(where: { "http://\($0)" == t.absoluteString }) { taban = nil; ad = nil }
+        gorulen = []
+    }
+
+    // Herhangi bir HTTP yanıtı (401 dahil) = adres erişilebilir.
+    private func dene(_ u: URL) async -> (Bool, String) {
+        var r = Gonderici.istek("durum", u)
+        r.timeoutInterval = 3
+        let t0 = Date()
+        var yanit = false
+        var metin = "hata"
+        do {
+            let (_, y) = try await Gonderici.oturum.data(for: r)
+            let kod = (y as? HTTPURLResponse)?.statusCode ?? 0
+            yanit = kod > 0
+            metin = "HTTP \(kod)"
+        } catch let e as URLError {
+            metin = "URLError \(e.code.rawValue)"
+        } catch {
+            metin = "hata"
+        }
+        return (yanit, "\(metin) · \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+    }
+
+    // Eski yol: Bonjour endpoint'ine bağlanıp karşı IPv4 adresini alır (3 sn sınır).
+    private func nwCoz(_ ep: NWEndpoint) async -> String? {
+        baglanti?.cancel()
+        let p = NWParameters.tcp
+        (p.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options)?.version = .v4
+        let c = NWConnection(to: ep, using: p)
+        baglanti = c
+        let bayrak = Bayrak()
+        return await withCheckedContinuation { (dv: CheckedContinuation<String?, Never>) in
+            let bitir: (String?) -> Void = { s in
+                guard !bayrak.bitti else { return }
+                bayrak.bitti = true
+                c.stateUpdateHandler = nil
+                c.cancel()
+                dv.resume(returning: s)
+            }
+            c.stateUpdateHandler = { durum in
+                switch durum {
+                case .ready:
+                    if case let .hostPort(.ipv4(a), port)? = c.currentPath?.remoteEndpoint {
+                        bitir("\("\(a)".components(separatedBy: "%")[0]):\(port.rawValue)")
+                    } else {
+                        bitir(nil)
+                    }
+                case .failed, .cancelled: bitir(nil)
+                default: break
+                }
+            }
+            c.start(queue: .main)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { bitir(nil) }
+        }
+    }
+
+    // Uzantı için: en çok sn kadar bekler.
+    func bekle(_ sn: Double) async -> URL? {
+        let bitis = Date().addingTimeInterval(sn)
+        while taban == nil, Date() < bitis, !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        return taban
+    }
+}
+
+private final class Bayrak { var bitti = false }
+
+// Bonjour servisinin tüm IPv4 adreslerini "ip:port" olarak verir (NWConnection yalnız birini seçiyordu).
+// Ana iş parçacığında kurulur; NetService o döngüde çalışır.
+private final class Cozucu: NSObject, NetServiceDelegate {
+    private let s: NetService
+    private var devam: CheckedContinuation<[String], Never>?
+
+    init(_ ad: String, _ tur: String, _ alan: String) {
+        s = NetService(domain: alan, type: tur, name: ad)
+        super.init()
+        s.delegate = self
+    }
+
+    @MainActor func coz() async -> [String] {
+        await withCheckedContinuation { c in
+            devam = c
+            s.resolve(withTimeout: 3)
+        }
+    }
+
+    func durdur() { bitir() }
+
+    private func bitir() {
+        guard let d = devam else { return }
+        devam = nil
+        let a = Self.ipv4(s.addresses ?? [])
+        s.stop()
+        d.resume(returning: a)
+    }
+
+    // Adresler parça parça gelebilir: ilk çözümden kısa süre sonra toplanır.
+    func netServiceDidResolveAddress(_ sender: NetService) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.bitir() }
+    }
+
+    func netService(_ sender: NetService, didNotResolve errorDict: [String: NSNumber]) { bitir() }
+
+    func netServiceDidStop(_ sender: NetService) { bitir() }
+
+    static func ipv4(_ veri: [Data]) -> [String] {
+        var sonuc: [String] = []
+        for d in veri {
+            guard d.count >= MemoryLayout<sockaddr_in>.size else { continue }
+            let a = d.withUnsafeBytes { $0.loadUnaligned(as: sockaddr_in.self) }
+            guard Int32(a.sin_family) == AF_INET else { continue }
+            var ip = a.sin_addr
+            var b = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            guard inet_ntop(AF_INET, &ip, &b, socklen_t(INET_ADDRSTRLEN)) != nil else { continue }
+            let h = "\(String(cString: b)):\(UInt16(bigEndian: a.sin_port))"
+            if !sonuc.contains(h) { sonuc.append(h) }
+        }
+        return sonuc
+    }
+}

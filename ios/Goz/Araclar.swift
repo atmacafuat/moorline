@@ -1,0 +1,222 @@
+import SwiftUI
+
+// Ekran ve Kamera sekmeleri: hazırlık görünümü. Aç / Bağlan tam ekran akışı (Ana'daki kapak) başlatır;
+// oturum, kamera ve dinleyici yalnız kapak açıkken yaşar. PC yokken de açılabilir (USB kendi yolundan bağlanır).
+
+struct EkranSekmesi: View {
+    let ac: () -> Void
+    @EnvironmentObject private var depo: Depo
+    @State private var vurus = 0
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 24) {
+                    YerlesimCizimi(ad: depo.pcAd ?? "PC")
+                    Button {
+                        vurus += 1
+                        ac()
+                    } label: {
+                        VStack(spacing: 10) {
+                            Image(systemName: "power")
+                                .font(.system(size: 30, weight: .medium))
+                                .frame(width: 88, height: 88)
+                                .background(T.yuzey, in: Circle())
+                                .overlay(Circle().strokeBorder(T.cizgi, lineWidth: 1))
+                            Text("Aç")
+                                .font(F.bolum)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .foregroundStyle(T.murekkep)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(Bas(olcek: 0.94))
+                    .accessibilityLabel("İkinci ekranı aç")
+                    if depo.taban == nil { PCYokSerit() }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+            }
+            .zeminli()
+            .navigationTitle("Ekran")
+            .navigationSubtitle(depo.taban == nil ? "PC yok" : (depo.pcAd ?? "Bağlı"))
+            .toolbar { AyarlarDugmesi() }
+            .ayarlarYolu()
+        }
+        .modifier(DikeyYenile())
+        .sensoryFeedback(.impact(weight: .medium), trigger: vurus)
+    }
+}
+
+// Masaüstü + yanında telefon (yerleşimi PC seçer; burada yalnız çizim).
+private struct YerlesimCizimi: View {
+    let ad: String
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(spacing: 0) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(T.murekkep, lineWidth: 1.5)
+                    .frame(width: 150, height: 96)
+                    .overlay {
+                        Text(ad)
+                            .font(F.kod)
+                            .foregroundStyle(T.gumus)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .padding(.horizontal, 10)
+                    }
+                Rectangle().fill(T.murekkep).frame(width: 1.5, height: 16)
+                Capsule().fill(T.murekkep).frame(width: 46, height: 1.5)
+            }
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(T.murekkep, lineWidth: 1.5)
+                .frame(width: 64, height: 32)
+                .overlay { Capsule().fill(T.murekkep).frame(width: 18, height: 2) }
+                .padding(.bottom, 17)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+        .kagit(24)
+        .accessibilityHidden(true)
+    }
+}
+
+struct KameraSekmesi: View {
+    let ac: () -> Void
+    @EnvironmentObject private var depo: Depo
+    @State private var vurus = 0
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    Vizor()
+                    Button {
+                        vurus += 1
+                        ac()
+                    } label: {
+                        Label("Bağlan", systemImage: "dot.radiowaves.left.and.right")
+                            .font(F.geist(16, .semibold, .headline))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(T.kirmizi)
+                    .controlSize(.large)
+                    if depo.taban == nil { PCYokSerit().padding(.top, 8) }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+            }
+            .zeminli()
+            .navigationTitle("Kamera")
+            .navigationSubtitle(depo.taban == nil ? "PC yok" : (depo.pcAd ?? "Bağlı"))
+            .toolbar { AyarlarDugmesi() }
+            .ayarlarYolu()
+        }
+        .modifier(DikeyYenile())
+        .sensoryFeedback(.impact(weight: .medium), trigger: vurus)
+    }
+}
+
+// Vizör yeri: canlı görüntü kapakta (kamera yalnız orada açılır); burada üçte bir ızgaralı boş kadraj (4:3, Ekran kartıyla aynı dil).
+private struct Vizor: View {
+    var body: some View {
+        let sekil = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let izgara = Canvas { c, s in
+            var p = Path()
+            for i in 1...2 {
+                let x = s.width * CGFloat(i) / 3
+                let y = s.height * CGFloat(i) / 3
+                p.move(to: CGPoint(x: x, y: 0))
+                p.addLine(to: CGPoint(x: x, y: s.height))
+                p.move(to: CGPoint(x: 0, y: y))
+                p.addLine(to: CGPoint(x: s.width, y: y))
+            }
+            c.stroke(p, with: .color(.white.opacity(0.07)), lineWidth: 1)
+        }
+        let simge = Image(systemName: "camera")
+            .font(.system(size: 44, weight: .light))
+            .foregroundStyle(.white.opacity(0.8))
+        return sekil
+            .fill(T.film)
+            .aspectRatio(4.0 / 3.0, contentMode: .fit)
+            .overlay { izgara }
+            .overlay { simge }
+            .clipShape(sekil)
+            .overlay { sekil.strokeBorder(T.cizgi, lineWidth: 1) }
+            .accessibilityHidden(true)
+    }
+}
+
+// PC yokken tek dokunuşla Bağlantı tanısı (Ekran ve Kamera sekmeleri).
+struct PCYokSerit: View {
+    var body: some View {
+        NavigationLink(value: Yol.tani) {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.circle").foregroundStyle(T.kirmizi)
+                Text("PC yok").foregroundStyle(T.murekkep)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Image(systemName: "stethoscope").foregroundStyle(T.gumus)
+            }
+            .font(F.altKalin)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 40)
+            .background(T.yuzey, in: Capsule())
+        }
+        .buttonStyle(Bas())
+        .accessibilityLabel("PC yok")
+        .accessibilityHint("Bağlantı tanısı")
+    }
+}
+
+// PC sekmesinin boş durumu: yeniden ara + tanı.
+struct PCYok: View {
+    let ara: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("PC yok", systemImage: "desktopcomputer")
+        } description: {
+            EmptyView()
+        } actions: {
+            ViewThatFits {
+                HStack(spacing: 10) { dugmeler }
+                VStack(spacing: 10) { dugmeler }
+            }
+        }
+        .foregroundStyle(T.gumus)
+    }
+
+    @ViewBuilder private var dugmeler: some View {
+        Button(action: ara) {
+            Label("Tekrar ara", systemImage: "arrow.clockwise")
+                .lineLimit(1)
+        }
+        .buttonStyle(.glass)
+        .foregroundStyle(T.murekkep)
+        NavigationLink(value: Yol.tani) {
+            Label("Tanı", systemImage: "stethoscope")
+                .lineLimit(1)
+        }
+        .buttonStyle(.glass)
+        .foregroundStyle(T.murekkep)
+    }
+}
+
+// Yatay kapak (İkinci ekran) kapanınca dikeye dönen yığın büyük başlığı küçük, kaydırmayı kaymış bırakıyordu:
+// yataydan dikeye geçişte gezinme yığını yeniden kurulur (dışarıdaki durum yerinde kalır).
+struct DikeyYenile: ViewModifier {
+    @State private var yigin = 0
+
+    func body(content: Content) -> some View {
+        content
+            .id(yigin)
+            .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { eski, yeni in
+                if eski && !yeni { yigin += 1 }
+            }
+    }
+}

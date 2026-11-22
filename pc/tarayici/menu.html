@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Geist;font-weight:400;src:url(font/Geist-Regular.ttf)}
+@font-face{font-family:Geist;font-weight:500;src:url(font/Geist-Medium.ttf)}
+@font-face{font-family:Geist;font-weight:600;src:url(font/Geist-SemiBold.ttf)}
+@font-face{font-family:"Geist Mono";font-weight:500;src:url(font/GeistMono-Medium.ttf)}
+@font-face{font-family:"Instrument Serif";src:url(font/InstrumentSerif-Regular.ttf)}
+/* Göz kimliği: tasarim/yenileme/REFERANS.md token'ları */
+:root{--bg:#0B0C0E;--s1:#121316;--s2:#18191D;--s3:#212227;--ink:#F6F7F9;--ink2:#979CA4;--ink3:#61666E;--line:rgba(246,247,249,.075);--line2:rgba(246,247,249,.14);
+  --kir:#E0452A;--yay:cubic-bezier(.32,1.25,.5,1);--cik:cubic-bezier(.16,1,.3,1);color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--bg:#F6F7F9;--s1:#FFFFFF;--s2:#EEF0F3;--s3:#E4E7EB;--ink:#0B0C0E;--ink2:#5D626A;--ink3:#9DA2AA;--line:rgba(11,12,14,.08);--line2:rgba(11,12,14,.15);color-scheme:light}}
+*{box-sizing:border-box}
+body{margin:0;width:330px;background:var(--bg);color:var(--ink);font:13px/1.4 Geist,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+.ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+.ust{display:flex;align-items:center;gap:9px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.goz{width:26px;height:26px}
+.goz .k{transform-box:fill-box;transform-origin:center;transition:transform .5s var(--yay),opacity .3s}
+.goz .k1{transform:rotate(-14deg)}.goz .k2{transform:rotate(-4deg)}.goz .k3{transform:rotate(8deg)}
+.goz .pupil{transition:opacity .3s}
+.kapali .goz .k1{transform:translateX(4px)}.kapali .goz .k2{transform:none}.kapali .goz .k3{transform:translateX(-4px)}
+.kapali .goz .k1,.kapali .goz .k2{opacity:.3}.kapali .goz .pupil{opacity:0}
+.goz.kirp .k3{animation:kirp .32s var(--cik)}
+@keyframes kirp{45%{transform:rotate(8deg) scaleY(.12)}}
+.ust b{font:400 22px/1 "Instrument Serif",Georgia,serif}
+.durum{margin-left:auto;display:flex;align-items:center;gap:6px;font:500 11px "Geist Mono",Consolas,monospace;color:var(--ink2)}
+.durum i{width:6px;height:6px;border-radius:50%;background:var(--kir)}
+.kapali .durum i{background:var(--ink3)}
+.ic-k{padding:14px}
+.sekme{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.sekme .fav{width:28px;height:28px;border-radius:7px;background:var(--s3);display:grid;place-items:center;overflow:hidden;color:var(--ink3)}
+.sekme .fav img{width:16px;height:16px}
+.sekme b{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.sekme small{display:block;font:500 11px "Geist Mono",Consolas,monospace;color:var(--ink3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.not{margin-top:12px}
+.nota{border:0;background:none;padding:0;color:var(--ink2);font-size:12px;display:inline-flex;gap:6px;align-items:center}
+.nota:hover{color:var(--ink)}
+textarea{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:9px;background:var(--s1);color:var(--ink);font:13px Geist,system-ui,sans-serif;padding:8px 10px;resize:none;outline:0;line-height:1.4}
+textarea:focus{border-color:var(--line2)}
+.gonder{margin-top:12px;width:100%;height:38px;border-radius:10px;border:0;background:var(--kir);color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s,background .2s}
+.gonder:hover{background:color-mix(in srgb,var(--kir) 88%,#fff)}
+.gonder:active{transform:scale(.98)}
+.gonder:disabled{cursor:default;background:var(--s3);color:var(--ink3)}
+.gonder:disabled kbd{display:none}
+.gonder.tamam{background:var(--s3);color:var(--ink)}
+.gonder kbd{font:500 10.5px "Geist Mono",monospace;opacity:.65;border:1px solid rgba(255,255,255,.3);border-radius:4px;padding:0 4px}
+.uyari{margin-top:8px;font:500 11px "Geist Mono",monospace;color:var(--ink2);text-align:center}
+.blm{border-top:1px solid var(--line);padding:10px 14px 12px}
+.h{font:500 10.5px "Geist Mono",monospace;text-transform:uppercase;letter-spacing:.07em;color:var(--ink3);margin-bottom:6px;display:flex;justify-content:space-between}
+.sat{display:flex;align-items:center;gap:8px;height:30px;min-width:0}
+.sat span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--ink2)}
+.sat em{font:500 10.5px "Geist Mono",monospace;font-style:normal;color:var(--ink3);flex:none}
+.sat em.canli{color:var(--kir)}
+.sat em.hazir{color:var(--ink)}
+.xb{border:0;background:none;color:var(--ink3);padding:4px;border-radius:6px;display:grid;place-items:center}
+.xb:hover{color:var(--ink);background:var(--s2)}
+.bos{font-size:12px;color:var(--ink3)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+ <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+ <symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+ <symbol id="pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+ <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+</defs></svg>
+<div id="kok">
+ <div class="ust">
+  <svg class="goz" id="goz" viewBox="0 0 100 100" aria-hidden="true">
+   <rect class="k k1" x="30" y="22" width="34" height="54" rx="7" fill="var(--ink3)"/>
+   <rect class="k k2" x="34" y="22" width="34" height="54" rx="7" fill="var(--ink2)"/>
+   <g class="k k3"><rect x="38" y="22" width="34" height="54" rx="7" fill="var(--ink)"/><circle class="pupil" cx="57" cy="45" r="8" fill="var(--kir)"/></g>
+  </svg>
+  <b>Göz</b><span class="durum"><i></i><span id="durum">…</span></span>
+ </div>
+ <div class="ic-k">
+  <div class="sekme"><div class="fav" id="fav"><svg class="ic"><use href="#link"/></svg></div><div style="min-width:0"><b id="baslik"></b><small id="adres"></small></div></div>
+  <div class="not"><button class="nota" id="nota"><svg class="ic"><use href="#pencil"/></svg>Not ekle</button><textarea id="not" rows="2" placeholder="Neye bakılsın? (ör. geçişteki efekt)" hidden maxlength="500"></textarea></div>
+  <button class="gonder" id="gonder"><svg class="ic"><use href="#up"/></svg><span>Gönder</span><kbd>Enter</kbd></button>
+  <div class="uyari" id="uyari" hidden></div>
+ </div>
+ <div class="blm" id="bek" hidden><div class="h"><span>Bekleyenler</span><span>Göz açılınca gider</span></div><div id="bekl"></div></div>
+ <div class="blm" id="son" hidden><div class="h"><span>Son gönderilenler</span></div><div id="sonl"></div></div>
+</div>
+<script src="menu.js"></script>
+</body>
+</html>

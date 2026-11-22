@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+# Rust
+target/
+# .NET
+bin/
+obj/
+.vs/
+*.user
+# Xcode
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+build/
+.DS_Store
+# Private / local data
+ilham/
+ozet/
+profil.md
+isler.md
+ayar.json
+*.log
+cikti/
+gelen/
+wake*.json
+eslesme*
+.webview/
