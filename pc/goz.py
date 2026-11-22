@@ -2177,6 +2177,7 @@ class Isleyici(BaseHTTPRequestHandler):
         if getattr(self.server, "yerel", False):
             if self.yerel():
                 return True
+            self.at()
             self.cevap(401, {"hata": "jeton"})
             return False
         ip = self.client_address[0]
@@ -2184,9 +2185,11 @@ class Isleyici(BaseHTTPRequestHandler):
         c = guven.bul(a[7:].strip() if a[:7].lower() == "bearer " else "")
         if not c:
             kayit("jetonsuz istek reddedildi:", ip, self.path.split("?")[0])
+            self.at()
             self.cevap(401, {"hata": "jeton"})
             return False
         if not c.get("onayli"):
+            self.at()
             self.cevap(403, {"hata": "onay"})
             return False
         self.cihaz = c
@@ -2194,6 +2197,17 @@ class Isleyici(BaseHTTPRequestHandler):
         guven.gorundu(c["id"], ip)
         TELEFON.update(zaman=time.time(), ip=ip)
         return True
+
+    def at(self):
+        """Reddedilen isteğin küçük gövdesini oku: okunmamış veriyle kapanan bağlantı RST olur, yanıt istemciye ulaşmaz."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        if 0 < n <= 1 << 16:
+            self.rfile.read(n)
+        else:
+            self.close_connection = True
 
     def finish(self):
         try:

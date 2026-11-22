@@ -682,15 +682,16 @@ class Isleyici(BaseHTTPRequestHandler):
             return self.cevap(411, {"ok": False})
         ad, alt = ad_temizle(self.headers.get("X-Ad")), alt_klasor(self.headers.get("X-Klasor"))
         with KILIT:
-            if oid in BITEN:
-                return self.cevap(200, BITEN[oid])
-            mesgul = oid in CANLI
-            if not mesgul:
+            bitti = BITEN.get(oid)
+            mesgul = not bitti and oid in CANLI
+            if not (bitti or mesgul):
                 GELEN_HATA.pop(oid, None)
                 c = CANLI[oid] = {"id": oid, "yon": "gelen", "ad": ad, "boy": boy, "alinan": 0, "bas": time.time(),
                                   "klasor": str(hedef_klasor(ad)), "alt": str(alt)}
-        if mesgul:
-            return self.cevap(409, {"ok": False})
+        if bitti or mesgul:  # gövde okunmadan kapanan bağlantı RST olur: küçükse oku (yanıt istemciye ulaşsın)
+            if boy <= 1 << 16:
+                self.rfile.read(boy)
+            return self.cevap(200, bitti) if bitti else self.cevap(409, {"ok": False})
         if KANCA["gelen"]:
             threading.Thread(target=KANCA["gelen"], args=(oid,), daemon=True).start()
         hedef = Path(c["klasor"]) / alt
@@ -993,8 +994,9 @@ class Kucuk:
                     "turler": [u[1:].upper() for u in uzlar],
                     "kural": bool(uzlar) and all(D["kural"].get(u) == klasor for u in uzlar)}
 
-    def gonder(self, cihaz: str = "iphone") -> dict:
-        """Alıcıya tıklandı: dosyalar kuyruğa (telefon kuyruktan çeker). Bilinmeyen cihaz: bir şey olmaz."""
+    def gonder(self, cihaz: str = "") -> dict:
+        """Alıcıya tıklandı: dosyalar kuyruğa (telefon kuyruktan çeker). Boş: ilk cihaz. Bilinmeyen cihaz: bir şey olmaz."""
+        cihaz = cihaz or next((c["id"] for c in cihazlar()), "")
         if not self._ids and self._taslak and any(c["id"] == cihaz for c in cihazlar()):
             self._cihaz = cihaz
             self._ids = ekle([t["yol"] for t in self._taslak])

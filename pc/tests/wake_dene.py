@@ -1,34 +1,39 @@
-"""Wake uçtan uca deneme: gerçek sunucu (helm/wake.py) + sahte telefon istemcisi, geçici klasörde.
+"""Wake uçtan uca deneme: gerçek Göz TLS ucu (127.0.0.1:8801) + helm/wake.py + sahte telefon istemcisi, geçici klasörde.
 
-  py -3.13 tasarim/helm/wake_dene.py [MB]     varsayılan 1024 MB (telefon→PC ve PC→telefon, sha256 karşılaştırmalı)
-Göz yerine sahte modül: eşleşme dosyası + ağ anahtarı. Gerçek İndirilenler'e, eslesme.txt'ye dokunmaz.
+  py -3.13 pc/tests/wake_dene.py [MB]     varsayılan 1024 MB (telefon→PC ve PC→telefon, sha256 karşılaştırmalı)
+Telefon QR eşleşmesinin sunucu tarafıyla eşleşir (guven.py), PC onaylar; istekler Bearer jetonla. Gerçek veriye dokunmaz.
 """
-import hashlib, http.client, json, os, socket, sys, tempfile, threading, time, types, urllib.parse
+import base64, hashlib, http.client, json, os, socket, ssl, sys, tempfile, threading, time, urllib.parse
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")  # cp1252 konsolda "GEÇTİ" yazarken çökmesin
 
 MB = int(sys.argv[1]) if len(sys.argv) > 1 else 1024
 TMP = Path(tempfile.mkdtemp(prefix="wake-dene-"))
-os.environ.update(WAKE_KLASOR=str(TMP / "Wake"), WAKE_PORT="8803", MOORLINE_VERI=str(TMP))
-CIHAZ = "11111111-2222-3333-4444-555555555555"
-(TMP / "eslesme.txt").write_text(CIHAZ, encoding="utf-8")
-goz = types.SimpleNamespace(DINLEYICI=types.SimpleNamespace(acik=True), ESLESME=TMP / "eslesme.txt", AD="DENEME-PC",
-                            DENEME=True, PORT=8799, TELEFON={}, kayit=lambda *a: print("  [pc]", *a))
-sys.modules["goz"] = goz
+os.environ.update(WAKE_KLASOR=str(TMP / "Wake"), WAKE_PORT="8803", MOORLINE_VERI=str(TMP), GOZ_DENEME="1", GOZ_PORT="8801")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "helm"))
-import wake  # noqa: E402
+import goz, guven, wake  # noqa: E402
+
+TLS = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+TLS.check_hostname, TLS.verify_mode = False, ssl.CERT_NONE  # sabitleme test_guvenlik.py'de
+guven.eslestirme_ac(8801, ["127.0.0.1"], "DENEME-PC")
+_k, _e = guven.eslestir(base64.urlsafe_b64encode(guven.ESLESME["sir"]).decode(), "iPhone", "127.0.0.1")
+CIHAZ, CID = _e["jeton"], _e["cihaz"]
+guven.onayla(CID)
 
 wake.KAYIT = TMP / "wake.json"
 wake.SPOOL = TMP / "wake-giden.txt"
 S = wake.Sayfa()
+goz.DINLEYICI.ac()
+assert goz.DINLEYICI.acik, goz.DINLEYICI.hata
 HEDEF = TMP / "Wake"
 SONUC = []
 
 
 def iste(yontem, yol, govde=None, bas=None, cihaz=CIHAZ):
-    c = http.client.HTTPConnection("127.0.0.1", 8803, timeout=120, blocksize=1 << 20)
-    h = {"X-Cihaz": cihaz} if cihaz else {}
+    c = http.client.HTTPSConnection("127.0.0.1", 8801, timeout=120, blocksize=1 << 20, context=TLS)
+    h = {"Authorization": "Bearer " + cihaz} if cihaz else {}
     h.update(bas or {})
     c.request(yontem, yol, body=govde, headers=h)
     r = c.getresponse()
@@ -82,8 +87,8 @@ try:
     son.unlink()
 
     # 2) kesilen aktarım: başlık 100 MB der, 10 MB gönderip kopar
-    s = socket.create_connection(("127.0.0.1", 8803))
-    s.sendall(f"POST /wake/al HTTP/1.1\r\nHost: x\r\nX-Cihaz: {CIHAZ}\r\nX-Ad: yarim.mov\r\nX-Id: kesik1\r\nContent-Length: {100 << 20}\r\n\r\n".encode())
+    s = TLS.wrap_socket(socket.create_connection(("127.0.0.1", 8801)))
+    s.sendall(f"POST /wake/al HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {CIHAZ}\r\nX-Ad: yarim.mov\r\nX-Id: kesik1\r\nContent-Length: {100 << 20}\r\n\r\n".encode())
     s.sendall(os.urandom(10 << 20))
     time.sleep(.5)
     yarim_var = any(HEDEF.glob(".wake-*.yarim"))
@@ -99,19 +104,16 @@ try:
     # 4) kötü adlar: yol geçişi, ayrılmış ad, ADS, mutlak yol
     kotu = ["../../kotu1.txt", "..\\..\\kotu2.txt", "C:\\Windows\\kotu3.dll", "CON", "a.txt:gizli", "..", "/etc/passwd"]
     adlar = [yolla(x, b"k")[1].get("ad") for x in kotu]
-    disari = [p for p in TMP.rglob("*") if p.is_file() and HEDEF not in p.parents and p.parent != TMP]
+    disari = [p for p in TMP.rglob("*") if p.is_file() and HEDEF not in p.parents and p.parent not in (TMP, TMP / "guven")]
     dogru("kötü ad temizleniyor, klasör dışına yazılmıyor",
           all(adlar) and not disari and all((HEDEF / x).exists() for x in adlar), str(adlar))
 
-    # 5) eşleşmesiz cihaz, başlıksız, ağ anahtarı kapalı
+    # 5) eşleşmesiz cihaz (yanlış jeton), jetonsuz
     k1, _ = yolla("x.txt", b"x", cihaz="baska-cihaz")
     k2, _ = yolla("y.txt", b"y", cihaz="")
-    goz.DINLEYICI.acik = False
-    k3, _ = yolla("z.txt", b"z")
-    goz.DINLEYICI.acik = True
     r, c = iste("GET", "/wake/kuyruk", cihaz="baska-cihaz"); r.read(); c.close()
-    dogru("eşleşmesiz cihaz reddi", (k1, k2, k3, r.status) == (403, 403, 503, 403) and not (HEDEF / "x.txt").exists(),
-          f"{k1} {k2} {k3}(anahtar kapalı) kuyruk {r.status}")
+    dogru("eşleşmesiz cihaz reddi", (k1, k2, r.status) == (401, 401, 401) and not (HEDEF / "x.txt").exists(),
+          f"{k1} {k2} kuyruk {r.status}")
 
     # 6) aynı X-Id iki kez: tek dosya
     j1, j2 = yolla("tek.txt", b"1", oid="ayni-id")[1], yolla("tek.txt", b"1", oid="ayni-id")[1]
@@ -193,6 +195,7 @@ try:
     d2 = k.durum()
     dogru("kısmi: 2/3 tamam, aktarım sürüyor", ok and d2["hal"] == "aktarim" and [o["durum"] for o in d2["ogeler"]].count("tamam") == 2)
     indir(k._ids[2])
+    bekle(lambda: k.durum()["ogeler"][2]["durum"] != "gidiyor", 5)  # TLS: sunucu akışı istemciden az sonra kapatır
     d3 = k.durum()
     aldim(k._ids[2]); d4 = k.durum()
     dogru("akış bitti → kaydediliyor → aldım → bitti", d3["ogeler"][2]["durum"] == "kaydediliyor" and d4["hal"] == "bitti"
@@ -252,8 +255,8 @@ try:
 
     # 13) Al aktarım sürerken: klasör değişirse bitince oraya; Vazgeç yarım bırakmaz; kopma Al'da hata gösterir
     def yavas_yolla(ad, mb, oid, kopar=False):
-        s = socket.create_connection(("127.0.0.1", 8803))
-        s.sendall((f"POST /wake/al HTTP/1.1\r\nHost: x\r\nX-Cihaz: {CIHAZ}\r\nX-Ad: {urllib.parse.quote(ad)}\r\nX-Id: {oid}\r\n"
+        s = TLS.wrap_socket(socket.create_connection(("127.0.0.1", 8801)))
+        s.sendall((f"POST /wake/al HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {CIHAZ}\r\nX-Ad: {urllib.parse.quote(ad)}\r\nX-Id: {oid}\r\n"
                    f"Content-Length: {mb << 20}\r\n\r\n").encode())
         try:
             for i in range(mb):
@@ -365,11 +368,11 @@ try:
     dogru("alt menü kuruldu: Wake ▸ iPhone ── Alıcı seç…", "command" not in t1 and t1[""]["MUIVerb"] == "Wake" and t1[""]["SubCommands"] == ""
           and alt == ["shell\\c00", "shell\\zsec"] and t1["shell\\c00"]["MUIVerb"] == "iPhone" and t1["shell\\c00"]["Icon"].endswith("telefon.ico")
           and t1["shell\\zsec"]["MUIVerb"] == "Alıcı seç…" and t1["shell\\zsec"]["CommandFlags"] == 0x20 and t2.keys() == t1.keys()
-          and a1[1:] == [str(Path(wake.__file__).resolve()), "--cihaz", "iphone", "--gonder", tuhaf] and a2[2:] == ["--gonder", tuhaf]
+          and a1[1:] == [str(Path(wake.__file__).resolve()), "--cihaz", CID, "--gonder", tuhaf] and a2[2:] == ["--gonder", tuhaf]
           and wake.sagtik_var(), f"{alt} {a1[2:]}")
-    es = TMP / "eslesme.txt"
-    es.rename(TMP / "eslesme.yedek"); wake.sagtik_yenile(); t3 = agac(wake.ANAHTAR)
-    (TMP / "eslesme.yedek").rename(es); wake.sagtik_yenile(); t4 = agac(wake.ANAHTAR)
+    asil = wake.cihazlar
+    wake.cihazlar = lambda: []; wake.sagtik_yenile(); t3 = agac(wake.ANAHTAR)
+    wake.cihazlar = asil; wake.sagtik_yenile(); t4 = agac(wake.ANAHTAR)
     dogru("eşleşme silinince cihaz menüden çıkar, gelince döner", "shell\\c00" not in t3 and t3["shell\\zsec"]["CommandFlags"] == 0
           and t4.keys() == t1.keys())
     asil = wake.cihazlar
@@ -384,7 +387,7 @@ try:
 
     # 18) Sağ tık ▸ cihaz: pencere açmadan doğrudan gönderim (hap), Alıcı seç… ayrı pencere, bilinmeyen cihaz pencereye düşer
     wake.PENCERE.clear()
-    wake.spool_ekle([f[0], f[2]], "iphone"); wake.spool_ekle([f[1]]); wake.spool_ekle([g / "buyuk.bin"], "baska")
+    wake.spool_ekle([f[0], f[2]], CID); wake.spool_ekle([f[1]]); wake.spool_ekle([g / "buyuk.bin"], "baska")
     S.sagtik_geldi()
     dg = [p for p in wake.PENCERE.values() if p._dogrudan]
     sc = [p for p in wake.PENCERE.values() if not p._dogrudan]
@@ -408,6 +411,7 @@ except Exception:  # finally'deki sys.exit istisnayı yutmasın: yarıda kalan k
     SONUC.append(("beklenmeyen hata", False))
 finally:
     S.kapat()
+    goz.DINLEYICI.kapat()
     wake._sil_agac(r"Software\WakeDene")
     import shutil
     shutil.rmtree(TMP, ignore_errors=True)
