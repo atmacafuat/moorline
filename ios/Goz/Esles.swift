@@ -6,8 +6,9 @@ import UIKit
 
 // MARK: Göç (§9): v1 eşleşmesi bir kez silinir, herkes QR ile yeniden eşleşir.
 
+@MainActor
 enum Goc {
-    nonisolated(unsafe) private(set) static var yapildi = false   // yalnız açılışta, ana iş parçacığında yazılır
+    private(set) static var yapildi = false   // açılışta (Temsilci) yazılır
 
     static func v2() {
         let d = UserDefaults.standard
@@ -217,6 +218,8 @@ struct EslesSayfasi: View {
     private var izinGorunumu: some View {
         ContentUnavailableView {
             Label("Kamera", systemImage: "camera.fill").font(F.baslik)
+        } description: {
+            EmptyView()
         } actions: {
             Button {
                 if let u = URL(string: UIApplication.openSettingsURLString) { url(u) }
@@ -265,6 +268,8 @@ struct EslesSayfasi: View {
     private func hataGorunumu(_ simge: String, _ metin: String) -> some View {
         ContentUnavailableView {
             Label(metin, systemImage: simge).font(F.baslik)
+        } description: {
+            EmptyView()
         } actions: {
             Button { yenidenTara() } label: {
                 Label("Tekrar", systemImage: "qrcode.viewfinder").lineLimit(1)
@@ -372,6 +377,8 @@ struct EslesYok: View {
         ContentUnavailableView {
             Label(bekliyor ? "PC'de onayla" : "Eşleşme yok",
                   systemImage: bekliyor ? "checkmark.shield" : "qrcode")
+        } description: {
+            EmptyView()
         } actions: {
             EslesDugmesi()
         }

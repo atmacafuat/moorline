@@ -95,11 +95,7 @@ final class Kumanda: ObservableObject {
         for deneme in 0..<2 {
             let zaman = String(Int(Date().timeIntervalSince1970))
             let nonce = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()   // sistem CSPRNG
-            var imzali = Data("\(yontem)
-\(tamYol)
-\(zaman)
-\(nonce)
-".utf8)
+            var imzali = Data("\(yontem)\n\(tamYol)\n\(zaman)\n\(nonce)\n".utf8)
             imzali.append(veri)
             let imza = HMAC<SHA256>.authenticationCode(for: imzali, using: SymmetricKey(data: anahtar))
 
