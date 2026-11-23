@@ -220,7 +220,7 @@ struct Ana: View {
             }
             .badge(depo.yeniSayi)
             Tab("PC", systemImage: "desktopcomputer", value: 1) {
-                KumandaEkrani(bulucu: pcBulucu, k: kumanda, araniyor: pcAraniyor)
+                KumandaEkrani(bulucu: bulucu, k: kumanda, araniyor: pcAraniyor)
             }
             Tab("Ekran", systemImage: "rectangle.on.rectangle", value: 2) {
                 EkranSekmesi { kapak = .ikinciEkran }
