@@ -1,0 +1,53 @@
+# Codemagic: unsigned Moorline iOS build (sideload with AltStore/Sideloadly).
+definitions:
+  hazirlik: &hazirlik
+    name: Xcode ve proje
+    script: |
+      xcodebuild -version
+      V=$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)
+      if [ "$V" -lt 26 ]; then echo "Xcode 26+ gerekli"; exit 1; fi
+      which xcodegen || brew install xcodegen
+      cd ios && xcodegen generate
+  derle: &derle
+    name: Derle ve ipa paketle
+    script: |
+      cd ios
+      set -o pipefail
+      xcodebuild -project Goz.xcodeproj -scheme Goz \
+        -sdk iphoneos -configuration Release \
+        -derivedDataPath build \
+        CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+        build 2>&1 | tee xcodebuild.log | grep -E "error:|\*\* BUILD" || { grep -E "error:" xcodebuild.log; exit 1; }
+      grep -q "BUILD SUCCEEDED" xcodebuild.log
+      rm -rf Payload Goz.ipa
+      mkdir Payload
+      cp -R build/Build/Products/Release-iphoneos/Goz.app Payload/
+      test -d Payload/Goz.app/PlugIns/GozPaylas.appex
+      test -d Payload/Goz.app/PlugIns/WakePaylas.appex
+      zip -qry Goz.ipa Payload
+      ls -l Goz.ipa
+
+workflows:
+  ipa:
+    name: Moorline ipa
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - ios/
+          - codemagic.yaml
+    scripts:
+      - *hazirlik
+      - *derle
+    artifacts:
+      - ios/Goz.ipa
