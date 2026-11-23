@@ -28,7 +28,7 @@ use std::{
         Arc, LazyLock, Mutex, OnceLock,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use crate::kabuk::VERI;
@@ -58,9 +58,20 @@ fn hex_coz(s: &str) -> Option<Vec<u8>> {
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect()
 }
 
-/// hmac.compare_digest karşılığı (uzunluk dışında süre sabit).
+/// hmac.compare_digest karşılığı: çift HMAC (rastgele anahtar), son karşılaştırma ring'in sabit zamanlı hmac::verify'ı.
+/// (ring::constant_time kullanımdan kalktı; uzunluk da sızmaz.)
 fn esit(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |f, (x, y)| f | (x ^ y)) == 0
+    let k = hmac::Key::new(hmac::HMAC_SHA256, &rastgele(32));
+    hmac::verify(&k, b, hmac::sign(&k, a).as_ref()).is_ok()
+}
+
+/// "Authorization: Bearer <jeton>" → jeton. Önek bayt olarak denetlenir: başlık latin-1'den çözüldüğü için
+/// 7. bayt bir karakterin ortasına düşebilir (str dilimi orada panikler, release'te panic=abort süreci düşürür).
+fn bearer(auth: &str) -> &str {
+    match auth.as_bytes().get(..7) {
+        Some(p) if p.eq_ignore_ascii_case(b"bearer ") => auth[7..].trim(), // ilk 7 bayt ASCII: 7 karakter sınırı
+        _ => "",
+    }
 }
 
 fn b64() -> base64::engine::GeneralPurpose {
@@ -90,27 +101,51 @@ fn klasor() -> PathBuf {
 
 static KILIT: Mutex<()> = Mutex::new(()); // guven.KILIT: kayıt dosyası ve sertifika üretimi
 
+static ACL_TAMAM: AtomicBool = AtomicBool::new(false);
+
+fn icacls(args: &[&std::ffi::OsStr]) -> io::Result<String> {
+    let o = std::process::Command::new("icacls").args(args).creation_flags(0x0800_0000).output()?;
+    if !o.status.success() {
+        return Err(io::Error::other(format!("icacls {}", o.status)));
+    }
+    Ok(String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+/// Klasör yalnız bu kullanıcının mı: miras kesilir, tek izin bu kullanıcıya; sonra ACL okunup yabancı girdi aranır.
+/// Var olan klasöre de (sürecin ilk kullanımında bir kez) uygulanır.
+fn acl(k: &std::path::Path) -> io::Result<()> {
+    let kim = format!("{}\\{}", std::env::var("USERDOMAIN").unwrap_or_default(), std::env::var("USERNAME").unwrap_or_default());
+    let kim = kim.trim_start_matches('\\');
+    let hak = format!("{kim}:(OI)(CI)F");
+    icacls(&[k.as_os_str(), "/inheritance:r".as_ref(), "/grant:r".as_ref(), hak.as_ref()])?;
+    let liste = icacls(&[k.as_os_str()])?.to_lowercase();
+    let kim = format!("{}:", kim.to_lowercase());
+    // her ACE satırı "<hesap>:(...)": hepsi bu kullanıcının olmalı (ilk satırda önce klasör yolu gelir)
+    match liste.lines().filter(|s| s.contains(":(")).find(|s| !s.contains(&kim)) {
+        Some(s) => Err(io::Error::other(format!("ACL'de yabancı girdi: {}", s.trim()))),
+        None if liste.contains(&kim) => Ok(()),
+        None => Err(io::Error::other("ACL okunamadı")),
+    }
+}
+
 /// guven._hazirla: klasör (yalnız bu kullanıcı ACL'si) + bir kezlik sert geçiş (eski eslesme.txt silinir).
-fn hazirla() {
+/// ACL kurulamazsa hata: çağıran sır (anahtar, jeton, cihaz kaydı) üretmez/yazmaz.
+fn hazirla() -> io::Result<()> {
     let k = klasor();
-    if !k.exists() && std::fs::create_dir_all(&k).is_ok() {
-        let kim = format!(
-            "{}\\{}",
-            std::env::var("USERDOMAIN").unwrap_or_default(),
-            std::env::var("USERNAME").unwrap_or_default()
-        );
-        let kim = kim.trim_start_matches('\\');
-        let _ = std::process::Command::new("icacls")
-            .arg(&k)
-            .args(["/inheritance:r", "/grant:r", &format!("{kim}:(OI)(CI)F")])
-            .creation_flags(0x0800_0000)
-            .output();
+    std::fs::create_dir_all(&k)?;
+    if !ACL_TAMAM.load(Ordering::SeqCst) {
+        if let Err(e) = acl(&k) {
+            crate::kayit(&format!("guven: ACL kurulamadı, sır üretilmiyor: {e}"));
+            return Err(e);
+        }
+        ACL_TAMAM.store(true, Ordering::SeqCst);
     }
     let surum = k.join("surum");
     if !surum.exists() {
         let _ = std::fs::remove_file(VERI.join("eslesme.txt"));
         let _ = std::fs::write(surum, "2");
     }
+    Ok(())
 }
 
 fn der(etiket: u8, ic: &[u8]) -> Vec<u8> {
@@ -191,7 +226,7 @@ fn sertifika_uret() -> io::Result<()> {
 
 fn sertifika() -> io::Result<(CertificateDer<'static>, PrivateKeyDer<'static>)> {
     let _k = KILIT.lock().unwrap();
-    hazirla();
+    hazirla()?;
     let (s, a) = (klasor().join("pc.crt"), klasor().join("pc.key"));
     if !(s.exists() && a.exists()) {
         sertifika_uret()?;
@@ -209,7 +244,9 @@ pub fn parmak_izi() -> io::Result<String> {
 
 pub fn yerel_jeton() -> String {
     let _k = KILIT.lock().unwrap();
-    hazirla();
+    if hazirla().is_err() {
+        return String::new(); // boş jeton hiçbir yerel isteği geçirmez
+    }
     let y = klasor().join("yerel.jeton");
     if !y.exists() {
         let _ = std::fs::write(&y, hex(&rastgele(32)));
@@ -227,15 +264,19 @@ fn oku() -> Vec<Value> {
         .unwrap_or_default()
 }
 
-fn yaz(l: Vec<Value>) {
-    hazirla();
+/// guven._yaz: hata yukarı çıkar (iptal/izin kaldırma diske yazılamadıysa başarı bildirilmez).
+fn yaz(l: Vec<Value>) -> io::Result<()> {
+    hazirla()?;
     let t = klasor().join("cihazlar.tmp");
     let mut b = Vec::new();
     let mut s = serde_json::Serializer::with_formatter(&mut b, serde_json::ser::PrettyFormatter::with_indent(b" "));
-    if serde::Serialize::serialize(&json!({"surum": 2, "cihazlar": l}), &mut s).is_ok() && std::fs::write(&t, b).is_ok() {
-        let _ = std::fs::rename(t, klasor().join("cihazlar.json"));
-    }
+    serde::Serialize::serialize(&json!({"surum": 2, "cihazlar": l}), &mut s).map_err(io::Error::other)?;
+    std::fs::write(&t, b)?;
+    std::fs::rename(t, klasor().join("cihazlar.json"))
 }
+
+/// İptal edilen cihazlar (bu süreç boyunca): kayıt diske yazılamasa da jetonu hemen geçersiz.
+static IPTAL: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
 
 static HABER: OnceLock<Box<dyn Fn(Value) + Send + Sync>> = OnceLock::new();
 
@@ -292,10 +333,10 @@ fn quote(s: &str) -> String {
         .collect()
 }
 
-pub fn qr_svg(metin: &str) -> String {
+pub fn qr_svg(metin: &str) -> io::Result<String> {
     use qrcodegen::{QrCode, QrCodeEcc, QrSegment, Version};
     let q = QrCode::encode_segments_advanced(&[QrSegment::make_bytes(metin.as_bytes())], QrCodeEcc::Medium, Version::MIN, Version::MAX, None, false)
-        .expect("QR için metin uzun");
+        .map_err(|_| io::Error::other("QR için metin uzun"))?;
     let n = q.size() + 8;
     let mut yol = String::new();
     for y in 0..q.size() {
@@ -305,9 +346,9 @@ pub fn qr_svg(metin: &str) -> String {
             }
         }
     }
-    format!(
+    Ok(format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" shape-rendering="crispEdges"><rect width="{n}" height="{n}" fill="#fff"/><path d="{yol}" fill="#000"/></svg>"##
-    )
+    ))
 }
 
 /// PC'de kullanıcı açar: yeni sır (eskisi geçersiz), QR metni + SVG + kalan sn.
@@ -315,8 +356,9 @@ pub fn eslestirme_ac(port: u16, ipler: &[String], ad: &str) -> io::Result<Value>
     let iz = parmak_izi()?;
     let sir = rastgele(16);
     let metin = format!("moorline://pair?v=2&h={}&p={port}&f={iz}&s={}&n={}", ipler.join(","), b64url().encode(&sir), quote(ad));
+    let svg = qr_svg(&metin)?;
     *ESLESME.lock().unwrap() = Some(Eslesme { sir, bitis: simdi() + SIR_SN, yanlis: 0 });
-    Ok(json!({"metin": metin, "svg": qr_svg(&metin), "kalan": SIR_SN as i64}))
+    Ok(json!({"metin": metin, "svg": svg, "kalan": SIR_SN as i64}))
 }
 
 pub fn eslestirme_kapat() {
@@ -371,7 +413,10 @@ fn eslestir(sir: &str, ad: &str, ip: &str) -> (u16, Value) {
         let _k = KILIT.lock().unwrap();
         let mut l = oku();
         l.push(c.clone());
-        yaz(l);
+        if let Err(h) = yaz(l) {
+            crate::kayit(&format!("guven: cihaz kaydı yazılamadı: {h}"));
+            return (503, json!({"hata": "kayit"})); // kaydedilmeyen jeton verilmez
+        }
         (jeton, anahtar, c)
     };
     crate::kayit(&format!("guven: eşleşme isteği {} {ip}", c["ad"].as_str().unwrap_or("")));
@@ -386,7 +431,11 @@ fn bul(jeton: &str) -> Option<Value> {
     }
     let oz = hex(digest::digest(&digest::SHA256, jeton.as_bytes()).as_ref());
     let _k = KILIT.lock().unwrap();
-    oku().into_iter().find(|c| esit(c["jeton"].as_str().unwrap_or("").as_bytes(), oz.as_bytes()))
+    let iptal = IPTAL.lock().unwrap();
+    oku()
+        .into_iter()
+        .find(|c| esit(c["jeton"].as_str().unwrap_or("").as_bytes(), oz.as_bytes()))
+        .filter(|c| !iptal.contains(c["id"].as_str().unwrap_or("")))
 }
 
 fn gorundu(cid: &str, ip: &str) {
@@ -398,37 +447,37 @@ fn gorundu(cid: &str, ip: &str) {
         if son.is_none_or(|s| t - s > 30.0) || c["ip"].as_str() != Some(ip) {
             c["son"] = json!(t as i64);
             c["ip"] = json!(ip);
-            yaz(l);
+            let _ = yaz(l); // yalnız "son görülme"
         }
     }
 }
 
-/// f false dönerse cihaz silinir.
-fn degistir(cid: &str, f: impl FnOnce(&mut Value) -> bool) -> bool {
-    {
+/// f false dönerse cihaz silinir. Ok(false): cihaz yok; Err: kayıt diske yazılamadı.
+fn degistir(cid: &str, f: impl FnOnce(&mut Value) -> bool) -> io::Result<bool> {
+    let r = {
         let _k = KILIT.lock().unwrap();
         let mut l = oku();
-        let Some(i) = l.iter().position(|c| c["id"] == cid) else { return false };
+        let Some(i) = l.iter().position(|c| c["id"] == cid) else { return Ok(false) };
         if !f(&mut l[i]) {
             l.remove(i);
         }
-        yaz(l);
-    }
+        yaz(l)
+    };
     haber(None);
-    true
+    r.map(|_| true)
 }
 
-pub fn onayla(cid: &str) -> bool {
+pub fn onayla(cid: &str) -> io::Result<bool> {
     degistir(cid, |c| {
         c["onayli"] = json!(true);
         true
     })
 }
 
-pub fn izin(cid: &str, ad: &str, acik: bool) -> bool {
+pub fn izin(cid: &str, ad: &str, acik: bool) -> io::Result<bool> {
     let n = ad.chars().count();
     if !IZINLER.contains(&ad) && !(ad.starts_with("uygulama:") && 9 < n && n <= 64) {
-        return false;
+        return Ok(false);
     }
     degistir(cid, |c| {
         let mut s: Vec<String> = c["izinler"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
@@ -443,15 +492,23 @@ pub fn izin(cid: &str, ad: &str, acik: bool) -> bool {
 }
 
 /// Jeton + Kumanda anahtarı birlikte gider, açık bağlantılar kapanır (reddetmek de bu).
-pub fn iptal(cid: &str) -> bool {
-    let ok = degistir(cid, |_| false);
+/// Bellekte hemen geçersiz; diske yazılamazsa Err (kullanıcıya başarı denmez, bu süreç boyunca yine geçersiz kalır).
+pub fn iptal(cid: &str) -> io::Result<bool> {
+    IPTAL.lock().unwrap().insert(cid.to_string());
+    let r = degistir(cid, |_| false);
     for s in OTURUM.lock().unwrap().remove(cid).unwrap_or_default().into_values() {
         let _ = s.shutdown(Shutdown::Both);
     }
-    if ok {
-        crate::kayit(&format!("guven: cihaz kaldırıldı {cid}"));
+    match &r {
+        Ok(ok) => {
+            IPTAL.lock().unwrap().remove(cid); // diskte de yok
+            if *ok {
+                crate::kayit(&format!("guven: cihaz kaldırıldı {cid}"));
+            }
+        }
+        Err(e) => crate::kayit(&format!("guven: cihaz kaldırılamadı (kayıt yazılamadı) {cid}: {e}")),
     }
-    ok
+    r
 }
 
 static OTURUM: LazyLock<Mutex<HashMap<String, HashMap<u64, TcpStream>>>> = LazyLock::new(Mutex::default);
@@ -476,8 +533,9 @@ fn imza_dogrula(c: &Value, yontem: &str, yol: &str, zaman: &str, nonce: &str, im
         return "nonce";
     }
     let Some(a) = c["anahtar"].as_str().and_then(hex_coz) else { return "imza" };
-    let m = hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, &a), &[format!("{yontem}\n{yol}\n{zaman}\n{nonce}\n").as_bytes(), govde].concat());
-    if !esit(hex(m.as_ref()).as_bytes(), imza.to_lowercase().as_bytes()) {
+    let ileti = [format!("{yontem}\n{yol}\n{zaman}\n{nonce}\n").as_bytes(), govde].concat();
+    let verilen = hex_coz(imza).unwrap_or_default();
+    if hmac::verify(&hmac::Key::new(hmac::HMAC_SHA256, &a), &ileti, &verilen).is_err() {
         return "imza";
     }
     let mut n = NONCE.lock().unwrap();
@@ -609,6 +667,15 @@ fn yanit(w: &mut impl Write, kod: u16, g: &Value) {
 fn at(r: &mut impl Read, i: &Istek) {
     if let Some(n @ 1..=65536) = i.uzun() {
         let _ = io::copy(&mut r.by_ref().take(n), &mut io::sink());
+    }
+}
+
+/// Onaylı telefon isteğinin Python'a akabilecek en büyük gövdesi (uç bazlı; goz.py/wake.py'deki sınırların üstü değil).
+fn govde_siniri(yontem: &str, yol: &str) -> u64 {
+    match (yontem, yol) {
+        ("POST", "/oge") => 500 << 20, // goz.SINIR
+        ("POST", "/wake/al") => u64::MAX, // Wake dosya aktarımı: boyut sınırı yok (disk), aynı anda 4 slot Python'da
+        _ => 1 << 16,                  // JSON uçları en çok 20000 bayt okur
     }
 }
 
@@ -754,11 +821,44 @@ fn dinle(l: TcpListener, dur: Arc<AtomicBool>, tls: Option<Arc<rustls::ServerCon
     }
 }
 
+/// El sıkışma için soket: her okuma/yazma yalnız mutlak son süreye kalan kadar bekler (damla damla veri süreyi uzatamaz).
+struct Sureli<'a> {
+    s: &'a TcpStream,
+    son: Instant,
+}
+
+impl Sureli<'_> {
+    fn kalan(&self) -> io::Result<()> {
+        let k = self.son.saturating_duration_since(Instant::now());
+        if k.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        self.s.set_read_timeout(Some(k))?;
+        self.s.set_write_timeout(Some(k))
+    }
+}
+
+impl Read for Sureli<'_> {
+    fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
+        self.kalan()?;
+        self.s.read(b)
+    }
+}
+
+impl Write for Sureli<'_> {
+    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        self.kalan()?;
+        self.s.write(b)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 fn tls_baglanti(tcp: TcpStream, cfg: Arc<rustls::ServerConfig>) {
-    // el sıkışma kabul döngüsünde değil burada, 10 sn sınırla: düz HTTP, takılan ya da bozuk el sıkışma yanıtsız kapanır
-    let _ = (tcp.set_read_timeout(Some(Duration::from_secs(10))), tcp.set_write_timeout(Some(Duration::from_secs(10))));
+    // el sıkışma kabul döngüsünde değil burada, toplam 10 sn: düz HTTP, takılan, yavaş ya da bozuk el sıkışma yanıtsız kapanır
     let Ok(mut c) = rustls::ServerConnection::new(cfg) else { return };
-    let mut t = &tcp;
+    let mut t = Sureli { s: &tcp, son: Instant::now() + Duration::from_secs(10) };
     while c.is_handshaking() {
         match c.complete_io(&mut t) {
             Ok((0, 0)) | Err(_) => return,
@@ -797,6 +897,9 @@ fn isle<S: Read + Write>(s: &mut S, tls: Option<String>, ham: Option<TcpStream>)
             };
             return yanit(r.get_mut(), 200, &y);
         }
+        if !gecer && i.uzun().is_none_or(|n| n > 1 << 16) {
+            return yanit(r.get_mut(), 401, &json!({"hata": "jeton"})); // jetonsuzun büyük gövdesi Python'a akmaz
+        }
         return aktar(&mut r, &i, if gecer { "yerel" } else { "yerel-anon" }, "127.0.0.1", &a);
     };
     if yol == "/eslestir" && i.yontem == "POST" {
@@ -807,42 +910,33 @@ fn isle<S: Read + Write>(s: &mut S, tls: Option<String>, ham: Option<TcpStream>)
         }
         return yanit(r.get_mut(), k, &y);
     }
-    let auth = i.b("Authorization").unwrap_or("");
-    let jeton = if auth.len() >= 7 && auth[..7].eq_ignore_ascii_case("bearer ") { auth[7..].trim() } else { "" };
-    let c = bul(jeton);
-    let onayli = c.as_ref().is_some_and(|c| c["onayli"].as_bool().unwrap_or(false));
+    // /eslestir dışında her telefon isteği onaylı jeton ister: red burada, gövde Python'a hiç akmaz
+    let Some(c) = bul(bearer(i.b("Authorization").unwrap_or(""))) else {
+        crate::kayit(&format!("jetonsuz istek reddedildi: {ip} {yol}"));
+        at(&mut r, &i);
+        return yanit(r.get_mut(), 401, &json!({"hata": "jeton"}));
+    };
+    if !c["onayli"].as_bool().unwrap_or(false) {
+        at(&mut r, &i);
+        return yanit(r.get_mut(), 403, &json!({"hata": "onay"}));
+    }
     // açık bağlantı kaydı: iptalde kapatılır
     static SAYAC: AtomicU64 = AtomicU64::new(0);
-    let oturum = match (&c, ham) {
-        (Some(c), Some(h)) if onayli => {
-            let (cid, no) = (c["id"].as_str().unwrap_or("").to_string(), SAYAC.fetch_add(1, Ordering::Relaxed));
-            OTURUM.lock().unwrap().entry(cid.clone()).or_default().insert(no, h);
-            gorundu(&cid, &ip);
-            Some((cid, no))
-        }
-        _ => None,
-    };
+    let cid = c["id"].as_str().unwrap_or("").to_string();
+    let oturum = ham.map(|h| {
+        let no = SAYAC.fetch_add(1, Ordering::Relaxed);
+        OTURUM.lock().unwrap().entry(cid.clone()).or_default().insert(no, h);
+        no
+    });
+    gorundu(&cid, &ip);
     if yol.starts_with("/kumanda/") {
-        match &c {
-            None => {
-                crate::kayit(&format!("jetonsuz istek reddedildi: {ip} {yol}"));
-                at(&mut r, &i);
-                yanit(r.get_mut(), 401, &json!({"hata": "jeton"}));
-            }
-            Some(_) if !onayli => {
-                at(&mut r, &i);
-                yanit(r.get_mut(), 403, &json!({"hata": "onay"}));
-            }
-            Some(c) => kumanda(&mut r, &i, c, &yol),
-        }
+        kumanda(&mut r, &i, &c, &yol);
+    } else if i.uzun().is_some_and(|n| n > govde_siniri(&i.yontem, &yol)) {
+        yanit(r.get_mut(), 413, &json!({"hata": "buyuk"}));
     } else {
-        let kim = match &c {
-            Some(c) => format!("{}:{}", if onayli { "cihaz" } else { "onaysiz" }, c["id"].as_str().unwrap_or("")),
-            None => String::new(),
-        };
-        aktar(&mut r, &i, &kim, &ip, &a);
+        aktar(&mut r, &i, &format!("cihaz:{cid}"), &ip, &a);
     }
-    if let Some((cid, no)) = oturum {
+    if let Some(no) = oturum {
         let mut o = OTURUM.lock().unwrap();
         if let Some(m) = o.get_mut(&cid) {
             m.remove(&no);
@@ -923,7 +1017,7 @@ fn aktar<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, kim: &str, ip: &str, 
         return yanit(r.get_mut(), 503, &json!({"hata": "arka"}));
     };
     let _ = (ic.set_read_timeout(Some(Duration::from_secs(300))), ic.set_write_timeout(Some(Duration::from_secs(60))));
-    let mut bas: Vec<u8> = format!("{} {} HTTP/1.1\r\n", i.yontem, i.hedef).bytes().collect();
+    let mut bas: Vec<u8> = format!("{} {} HTTP/1.1\r\n", i.yontem, i.hedef).chars().map(|c| c as u8).collect(); // latin-1 geri
     for (k, v) in &i.basliklar {
         let kl = k.to_ascii_lowercase();
         if matches!(kl.as_str(), "authorization" | "connection" | "keep-alive" | "proxy-connection" | "x-yerel-jeton") || kl.starts_with("x-ic-") {
@@ -980,7 +1074,31 @@ mod dene {
         assert_eq!(izin_adi("obs"), "uygulama:obs");
         assert_eq!(b64url().decode("AAECAwQFBgcICQoLDA0ODw").unwrap(), (0..16).collect::<Vec<u8>>());
         assert_eq!(b64url().decode("AAECAwQFBgcICQoLDA0ODw==").unwrap().len(), 16);
-        assert!(qr_svg("moorline://pair?v=2").starts_with("<svg"));
+        assert!(qr_svg("moorline://pair?v=2").unwrap().starts_with("<svg"));
+        assert!(qr_svg(&"x".repeat(5000)).is_err()); // panik değil hata
         assert!(!yazilir('\u{200e}') && !yazilir('\n') && yazilir(' ') && yazilir('ı'));
+    }
+
+    /// B1: 7. bayt karakter ortasında (latin-1 0xE9 → 'é' iki bayt) panik yok.
+    #[test]
+    fn bearer_onek() {
+        let latin1 = |b: &[u8]| b.iter().map(|&c| c as char).collect::<String>();
+        assert_eq!(bearer(&latin1(b"Bearer\xe9x")), "");
+        assert_eq!(bearer(&latin1(b"\xe9\xe9\xe9\xe9")), "");
+        assert_eq!(bearer("bEaReR  abc "), "abc");
+        assert_eq!(bearer("Bearer"), "");
+        assert_eq!(bearer(""), "");
+    }
+
+    #[test]
+    fn sabit_zamanli() {
+        assert!(esit(b"abc", b"abc") && !esit(b"abc", b"abd") && !esit(b"abc", b"ab") && esit(b"", b""));
+        let anahtar = [7u8; 32];
+        let c = json!({"anahtar": hex(&anahtar)});
+        let (z, n) = ((simdi() as i64).to_string(), "0123456789abcdef0123456789abcdef");
+        let m = hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, &anahtar), format!("POST\n/k\n{z}\n{n}\nG").as_bytes());
+        assert_eq!(imza_dogrula(&c, "POST", "/k", &z, n, "00", b"G"), "imza");
+        assert_eq!(imza_dogrula(&c, "POST", "/k", &z, n, &hex(m.as_ref()).to_uppercase(), b"G"), "");
+        assert_eq!(imza_dogrula(&c, "POST", "/k", &z, n, &hex(m.as_ref()), b"G"), "tekrar");
     }
 }

@@ -2724,7 +2724,7 @@ class Dinleyici:
         for s in (self.sunucu, self.yerel):
             if s:
                 threading.Thread(target=s.serve_forever, daemon=True).start()
-        if PORT == 8787:  # deneme portunda (GOZ_PORT) Bonjour yok: telefon gerçek Göz'ü bulsun
+        if PORT == 8787 and not IC:  # deneme portunda (GOZ_PORT) Bonjour yok; Moorline.exe'de duyuruyu Rust yapar
             threading.Thread(target=self.duyur, args=(self.dur,), daemon=True).start()
         kayit(f"dinliyor: {PORT}")
 

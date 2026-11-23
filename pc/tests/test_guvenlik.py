@@ -65,6 +65,8 @@ threading.Thread(target=cek.serve_forever, daemon=True).start()
 
 EXE = os.environ.get("MOORLINE_EXE")
 if EXE:
+    # var olan, geniş izinli (TEMP'ten miras) veri klasörü: Rust her açılışta yalnız bu kullanıcıya daraltmalı
+    (TMP / "veri" / "guven").mkdir(parents=True)
     exe = subprocess.Popen([EXE], env=os.environ | {"MOORLINE_PENCERESIZ": "1"})
     for _ in range(150):
         try:
@@ -127,6 +129,33 @@ def kum(yontem, yol, jeton, anahtar, govde=b"", nonce=None, zaman=None):
     return iste(yontem, yol, govde or None, jeton, {"X-Zaman": z, "X-Nonce": n, "X-Imza": imza})
 
 
+def ham(veri, port=8821, sure=5):
+    """Ham istek (TLS ya da düz yerel uç): yanıtın ilk baytları ve süresi; yanıt gelmezse b""."""
+    s = socket.create_connection(("127.0.0.1", port), 5)
+    if port == 8821:
+        b = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        b.check_hostname, b.verify_mode = False, ssl.CERT_NONE
+        s = b.wrap_socket(s)
+    s.settimeout(sure)
+    t = time.time()
+    c = b""
+    try:
+        s.sendall(veri)
+        while b"\r\n" not in c and (p := s.recv(200)):  # durum satırı birkaç parçada gelebilir
+            c += p
+    except OSError:
+        pass
+    s.close()
+    return c, time.time() - t
+
+
+def kod(c):
+    return int(c.split(b" ")[1]) if c.startswith(b"HTTP/") else 0
+
+
+BUYUK = b"Content-Length: 104857600\r\n\r\n"  # 100 MB bildirilir, gövde hiç gelmez
+
+
 def yerel(yontem, yol, jeton=None, host="127.0.0.1:8822"):
     c = http.client.HTTPConnection("127.0.0.1", 8822, timeout=5)
     c.putrequest(yontem, yol, skip_host=True)
@@ -181,6 +210,8 @@ try:
           and kayit["jeton"] == hashlib.sha256(J.encode()).hexdigest())
 
     # 4) onaysız cihaz giremez
+    c, t = ham(b"POST /oge HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " + J.encode() + b"\r\nX-Id: a\r\nX-Tur: video\r\n" + BUYUK)
+    dogru("onaysız cihazın büyük gövdesi beklenmeden 403", kod(c) == 403 and t < 3, f"{c[:15]!r} {t:.1f} sn")
     k6, e6 = iste("GET", "/durum", jeton=J)
     k7, _ = iste("GET", "/wake/durum", jeton=J)
     k8, _ = kum("GET", "/kumanda/durum", J, ANAHTAR)
@@ -195,6 +226,19 @@ try:
          iste("GET", "/kumanda/durum", jeton="yanlis")[0]]
     dogru("jetonsuz / yanlış jeton 401", r == [401] * 6, str(r))
     dogru("Wake telefon uçları Göz TLS ucundan", iste("GET", "/wake/durum", jeton=J) == (200, {"ad": goz.AD}))
+
+    # 5b) B1: 7. baytı karakter ortasına düşen Authorization (latin-1 0xE9) süreci düşürmez
+    kb1 = iste("GET", "/durum", bas={"Authorization": "Bearer\xe9x"})[0]
+    dogru("bozuk Authorization başlığı 401, sunucu ayakta", kb1 == 401 and iste("GET", "/durum", jeton=J)[0] == 200
+          and (not EXE or exe.poll() is None), f"{kb1}")
+
+    # 5c) B3: kimliksizin büyük gövdesi aktarılmadan, beklenmeden reddedilir; uç bazlı boyut sınırı
+    c1, t1 = ham(b"POST /oge HTTP/1.1\r\nHost: x\r\nX-Id: a\r\nX-Tur: video\r\n" + BUYUK)
+    c2, t2 = ham(b"POST /sira HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " + J.encode() + b"\r\n" + BUYUK)
+    c3, t3 = ham(b"POST /kalp HTTP/1.1\r\nHost: 127.0.0.1:8822\r\n" + BUYUK, port=8822)
+    dogru("büyük gövde: jetonsuz 401, JSON ucunda sınır, yerel jetonsuz; hiçbiri gövdeyi beklemez",
+          kod(c1) == 401 and kod(c2) == (413 if EXE else kod(c2)) > 0 and kod(c3) > 0 and max(t1, t2, t3) < 3,
+          f"{kod(c1)} {kod(c2)} {kod(c3)} {max(t1, t2, t3):.1f} sn")
 
     # 6) Kumanda: varsayılan yetki kapalı, imza ve tekrar denetimi, izin verilince çekirdeğe gider
     CEKIRDEK.clear()
@@ -218,6 +262,21 @@ try:
           and giden == [("POST", "/yerel/calistir", {"id": "kilitle", "kuru": False}, "iPhone · Deneme")]
           and [x["id"] for x in ed["eylemler"]] == ["kilitle"] and "exe" not in json.dumps(ed), str(giden))
 
+    if EXE:  # B2: kayıt yazılamazsa (cihazlar.tmp klasör) izin kaldırma/iptal başarı demez; iptal bellekte hemen geçerli
+        tmp = guven.KAYIT.with_suffix(".tmp")
+        tmp.mkdir()
+        hata = []
+        for f in (lambda: K.cihaz_izin(CID, "kilitle", False), lambda: K.cihaz_kaldir(CID)):
+            try:
+                f()
+                hata.append(False)
+            except RuntimeError:
+                hata.append(True)
+        r = [iste("GET", "/durum", jeton=J)[0], kum("GET", "/kumanda/durum", J, ANAHTAR)[0]]
+        tmp.rmdir()
+        dogru("kayıt yazılamazsa izin kaldırma ve iptal hata verir, iptal yine de hemen geçerli",
+              hata == [True, True] and r == [401, 401] and len(guven.cihazlar()) == 1, f"{hata} {r}")
+
     # 7) iptal sonrası 401 (jeton + Kumanda anahtarı birlikte)
     K.cihaz_kaldir(CID)
     r = [iste("GET", "/durum", jeton=J)[0], kum("GET", "/kumanda/durum", J, ANAHTAR)[0], iste("GET", "/wake/kuyruk", jeton=J)[0]]
@@ -229,7 +288,8 @@ try:
          yerel("GET", "/canli", YJ, host="127.0.0.1:8822"), yerel("GET", "/canli", YJ, host="localhost:8822"),
          yerel("POST", "/kalp", YJ), yerel("POST", "/kalp", YJ, host="evil.example")]
     tls = iste("POST", "/kalp", b"", bas={"X-Yerel-Jeton": YJ})[0]
-    dogru("yerel uçlarda jeton ve Host denetimi", r == [401, 401, 401, 200, 200, 200, 403] and tls == 403, f"{r} tls={tls}")
+    dogru("yerel uçlarda jeton ve Host denetimi", r == [401, 401, 401, 200, 200, 200, 403] and tls == (401 if EXE else 403),  # Rust: jetonsuz TLS 401
+          f"{r} tls={tls}")
 
     # 9) pywebview sayfa sunucusu: Host + jeton, CSP başlığı
     def wsgi(host, qs="", cerez=""):
@@ -253,6 +313,32 @@ try:
         kapandi = True
     s.close()
     dogru("takılan TLS el sıkışması ~10 sn'de kapanır", kapandi and 8 < time.time() - t < 15, f"{time.time() - t:.1f} sn")
+
+    # B4: damla damla gelen el sıkışma da toplam ~10 sn'de kapanır (her okumada süre yenilenmez)
+    t = time.time()
+    s = socket.create_connection(("127.0.0.1", 8821), 5)
+    s.sendall(b"\x16\x03\x01\x02\x00")  # TLS kaydı başı: 512 baytlık ClientHello vaat edilir
+    s.settimeout(1)
+    while time.time() - t < 25:
+        try:
+            s.recv(100)
+            break  # kapandı
+        except socket.timeout:
+            try:
+                s.sendall(b"\x01")
+            except OSError:
+                break
+        except OSError:
+            break
+    s.close()
+    dogru("damla damla TLS el sıkışması da ~10 sn'de kapanır", 8 < time.time() - t < 13, f"{time.time() - t:.1f} sn")
+
+    if EXE:  # var olan klasörün ACL'si: miras yok, tek girdi bu kullanıcı
+        acl = subprocess.run(["icacls", str(TMP / "veri" / "guven")], capture_output=True).stdout.decode("mbcs", "replace").lower()
+        girdi = [x for x in acl.splitlines() if ":(" in x]
+        kim = os.environ.get("USERNAME", "").lower() + ":("
+        dogru("var olan veri klasörünün ACL'si açılışta yalnız bu kullanıcıya daraltılır",
+              bool(girdi) and all(kim in x and "(i)" not in x for x in girdi), str(girdi))
 except Exception:
     import traceback
     traceback.print_exc()
