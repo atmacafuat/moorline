@@ -126,15 +126,15 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
             durum()
         }
         "goz.cihaz_onayla" => {
-            sunucu::onayla(&s(0));
+            sunucu::onayla(&s(0)).map_err(|e| e.to_string())?;
             durum()
         }
         "goz.cihaz_kaldir" => {
-            sunucu::iptal(&s(0));
+            sunucu::iptal(&s(0)).map_err(|e| e.to_string())?; // yazılamadıysa başarı denmez
             durum()
         }
         "goz.cihaz_izin" => {
-            sunucu::izin(&s(0), &s(1), args[2].as_bool().unwrap_or(false));
+            sunucu::izin(&s(0), &s(1), args[2].as_bool().unwrap_or(false)).map_err(|e| e.to_string())?;
             durum()
         }
         "goz.deneme_sir_bitir" if kabuk::deneme() => {
