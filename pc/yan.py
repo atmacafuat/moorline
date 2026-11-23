@@ -226,6 +226,18 @@ def olay(m: dict):
         threading.Thread(target=geri_getir, daemon=True).start()
     elif o == "cik":
         helm.pencere_kapat()
+    elif o == "birak" and p:
+        threading.Thread(target=birak, args=(p, m), daemon=True).start()
+
+
+def birak(p: SahtePencere, m: dict):
+    """Bırakılan dosyalar: noktadaki eleman kayıtlı seçicinin içindeyse onun drop işleyicileri (pywebview olayı biçiminde)."""
+    e = {"dataTransfer": {"files": [{"pywebviewFullPath": y} for y in m.get("yollar") or []]}}
+    for secici, olaylar in DOM:
+        x, y = float(m.get("x") or 0), float(m.get("y") or 0)
+        if p.evaluate_js(f"!!document.elementFromPoint({x},{y})?.closest({json.dumps(secici)})"):
+            for h in olaylar.drop:
+                getattr(h, "callback", h)(e)
 
 
 def main():

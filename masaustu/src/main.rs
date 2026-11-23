@@ -160,6 +160,7 @@ fn pencere_ac(app: &AppHandle, m: &Value) {
         Ok(w) => w,
         Err(e) => return olay(app, json!({"olay": "kapandi", "ad": ad, "hata": e.to_string()})),
     };
+    birak_bagla(&w);
     let hwnd = w.hwnd().map(|h| h.0 as i64).unwrap_or(0);
     olay(app, json!({"olay": "gosterildi", "ad": ad, "hwnd": hwnd}));
     let (w2, son) = (w.clone(), Mutex::new((false, false)));
@@ -186,6 +187,42 @@ fn pencere_ac(app: &AppHandle, m: &Value) {
             }
             _ => {}
         }
+    });
+}
+
+/// kopru.js'in 'drop' mesajı: ek nesnelerdeki dosyaların tam yolu + bırakma noktası -> Python {"olay":"birak"}.
+fn birak_bagla(w: &WebviewWindow) {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::*, WebMessageReceivedEventHandler, take_pwstr};
+    use windows_core::{Interface, PWSTR};
+    let (app, ad) = (w.app_handle().clone(), w.label().to_string());
+    let _ = w.with_webview(move |pw| unsafe {
+        let Ok(core) = pw.controller().CoreWebView2() else { return };
+        let isle = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut p = PWSTR::null();
+            if args.TryGetWebMessageAsString(&mut p).is_err() {
+                return Ok(());
+            }
+            let m: Value = serde_json::from_str(&take_pwstr(p)).unwrap_or_default();
+            if m["__TAURI_INVOKE_KEY__"] != "moorline-birak" {
+                return Ok(());
+            }
+            let l = args.cast::<ICoreWebView2WebMessageReceivedEventArgs2>()?.AdditionalObjects()?;
+            let mut n = 0u32;
+            l.Count(&mut n)?;
+            let mut yollar = vec![];
+            for i in 0..n {
+                if let Ok(f) = l.GetValueAtIndex(i)?.cast::<ICoreWebView2File>() {
+                    let mut p = PWSTR::null();
+                    f.Path(&mut p)?;
+                    yollar.push(take_pwstr(p));
+                }
+            }
+            olay(&app, json!({"olay": "birak", "ad": ad, "yollar": yollar, "x": m["payload"]["x"], "y": m["payload"]["y"]}));
+            Ok(())
+        }));
+        let mut belirtec = Default::default();
+        let _ = core.add_WebMessageReceived(&isle, &mut belirtec);
     });
 }
 
