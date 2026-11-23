@@ -5,8 +5,12 @@
 arayuz.html headless Chromium'da, köprü sahte; goz.cihaz_durum/eslestirme_ac/cihaz_* gerçek guven.py'ye gider
 (MOORLINE_VERI geçici). Adımlar (koyu + açık): ilk açılış kartı (QR kendiliğinden) → telefon QR'ı okutur (gerçek
 guven.eslestir) → Wake sayfasındayken onay kartı ≤1 sn → Onayla → Bağlandı → Cihazlar paneli (izinler kapalı) → izin aç.
+
+  MOORLINE_EXE=masaustu/target/release/Moorline.exe ...   aynı akış Rust'a karşı: goz.* köprü çağrıları exe'nin
+  /deneme/kopru ucuna, telefon gerçek HTTPS (sabitlenmiş) ile POST /eslestir ve GET /durum yapar (exe ekransız, 8831/8832).
 """
-import functools, http.server, os, sys, tempfile, threading, time
+import functools, hashlib, http.client, http.server, json, os, socket, ssl, subprocess, sys, tempfile, threading, time
+from urllib.parse import parse_qs, urlsplit
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -21,7 +25,75 @@ PORT = 8817
 SONUC = []
 
 
+EXE = os.environ.get("MOORLINE_EXE")
+
+
+def exe_kopru(yol, *a):
+    c = http.client.HTTPConnection("127.0.0.1", 8832, timeout=10)
+    c.request("POST", "/deneme/kopru", json.dumps({"yol": yol, "args": a}), {"X-Yerel-Jeton": guven.yerel_jeton()})
+    return json.loads(c.getresponse().read())["r"]
+
+
+def telefon(yontem, yol, govde=None, jeton=""):
+    """iOS gibi: sabit = sunulan DER'in SHA-256'sı."""
+    b = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    b.check_hostname, b.verify_mode = False, ssl.CERT_NONE
+    c = http.client.HTTPSConnection("127.0.0.1", 8831, context=b, timeout=10)
+    c.connect()
+    assert hashlib.sha256(c.sock.getpeercert(binary_form=True)).hexdigest() == guven.parmak_izi()
+    c.request(yontem, yol, json.dumps(govde).encode() if govde else None, {"Authorization": "Bearer " + jeton} if jeton else {})
+    r = c.getresponse()
+    return r.status, json.loads(r.read() or b"{}")
+
+
+if EXE:  # Rust'a karşı: yalnız ekran tarafı (arayüz) buradaki Chromium'da; cihaz işleri exe'de
+    _exe = subprocess.Popen([EXE], env=os.environ | {"GOZ_DENEME": "1", "GOZ_PORT": "8831", "GOZ_YEREL_PORT": "8832",
+                                                     "MOORLINE_PENCERESIZ": "1"})
+    for _ in range(150):
+        try:
+            socket.create_connection(("127.0.0.1", 8832), .2).close()
+            break
+        except OSError:
+            time.sleep(.1)
+    JETON = {}
+
+    def eslestirme_acik():
+        return exe_kopru("goz.cihaz_durum")["eslestirme"]["acik"]
+
+    def cihaz_temizle():
+        for c in guven.cihazlar():
+            exe_kopru("goz.cihaz_kaldir", c["id"])
+
+    def telefon_okutur(ad, ip):
+        s = parse_qs(urlsplit(exe_kopru("goz.eslestirme_ac")["metin"]).query)["s"][0]
+        t0 = time.time()
+        k, e = telefon("POST", "/eslestir", {"sir": s, "ad": ad})
+        JETON["j"] = e.get("jeton", "")
+        return k, t0
+
+    def telefon_yoklar(cid, ip):
+        telefon("GET", "/durum", jeton=JETON["j"])
+else:
+    def eslestirme_acik():
+        return bool(guven.ESLESME.get("sir")) and guven.eslestirme_durum()["acik"]
+
+    def cihaz_temizle():
+        for c in guven.cihazlar():
+            guven.iptal(c["id"])
+
+    def telefon_okutur(ad, ip):
+        guven.eslestirme_ac(PORT, ["192.168.1.40"], "MASAUSTU")
+        t0 = time.time()
+        k, _ = guven.eslestir(base64.urlsafe_b64encode(guven.ESLESME["sir"]).decode(), ad, ip)
+        return k, t0
+
+    def telefon_yoklar(cid, ip):
+        guven.gorundu(cid, ip)
+
+
 def kopru(ad, metod, args):
+    if EXE and ad == "goz":
+        return exe_kopru(f"goz.{metod}", *args)
     if ad == "helm":
         return {"sayfalar": ["goz", "wake", "ayarlar"], "tema": "", "ad": "Moorline", "sayfa": "goz"} if metod == "sayfalar" else None
     if ad == "kumanda" and metod == "eylemler":
@@ -67,8 +139,7 @@ with sync_playwright() as pw:
     tar = pw.chromium.launch(headless=True)
     for tema in ("dark", "light"):
         t = "koyu" if tema == "dark" else "acik"
-        for c in guven.cihazlar():
-            guven.iptal(c["id"])
+        cihaz_temizle()
         ctx = tar.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1.25, color_scheme=tema)
         ctx.expose_function("__kopru", kopru)
         ctx.add_init_script(KOPRU_JS)
@@ -89,11 +160,8 @@ with sync_playwright() as pw:
         # 2) başka sayfaya geç (Wake), telefon QR'ı okutur
         p.click("[data-i=sonra]")
         p.evaluate("Helm.git('wake')"); p.wait_for_timeout(800)
-        sir = guven.ESLESME.get("sir")
-        bak(f"panel/kart kapalıyken QR penceresi kapandı ({t})", not sir)
-        guven.eslestirme_ac(PORT, ["192.168.1.40"], "MASAUSTU")
-        t0 = time.time()
-        k, _ = guven.eslestir(base64.urlsafe_b64encode(guven.ESLESME["sir"]).decode(), "Fuat'ın iPhone'u", "192.168.1.23")
+        bak(f"panel/kart kapalıyken QR penceresi kapandı ({t})", not eslestirme_acik())
+        k, t0 = telefon_okutur("Fuat'ın iPhone'u", "192.168.1.23")
         p.wait_for_function("document.getElementById('cb-onay').open", timeout=3000)
         bak(f"onay kartı ≤1.2 sn ({t})", time.time() - t0 <= 1.2, f"{time.time() - t0:.2f} sn")
         p.wait_for_timeout(500)
@@ -102,7 +170,7 @@ with sync_playwright() as pw:
         # 3) Onayla → Bağlandı
         p.click("#cb-onay [data-o=evet]"); p.wait_for_timeout(700)
         p.screenshot(path=str(OUT / f"3-baglandi-{t}.png"))
-        guven.gorundu(guven.cihazlar()[0]["id"], "192.168.1.23")  # telefon onaydan hemen sonra yoklar
+        telefon_yoklar(guven.cihazlar()[0]["id"], "192.168.1.23")  # telefon onaydan hemen sonra yoklar
         bak(f"cihaz onaylandı ({t})", guven.cihazlar()[0]["onayli"] and guven.cihazlar()[0]["izinler"] == [])
         # 4) panel açılır, izinler kapalı; bir izni aç
         p.wait_for_function("document.getElementById('cb-panel').open&&document.querySelector('#cb-liste .cb-t')", timeout=4000)
@@ -112,14 +180,16 @@ with sync_playwright() as pw:
         p.click("#cb-liste .cb-t[data-i=ses]"); p.click("#cb-liste .cb-t[data-i=kilitle]"); p.wait_for_timeout(1300)
         bak(f"izin açıldı ({t})", guven.cihazlar()[0]["izinler"] == ["kilitle", "ses"], guven.cihazlar()[0]["izinler"])
         p.screenshot(path=str(OUT / f"5-izinler-acik-{t}.png"))
-        bak(f"cihaz varken panelde QR kapalı, eşleşme penceresi yok ({t})", not guven.eslestirme_durum()["acik"] and not p.evaluate("!!document.querySelector('#cb-panel [data-qr] svg')"))
+        bak(f"cihaz varken panelde QR kapalı, eşleşme penceresi yok ({t})", not eslestirme_acik() and not p.evaluate("!!document.querySelector('#cb-panel [data-qr] svg')"))
         p.click("[data-p=yeni]"); p.wait_for_function("document.querySelector('#cb-panel [data-qr] svg')", timeout=3000)
-        bak(f"'Yeni telefon' QR'ı açar ({t})", guven.eslestirme_durum()["acik"])
+        bak(f"'Yeni telefon' QR'ı açar ({t})", eslestirme_acik())
         p.keyboard.press("Escape"); p.wait_for_timeout(1200)
         bak(f"çip 'bağlı' ({t})", p.evaluate("document.querySelector('.sayfa:not([hidden]) .rozet').dataset.d") == "bagli")
         bak(f"sayfa hatası yok ({t})", not hatalar, hatalar[:2])
         ctx.close()
     tar.close()
 srv.shutdown()
+if EXE:
+    _exe.kill()
 print(f"\n{sum(SONUC)}/{len(SONUC)} geçti · görüntüler: {OUT}")
 sys.exit(0 if all(SONUC) else 1)

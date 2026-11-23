@@ -1,8 +1,11 @@
 """Güvenlik fazı başsız sınaması (docs/SECURITY-DECISIONS.md, docs/PROTOCOL-V2.md): gerçek Göz sunucuları (TLS + yerel),
 geçici veri klasöründe, yalnız 127.0.0.1, portlar 8821-8824. Pencere yok, gerçek Kumanda yok (sahte çekirdek), AI çağrısı yok.
   py -3.13 pc/tests/test_guvenlik.py
+  MOORLINE_EXE=masaustu/target/release/Moorline.exe py -3.13 pc/tests/test_guvenlik.py
+      aynı denetimler Rust sunucusuna (masaustu/src/sunucu.rs) karşı: exe pencere kurmadan açılır (MOORLINE_PENCERESIZ),
+      PC tarafı adımları (QR aç, onayla, izin, kaldır) köprüden: yerel uçta POST /deneme/kopru (yalnız deneme kipi + jeton).
 """
-import base64, hashlib, hmac, http.client, json, os, secrets, socket, ssl, sys, tempfile, threading, time
+import base64, hashlib, hmac, http.client, json, os, secrets, socket, ssl, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -60,10 +63,33 @@ class Cekirdek(BaseHTTPRequestHandler):
 cek = ThreadingHTTPServer(("127.0.0.1", 8824), Cekirdek)
 threading.Thread(target=cek.serve_forever, daemon=True).start()
 
-goz.WAKE["sinif"] = wake.Isleyici
-K = goz.Kopru()
-goz.DINLEYICI.ac()
-assert goz.DINLEYICI.acik, goz.DINLEYICI.hata
+EXE = os.environ.get("MOORLINE_EXE")
+if EXE:
+    exe = subprocess.Popen([EXE], env=os.environ | {"MOORLINE_PENCERESIZ": "1"})
+    for _ in range(150):
+        try:
+            socket.create_connection(("127.0.0.1", 8822), .2).close()
+            break
+        except OSError:
+            time.sleep(.1)
+
+    def kopru(yol, *a):
+        c = http.client.HTTPConnection("127.0.0.1", 8822, timeout=10)
+        c.request("POST", "/deneme/kopru", json.dumps({"yol": yol, "args": a}), {"X-Yerel-Jeton": guven.yerel_jeton()})
+        r = json.loads(c.getresponse().read())
+        if "h" in r:
+            raise RuntimeError(r["h"])
+        return r["r"]
+
+    K = type("K", (), {ad: staticmethod(lambda *a, ad=ad: kopru("goz." + ad, *a)) for ad in
+                       ("eslestirme_ac", "cihaz_onayla", "cihaz_izin", "cihaz_kaldir")})
+    sir_bitir = lambda: kopru("goz.deneme_sir_bitir")  # noqa: E731
+else:
+    goz.WAKE["sinif"] = wake.Isleyici
+    K = goz.Kopru()
+    goz.DINLEYICI.ac()
+    assert goz.DINLEYICI.acik, goz.DINLEYICI.hata
+    sir_bitir = lambda: guven.ESLESME.update(bitis=time.time() - 1)  # noqa: E731
 PIN = guven.parmak_izi()
 
 
@@ -142,7 +168,7 @@ try:
     k1 = [iste("POST", "/eslestir", {"sir": "A" * 22, "ad": "kötü"})[0] for _ in range(guven.YANLIS_EN_COK)]
     k2, _ = iste("POST", "/eslestir", {"sir": sir, "ad": "iPhone"})  # 5 yanlıştan sonra pencere kapandı
     p = {k: v[0] for k, v in parse_qs(urlsplit(K.eslestirme_ac()["metin"]).query).items()}
-    guven.ESLESME["bitis"] = time.time() - 1
+    sir_bitir()
     k3, _ = iste("POST", "/eslestir", {"sir": p["s"], "ad": "iPhone"})  # süresi geçti
     p = {k: v[0] for k, v in parse_qs(urlsplit(K.eslestirme_ac()["metin"]).query).items()}
     k4, e = iste("POST", "/eslestir", {"sir": p["s"], "ad": "iPhone · Deneme"})
@@ -233,6 +259,8 @@ except Exception:
     SONUC.append(False)
 finally:
     goz.DINLEYICI.kapat()
+    if EXE:
+        exe.kill()
     cek.shutdown()
     print(f"\n{sum(SONUC)}/{len(SONUC)} geçti", flush=True)
     os._exit(0 if SONUC and all(SONUC) else 1)
