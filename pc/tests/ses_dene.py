@@ -5,16 +5,19 @@ USB'de PC telefona bağlanır (usbmux → aygıt 5310). Burada SES_USB_DENE_PORT
 bağlanır; deneme o portta telefon uzantısı gibi dinler. Wi-Fi yolu v1'de yok: PC hiçbir portu dinlemez.
 Senaryolar (her biri 10 sn, 48k/2/s16 sinüs, 10 ms paket): düz, titreşim (0-25 ms rastgele gecikme), saat kayması
 (gönderici %0,1 hızlı). Her birinde: bağlı + tampon hedefe yakın + düşen/boşalma ~0. Ayrıca yanlış biçim reddi ve
-Bluetooth cihaz listesinin hatasız döndüğü, kanal dengesi hesabı, kısayolların kayıt/bırakma (1 sn'den kısa). Çıkış seviyesi 0 + sessiz: hoparlörden ses gelmez. Port SES_DENE_PORT (8892,
+Bluetooth cihaz listesinin hatasız döndüğü, kanal dengesi hesabı, kısayolların kayıt/bırakma (1 sn'den kısa), kısayol
+çakışınca boştaki birleşim önerisi (deneme Ctrl+Alt+M'yi kendisi tutar), BT yolunda medya durumu (telefon yokken destek
+yok, eylem temiz hata), mini oynatıcı çizimi PNG'ye (pencere açılmaz; çıktı: ilk argüman ya da geçici klasör). Çıkış seviyesi 0 + sessiz: hoparlörden ses gelmez. Port SES_DENE_PORT (8892,
 yalnız 127.0.0.1): 8787/8790/8792'ye ve gerçek usbmux'a dokunmaz.
 """
-import json, math, os, random, socket, struct, subprocess, sys, threading, time
+import ctypes, json, math, os, random, socket, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 KOK = Path(__file__).resolve().parents[1]
 EXE = Path(os.environ.get("SES_EXE") or KOK / r"ses\bin\Release\net10.0-windows10.0.19041.0\ses.exe")
 PORT = int(os.environ.get("SES_DENE_PORT", "8892"))
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="conch-mini-"))
 HEDEF = 40
 SONUC = []
 SON = {}
@@ -101,7 +104,45 @@ try:
     komut(komut="kisayol", v=True)
     dogru("kısayollar kaydoldu", bekle(lambda d: d["kisayol"].get("acik")), json.dumps(SON.get("kisayol")))
     komut(komut="kisayol", v=False)
-    dogru("kısayollar bırakıldı", bekle(lambda d: d["kisayol"] == {"acik": False}))
+    dogru("kısayollar bırakıldı", bekle(lambda d: not d["kisayol"]["acik"]))
+    # çakışma: Ctrl+Alt+M'yi bu süreç tutar → ses.exe sessiz=false + öneri; öneriyle üçü de kaydolur
+    u32 = ctypes.windll.user32
+    tuttu = u32.RegisterHotKey(None, 77, 0x2 | 0x1 | 0x4000, 0x4D)
+    komut(komut="kisayol", v=True, mod="ctrl+alt")
+    cak = bekle(lambda d: d["kisayol"].get("acik") and d["kisayol"]["mod"] == "ctrl+alt" and not d["kisayol"]["sessiz"])
+    oneri = SON["kisayol"].get("oneri", "")
+    dogru("çakışma görüldü + boştaki birleşim önerildi", cak and oneri and oneri != "ctrl+alt", f"tuttu={tuttu} {json.dumps(SON.get('kisayol'))}")
+    if oneri:
+        komut(komut="kisayol", v=True, mod=oneri)
+        dogru("öneriyle üç kısayol kaydoldu", bekle(lambda d: d["kisayol"]["mod"] == oneri and d["kisayol"]["sessiz"] and d["kisayol"]["artir"] and d["kisayol"]["azalt"]),
+              json.dumps(SON.get("kisayol")))
+    komut(komut="kisayol", v=False)
+    bekle(lambda d: not d["kisayol"]["acik"])
+    if tuttu:
+        u32.UnregisterHotKey(None, 77)
+    dogru("medya tuşları alınmadı (telefon yok)", not SON["kisayol"].get("medya"))
+    # BT yolu: telefon bağlı değil → medya oturumu yok, eylem temiz hata; sonra kapalı
+    OLAY.clear()
+    komut(komut="yol", yol="bt")
+    dogru("BT: medya durumu, destek yok", bekle(lambda d: d["yol"] == "bt" and "medya" in d and d["medya"]["destek"] is False),
+          f"oturumlar: {SON.get('medya', {}).get('kaynaklar')}")
+    komut(komut="medya", eylem="oynat")
+    time.sleep(0.5)
+    dogru("BT: medya eylemi oturum yokken temiz hata", any(m.get("mesaj") == "medya: oturum yok" for m in OLAY))
+    komut(komut="yol", yol="kapali")
+    bekle(lambda d: d["yol"] == "kapali")
+    # mini oynatıcı: pencere açmadan çizim
+    OUT.mkdir(parents=True, exist_ok=True)
+    for ad, d in (("calma", dict(baslik="Gece Yarısı Treni — Uzun Bir Şarkı Adı Kesilmeli", alt="Sanatçı Adı", glif="\ue769")),
+                  ("seviye", dict(baslik="Conch", alt="65", glif="\ue767", seviye=0.65)),
+                  ("sessiz", dict(baslik="Conch", alt="", glif="\ue74f", seviye=0))):
+        f = OUT / f"mini-{ad}.png"
+        f.unlink(missing_ok=True)
+        komut(komut="mini_png", yol=str(f), **d)
+        t = time.time() + 3
+        while time.time() < t and not (f.exists() and f.stat().st_size > 0):
+            time.sleep(0.05)
+        dogru(f"mini oynatıcı çizimi: {ad}", f.exists() and f.stat().st_size > 1000, str(f))
     komut(komut="seviye", v=0); komut(komut="sessiz", v=True); komut(komut="tampon", ms=HEDEF)
     komut(komut="yol", yol="yayin")
     dogru("yayın açık", bekle(lambda d: d["yayin"]["acik"]))
@@ -138,7 +179,6 @@ try:
     # boşta: akış yok, graf 3 sn sonra kapanır; işlemci ölç
     dogru("akış bitince oynatıcı kapandı", bekle(lambda d: not d["yayin"]["caliyor"], 6))
     TEL.close()  # telefon "çıkarıldı": ses.exe 200 ms'de bir boşa dener
-    import ctypes
     from ctypes import wintypes
     k32 = ctypes.windll.kernel32
     h = k32.OpenProcess(0x1000, False, p.pid)

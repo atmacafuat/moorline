@@ -12,7 +12,7 @@ sealed class Bt
     public readonly Dictionary<string, string> Cihazlar = new();
     DeviceWatcher izci;
     AudioPlaybackConnection bag;
-    Timer yeniden;
+    System.Threading.Timer yeniden;
     public string Secili = "";
     public bool Oto = true;           // kendiliğinden bağlanma: seçili cihaz görünür olunca / kopunca yeniden aç
     string hatirla = "";              // Oto: kullanıcı kesmediyse beklenen cihaz
@@ -77,16 +77,17 @@ sealed class Bt
             bag = b;
             await b.StartAsync();
             var r = await b.OpenAsync();
+            if (b != bag) { b.Dispose(); return; }   // beklerken kesildi (X): açılan bağlantıyı bırak
             if (r.Status == AudioPlaybackConnectionOpenResultStatus.Success) { Asama = "bagli"; Hata = ""; yeniden?.Dispose(); yeniden = null; }
             else { Asama = "bekliyor"; Hata = r.Status.ToString(); Planla(); }
         }
-        catch (Exception e) { Asama = "hata"; Hata = e.Message; Planla(); }
+        catch (Exception e) { if (Secili != "") { Asama = "hata"; Hata = e.Message; Planla(); } }
         finally { kilit.Release(); Degisti?.Invoke(); }
     }
 
     void Planla()   // kendiliğinden yeniden bağlanma: 5 sn'de bir (tek zamanlayıcı)
     {
         if (Secili == "" || !Oto) return;
-        yeniden ??= new Timer(_ => _ = Ac(), null, 5000, 5000);
+        yeniden ??= new System.Threading.Timer(_ => _ = Ac(), null, 5000, 5000);
     }
 }

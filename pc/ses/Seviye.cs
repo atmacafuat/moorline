@@ -3,9 +3,11 @@ using System.Runtime.InteropServices;
 namespace Ses;
 
 /// <summary>
-/// Yalnız bu sürecin (ses.exe) kendi Windows ses oturumlarına seviye/sessiz/denge: varsayılan çıkıştaki oturumlar
-/// taranır, PID'i bizimki OLMAYANLARA hiç dokunulmaz; uç nokta/ana ses seviyesi hiç değişmez. Bluetooth yolu için
-/// (yayın yolunda AudioGraph kazancı ve örnek dengesi var). Dönüş: dokunulan oturum sayısı (0 = oturum bizde değil).
+/// Bluetooth sesinin oturumuna seviye/sessiz/denge. AudioPlaybackConnection'ın sesi Windows ses servisinin (Audiosrv,
+/// svchost) oturumunda çalar; varsayılan çıkıştaki oturumlardan yalnız PID'i Audiosrv'ninki (ya da bizimki) olan ve
+/// "sistem sesleri" OLMAYANLARA dokunulur. Başka uygulama oturumu ve uç nokta/ana ses seviyesi hiç değişmez.
+/// (Yayın yolunda AudioGraph kazancı ve örnek dengesi var.) Dönüş: dokunulan oturum sayısı (0 = BT oturumu bulunamadı).
+/// ponytail: yalnız varsayılan çıkış taranır; BT sesi başka çıkışa yönlenirse tüm etkin çıkışları tara.
 /// </summary>
 static class Seviye
 {
@@ -47,6 +49,25 @@ static class Seviye
         int SetGroupingParam(ref Guid g, IntPtr c); int RegisterAudioSessionNotification(IntPtr n);
         int UnregisterAudioSessionNotification(IntPtr n); int GetSessionIdentifier(out IntPtr s);
         int GetSessionInstanceIdentifier(out IntPtr s); int GetProcessId(out uint pid);
+        [PreserveSig] int IsSystemSoundsSession();   // S_OK (0) = sistem sesleri
+    }
+
+    [DllImport("advapi32", CharSet = CharSet.Unicode)] static extern IntPtr OpenSCManagerW(string m, string d, uint a);
+    [DllImport("advapi32", CharSet = CharSet.Unicode)] static extern IntPtr OpenServiceW(IntPtr sc, string ad, uint a);
+    [DllImport("advapi32")] static extern bool QueryServiceStatusEx(IntPtr s, int lvl, uint[] buf, int n, out int gerek);
+    [DllImport("advapi32")] static extern bool CloseServiceHandle(IntPtr h);
+
+    /// <summary>Audiosrv'nin PID'i (SERVICE_STATUS_PROCESS.dwProcessId, 8. alan); bulunamazsa 0.</summary>
+    static uint ServisPid()
+    {
+        IntPtr sc = OpenSCManagerW(null, null, 1), sv = IntPtr.Zero;   // SC_MANAGER_CONNECT
+        try
+        {
+            if (sc == IntPtr.Zero || (sv = OpenServiceW(sc, "Audiosrv", 4)) == IntPtr.Zero) return 0;   // SERVICE_QUERY_STATUS
+            var b = new uint[9];
+            return QueryServiceStatusEx(sv, 0, b, 36, out _) ? b[7] : 0;
+        }
+        finally { if (sv != IntPtr.Zero) CloseServiceHandle(sv); if (sc != IntPtr.Zero) CloseServiceHandle(sc); }
     }
 
     [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -74,11 +95,11 @@ static class Seviye
             dev.Activate(ref iid, 23, IntPtr.Zero, out var o);
             ((IAudioSessionManager2)o).GetSessionEnumerator(out var e);
             e.GetCount(out int n);
-            uint ben = (uint)Environment.ProcessId; int say = 0;
+            uint ben = (uint)Environment.ProcessId, srv = ServisPid(); int say = 0;
             for (int i = 0; i < n; i++)
             {
                 e.GetSession(i, out var c);
-                if (c.GetProcessId(out uint pid) == 0 && pid == ben && c is ISimpleAudioVolume sv)
+                if (c.GetProcessId(out uint pid) == 0 && (pid == ben || (srv != 0 && pid == srv)) && c.IsSystemSoundsSession() != 0 && c is ISimpleAudioVolume sv)
                 {
                     sv.SetMasterVolume(v, IntPtr.Zero); sv.SetMute(sessiz ? 1 : 0, IntPtr.Zero); say++;
                     if (c is IChannelAudioVolume ch && ch.GetChannelCount(out uint k) == 0 && k == 2)

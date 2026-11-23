@@ -10,9 +10,11 @@ namespace Ses;
 /// ses.exe --headless: pencere yok, stdin/stdout satır başına JSON (Flux/Odak kalıbı).
 /// giriş: {"komut":"yol","yol":"kapali|bt|yayin"} {"komut":"bt_liste"} {"komut":"bt_baglan","id":..} {"komut":"bt_kes"}
 ///        {"komut":"bt_oto","v":bool} {"komut":"seviye","v":0..1} {"komut":"sessiz","v":bool} {"komut":"denge","v":-1..1}
-///        {"komut":"tampon","ms":10..200} {"komut":"kisayol","v":bool} {"komut":"cik"}; stdin EOF = cik.
-/// Yalnız Conch'un kendi sesi değişir: başka uygulama, uç nokta ya da ana ses seviyesine dokunulmaz.
-/// çıkış: {"tur":"merhaba","surum":1} ; değişince / akış varken 2/sn {"tur":"durum",..} ; {"tur":"olay","ad":"bt_liste",..} ;
+///        {"komut":"tampon","ms":10..200} {"komut":"kisayol","v":bool,"mod":"ctrl+alt|.."} {"komut":"medya_tus","v":bool}
+///        {"komut":"medya","eylem":"oynat|gec|geri"} {"komut":"mini_png","yol":..,"baslik":..,"alt":..,"glif":..,"seviye":..}
+///        {"komut":"cik"}; stdin EOF = cik.
+/// Yalnız Conch'un sesi (yayın: kendi grafı; BT: Audiosrv'deki BT oturumu) değişir: başka uygulama, uç nokta ya da ana ses seviyesine dokunulmaz.
+/// çıkış: {"tur":"merhaba","surum":1} ; değişince / akış varken 2/sn {"tur":"durum",..} ; {"tur":"olay","ad":"bt_liste"|"kapak",..} ;
 ///        {"tur":"hata","mesaj":..}. Kapalıyken hiçbir iş parçacığı uyanmaz (olay beklemesi).
 /// </summary>
 static class Program
@@ -22,6 +24,10 @@ static class Program
     static Oynatici oy;
     static Yayin yayin;
     static Bt bt;
+    static readonly Medya medya = new();
+    static bool kisaAcik, medyaTus = true;
+    static string kisaMod = Kisayol.MODLAR[0];
+    const string AUMID = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe";   // goz.py windows_bildirim ile aynı
     static string yol = "kapali";
     static float seviye = 1;
     static bool sessiz;
@@ -45,8 +51,10 @@ static class Program
         bt = new Bt();
         yayin.Degisti += () => uyar.Set();
         bt.Degisti += () => uyar.Set();
+        medya.Degisti += () => uyar.Set();
         Yaz(new { tur = "merhaba", surum = 1 });
-        Kisayol.Ayarla(Environment.GetEnvironmentVariable("SES_KISAYOL") != "0", Kisa);
+        kisaAcik = Environment.GetEnvironmentVariable("SES_KISAYOL") != "0";
+        Kisayol.Ayarla(kisaAcik, kisaMod, Kisa);
         new Thread(DurumDongu) { IsBackground = true, Name = "ses-durum" }.Start();
 
         var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
@@ -59,7 +67,7 @@ static class Program
             uyar.Set();
         }
         Yolu("kapali");
-        Kisayol.Ayarla(false, null);
+        Kisayol.Bitir();
         cikis.CompleteAdding();
         yazici.Join(1000);
         return 0;
@@ -83,7 +91,15 @@ static class Program
             case "sessiz": sessiz = (bool?)j["v"] ?? false; Uygula(); break;
             case "denge": denge = Math.Clamp((float?)j["v"] ?? 0, -1, 1); Uygula(); break;
             case "bt_oto": bt.Oto = (bool?)j["v"] ?? true; break;
-            case "kisayol": Kisayol.Ayarla((bool?)j["v"] ?? true, Kisa); break;
+            case "kisayol":
+                kisaAcik = (bool?)j["v"] ?? true;
+                if (j["mod"] is JsonValue m && Kisayol.MODLAR.Contains((string)m)) kisaMod = (string)m;
+                Kisayol.Ayarla(kisaAcik, kisaMod, Kisa); break;
+            case "medya_tus": medyaTus = (bool?)j["v"] ?? true; break;   // DurumDongu uygular
+            case "medya": if (!medya.Eylem((string)j["eylem"])) Hata("medya: oturum yok"); break;
+            case "mini_png":
+                Mini.Png((string)j["yol"], new Mini.Icerik((string)j["baslik"], (string)j["alt"], null, (string)j["glif"] ?? Mini.OYNAT, (float?)j["seviye"] ?? -1));
+                Yaz(new { tur = "olay", ad = "mini_png", yol = (string)j["yol"] }); break;
             case "tampon": oy.HedefMs = Math.Clamp((int?)j["ms"] ?? 40, 10, 200); break;
             case "cik": return false;
             default: Hata("bilinmeyen komut: " + k); break;
@@ -95,10 +111,15 @@ static class Program
     {
         if (y is not ("kapali" or "bt" or "yayin")) { Hata("yol: kapali|bt|yayin"); return; }
         if (y == yol) return;
-        if (yol == "bt") { bt.Birak(); Seviye.Uygula(1, false, 1, 1); }   // kendi oturumumuzu nötre al (AudioGraph kazancı ayrı)
+        if (yol == "bt")
+        {
+            bt.Birak(); medya.Kapat(); Kisayol.Medya(false);
+            if (btSes > 0) Seviye.Uygula(1, false, 1, 1);   // BT oturumunu nötre al (yalnız dokunduysak)
+            btSes = 0;
+        }   // kendi oturumumuzu nötre al (AudioGraph kazancı ayrı)
         if (yol == "yayin") { yayin.Kapat(); oy.Durdur(); }
         yol = y;
-        if (y == "bt") { try { bt.Izle(); } catch (Exception e) { Hata("bt: " + e.Message); } }
+        if (y == "bt") { try { bt.Izle(); } catch (Exception e) { Hata("bt: " + e.Message); } medya.Ac(); }
         if (y == "yayin") yayin.Ac();
     }
 
@@ -109,19 +130,44 @@ static class Program
         if (yol == "bt") btSes = Seviye.Uygula(seviye, sessiz, oy.SolK, oy.SagK);
     }
 
-    static void Kisa(int id)   // kısayol iş parçacığından
+    static void Kisa(int id)   // kısayol (iş havuzundan): 1-3 Conch seviye/sessiz, 11-13 medya tuşları → telefon
     {
+        if (id >= 11)
+        {
+            string e = id == 12 ? "gec" : id == 13 ? "geri" : "oynat";
+            string glif = id == 12 ? Mini.SONRAKI : id == 13 ? Mini.ONCEKI : medya.Caliyor ? Mini.DURAKLAT : Mini.OYNAT;
+            if (medya.Eylem(e)) Kisayol.Goster(new Mini.Icerik(Ad(medya.Baslik, "Conch"), medya.Sanatci, medya.Kapak, glif));
+            return;
+        }
         kisaNo++;
         if (id == 1) sessiz = !sessiz;
         else seviye = Math.Clamp(MathF.Round((seviye + (id == 2 ? 0.05f : -0.05f)) * 20) / 20, 0, 1);
         if (id != 1 && sessiz) sessiz = false;
         Uygula(); uyar.Set();
+        Kisayol.Goster(new Mini.Icerik(Ad(medya.Baslik, "Conch"), sessiz ? "" : $"{Math.Round(seviye * 100)}", medya.Kapak,
+                                       sessiz ? Mini.SUS : Mini.SES, sessiz ? 0 : seviye));
+    }
+
+    static string Ad(string a, string b) => string.IsNullOrEmpty(a) ? b : a;
+
+    static void Bildir(string m)   // sessiz Windows bildirimi; aynı etiket öncekinin yerine geçer
+    {
+        try
+        {
+            var x = new Windows.Data.Xml.Dom.XmlDocument();
+            x.LoadXml("<toast><visual><binding template=\"ToastGeneric\"><text>Conch</text><text>" + System.Security.SecurityElement.Escape(m) +
+                      "</text></binding></visual><audio silent=\"true\"/></toast>");
+            Windows.UI.Notifications.ToastNotificationManager.CreateToastNotifier(AUMID)
+                .Show(new Windows.UI.Notifications.ToastNotification(x) { Tag = "conch", ExpirationTime = DateTimeOffset.Now.AddMinutes(1) });
+        }
+        catch { }
     }
 
     static void DurumDongu()
     {
         string son = "";
-        string btSon = "";
+        string btSon = "", btAsama = "kapali", btAd = "";
+        int kapakSon = 0;
         var sw = Stopwatch.StartNew();
         TimeSpan cpu0 = Process.GetCurrentProcess().TotalProcessorTime; long t0 = 0; double cpu = 0;
         while (!cikis.IsAddingCompleted)
@@ -137,6 +183,21 @@ static class Program
             else if (oy.Caliyor) { if (bitti == 0) bitti = sw.ElapsedMilliseconds; else if (sw.ElapsedMilliseconds - bitti > 3000) oy.Durdur(); }
             if (yol == "bt" && bt.Asama == "bagli" && btSon != bt.Secili) { btSon = bt.Secili; btSes = Seviye.Uygula(seviye, sessiz, oy.SolK, oy.SagK); }
             if (bt.Asama != "bagli") btSon = "";
+            else if (yol == "bt" && btSes == 0) btSes = Seviye.Uygula(seviye, sessiz, oy.SolK, oy.SagK);   // BT oturumu ses başlayınca belirir: yeniden dene
+            // bağlandı / koptu: medya oturumu eşleşmesi + sessiz bildirim (kullanıcı X ile kestiyse bildirim yok)
+            string ba = yol == "bt" ? bt.Asama : "kapali";
+            if (ba != btAsama && (ba == "bagli" || btAsama == "bagli"))
+            {
+                if (ba == "bagli") { lock (bt.Cihazlar) btAd = bt.Cihazlar.GetValueOrDefault(bt.Secili, ""); medya.Bt(btAd); Bildir(Ad(btAd, "Telefon") + " bağlandı"); }
+                else { medya.Bt(null); if (bt.Secili != "") Bildir(Ad(btAd, "Telefon") + " koptu"); }
+            }
+            btAsama = ba;
+            Kisayol.Medya(medyaTus && yol == "bt" && medya.Destek);
+            if (medya.KapakNo != kapakSon)
+            {
+                kapakSon = medya.KapakNo; var k = medya.Kapak;
+                Yaz(new { tur = "olay", ad = "kapak", no = kapakSon, tip = medya.KapakTip, veri = k == null ? "" : Convert.ToBase64String(k) });
+            }
 
             long t = sw.ElapsedMilliseconds;
             if (t - t0 >= 2000)
@@ -159,11 +220,13 @@ static class Program
                         dusen = oy.Dusen, bosalma = oy.Bosalma, paket = yayin.Paket, oran = Math.Round(oy.Oran, 5),
                         hata = yayin.Hata != "" ? yayin.Hata : oy.Hata,
                     },
+                    medya = new { destek = medya.Destek, tus = medyaTus, baslik = medya.Baslik, sanatci = medya.Sanatci, caliyor = medya.Caliyor,
+                                  kaynak = medya.Kaynak, kaynaklar = medya.Kaynaklar, kapak_no = medya.KapakNo },
                     cpu = Math.Round(cpu, 2), gc = GC.CollectionCount(0),
                 });
             if (d != son) { son = d; try { cikis.TryAdd(d); } catch { } }
             bool canli = akis || oy.Caliyor || bt.Asama == "bekliyor";
-            uyar.WaitOne(canli ? 500 : Timeout.Infinite);
+            uyar.WaitOne(canli ? 500 : yol == "bt" && bt.Asama == "bagli" && btSes == 0 ? 3000 : Timeout.Infinite);
         }
     }
 }
