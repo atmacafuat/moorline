@@ -1,0 +1,144 @@
+Göz arayüz testi 2026-11-23 14:44 (Playwright, sahte API)
+Özellik maddeleri: 0 GEÇTİ / 46 KALDI (toplam 46)
+Duman turu: 0 GEÇTİ / 40 KALDI (toplam 40)
+
+== Maddeler ==
+[KALDI] Göz seçicisi (Bugün/İncelemeler/Profil/İşler) + eski sekme adları + ray sayfaları + ayar kaydı
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Sayaçlar: Tümü çipi, İşler, Sırada
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Başlık: durum satırı, telefon rozeti (iPhone + 'önce'), API anahtarı ≤3 gün uyarısı, veri tasarrufu
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] API hatası senaryosu: üst şerit uyarısı + tam ekran durum + Ayarlar düğmesi
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=apihata
+[KALDI] Göz kapalı/aç anahtarı + 'Göz kapalı' ekranı + Aç düğmesi
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Link kutusu: geçersiz link uyarısı (ve API çağrılmaz)
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Link kutusu: geçerli link sahte sıraya girer, kutu boşalır, tik geri bildirimi
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Link kutusu: aynı link ikinci kez → 'Zaten sırada' bildirimi
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Link kutusu: incelenmiş link → 'Zaten incelendi' + Aç eylemi detay açar
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Link kutusu: Ctrl+V (kutuda), sayfada Ctrl+V, sağ tık yapıştır, sürükle-bırak
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Kart: tıkla → detay (başlık, bölümler, kapat), ←/→ gezinme, Esc, Enter/Boşluk ile açma
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Detay paneli: açılınca odak panelde, kart seçili, ızgara daralır; sekme değişince kapanır; Esc odağı karta döndürür
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Geri bildirim düğmeleri (kartta ve detayda): aç-kapa + API
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Arama (Ctrl+F odaklar, süzer, temizle düğmesi)
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Etiket filtresi (sayılı şerit): seç / kaldır, sayı eşleşir
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Etiket şeridi tekerlekle yatay kayar (dar pencerede)
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Gizle (detay) → Gizlenenler filtresi → Göster
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Yeni filtresi (Yeni çipi, sayaç, kart noktası)
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Düzen: Gün (Bugün/Dün/tarih başlıkları) / Proje (proje başlıkları) / İşe yarar (başlıksız, puan sırası)
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Ctrl+tık çoklu seçim + seçim çubuğu (Görüldü/Gizle/Sil onaylı) + Esc
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Hata kartları: Yeniden dene → sıraya girer; Linki aç → disari; Kaldır
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=hata
+[KALDI] Parti kutusu (Bugün): tıkla → İncelemeler'de parti filtresi (Parti çipi, süzülmüş kartlar), çip ile kaldır
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=parti15
+[KALDI] Parti: canlı iken Duraklat / Hepsini iptal (onaylı) ve bildirim tostu
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uc
+[KALDI] Sırada (Bugün): işlenenler + adım şeridi, sayaç, iptal, öne al; Duraklat/Hepsini iptal başlıkta
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uc
+[KALDI] Dar pencerede (820) Bugün tek sütun: Sırada kartı görünür, link satırı eklenir
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Gönderilen (Bugün): bugünkü satırlar (satır → detay), durum çubuğu, Günlük aç/kapat/kopyala
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Kanallar (Profil): liste → kanal detayı (gönderiler, Görüldü) → gönderi detayı → geri
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Profil: toplam, hafta çubukları, örüntüler, kanallar, konular (→ İncelemeler süzgeci), Gönderilenler→detay, Haftalık özet Aç/Kapat
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] İşler: ekle, işaretle, düzenle (Enter / Esc), sil (çift tık onay), isler.md aç
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] İşler: 'inceleme' bağlantısı ilgili incelemeyi açar
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Ayarlar: dümen (modül etiketleri → sayfa), tema Sistem/Açık/Koyu (+API), Unut onayı, Aç düğmeleri, durum satırları
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Tema: açık sistem renk şemasında Sistem=açık
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Kapanış diyaloğu Helm.kapanisSor(3): Bitince / Şimdi / Vazgeç / Esc
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Detay: Soru sor (cevap eklenir, kutu boşalır, boş soru gitmez)
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Detay: hafif inceleme rozeti + Tam incele (arka uca gider, 'Sırada')
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Detay: İşe dönüştür (proje seç → metin düzenle → Ekle; Vazgeç)
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Detay: [m:ss] zaman düğmesi disari çağırır; zamanli() YouTube için ?t= üretir
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Detay: Kaynaklar alan adı listesi, metin linki → disari, Devamı/Daha az
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Detay eylemleri: Yeniden incele, Notu/Linki kopyala, not.md, Aç, Sil (satır içi onay)
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Yeni gelen kart: işlem bitince listeye düşer, Yeni noktası + sayaç, banyo animasyonu
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=bir
+[KALDI] Kalıcı kısayollar: Ctrl+F detay açıkken kapatıp aramaya gider
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] Uzun veri senaryosu: yatay taşma yok, kartlar ve detay açılır
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uzun
+[KALDI] Boş senaryo: 'Henüz inceleme yok' boş ekranı, Sıra boş, Kanal yok
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=bos
+[KALDI] Sıfır kare senaryosu: kart/detay/kanal açılır
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=sifirkare
+[KALDI] Kapalı senaryo: kapalı ekranı (Bugün ve İncelemeler), kartlar gizli, Profil açık
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=kapali
+[KALDI] prefers-reduced-motion: link ekle + detay + film şeridi hatasız
+        sebep: Error: Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uc
+
+== Duman turu (820x560 / 1440x900, koyu / açık; Göz görünümleri + sayfalar + detay, yatay taşma, tema) ==
+[KALDI] 820x560 dark x  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] 820x560 dark uc  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uc
+[KALDI] 820x560 dark hata  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=hata
+[KALDI] 820x560 dark kapali  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=kapali
+[KALDI] 820x560 dark apihata  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=apihata
+[KALDI] 820x560 dark uzun  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uzun
+[KALDI] 820x560 dark bos  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=bos
+[KALDI] 820x560 dark sifirkare  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=sifirkare
+[KALDI] 820x560 dark elli  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=elli
+[KALDI] 820x560 dark parti15  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=parti15
+[KALDI] 820x560 light x  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] 820x560 light uc  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uc
+[KALDI] 820x560 light hata  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=hata
+[KALDI] 820x560 light kapali  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=kapali
+[KALDI] 820x560 light apihata  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=apihata
+[KALDI] 820x560 light uzun  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uzun
+[KALDI] 820x560 light bos  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=bos
+[KALDI] 820x560 light sifirkare  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=sifirkare
+[KALDI] 820x560 light elli  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=elli
+[KALDI] 820x560 light parti15  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=parti15
+[KALDI] 1440x900 dark x  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] 1440x900 dark uc  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uc
+[KALDI] 1440x900 dark hata  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=hata
+[KALDI] 1440x900 dark kapali  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=kapali
+[KALDI] 1440x900 dark apihata  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=apihata
+[KALDI] 1440x900 dark uzun  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uzun
+[KALDI] 1440x900 dark bos  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=bos
+[KALDI] 1440x900 dark sifirkare  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=sifirkare
+[KALDI] 1440x900 dark elli  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=elli
+[KALDI] 1440x900 dark parti15  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=parti15
+[KALDI] 1440x900 light x  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=x
+[KALDI] 1440x900 light uc  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uc
+[KALDI] 1440x900 light hata  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=hata
+[KALDI] 1440x900 light kapali  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=kapali
+[KALDI] 1440x900 light apihata  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=apihata
+[KALDI] 1440x900 light uzun  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=uzun
+[KALDI] 1440x900 light bos  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=bos
+[KALDI] 1440x900 light sifirkare  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=sifirkare
+[KALDI] 1440x900 light elli  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=elli
+[KALDI] 1440x900 light parti15  -> Page.goto: net::ERR_FILE_NOT_FOUND at file:///C:/AI/Projeler/uygulamalar/moorline/arayuz.html?deneme=parti15
+
+== Sayfa hataları (pageerror / console error): 0 ==
+  yok
+
+Kaynak yüklenemedi (kare/resim 404, hata sayılmadı): 0

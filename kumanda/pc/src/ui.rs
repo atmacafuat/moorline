@@ -516,7 +516,7 @@ impl Ui {
         // eşleşme: artık Helm'den
         self.kutu(rt, dik(x0, y, en, 96.0), 16.0, BEYAZ, 1.0)?;
         self.etiket(rt, x0 + 18.0, y + 16.0, en - 36.0, "Telefon", "")?;
-        self.yazi(rt, "Helm ▸ Cihazlar", MONO, 26.0, 500, MUREKKEP, x0 + 18.0, y + 40.0, en - 36.0, 40.0, 0.0, false)?;
+        self.yazi(rt, "Moorline ▸ Cihazlar", MONO, 26.0, 500, MUREKKEP, x0 + 18.0, y + 40.0, en - 36.0, 40.0, 0.0, false)?;
         y += 96.0 + 16.0;
 
         // cihazlar

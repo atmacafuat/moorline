@@ -58,7 +58,7 @@ def pencereler(pid=None):
     return bul
 
 
-AD = ["Helm"]
+AD = ["Moorline"]
 
 
 def ana():

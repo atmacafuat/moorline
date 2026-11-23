@@ -110,7 +110,7 @@ Sizes are rough added/changed lines.
 There are no public users yet and PC + phone ship from the same repo, so a **hard cut-over** is cheapest:
 - PC protocol v2 refuses plaintext on 8787/8791 (TLS-only listener; a plain HTTP request fails the handshake) and Kumanda
   refuses unprovisioned devices with `401 {"hata":"cihaz"}`, which already sends the old app to its pairing screen.
-- New phone app shows "Update Helm on the PC" when the pin/TLS handshake fails with a non-TLS response.
+- New phone app shows "Update Moorline on the PC" when the pin/TLS handshake fails with a non-TLS response.
 - Existing `eslesme.txt` and `%APPDATA%\Kumanda\cihazlar` entries are deleted on first v2 start (re-pair once via QR).
 - If a softer path is ever needed: peek the first byte on 8787 (`0x16` = TLS) and serve legacy plaintext only while a
   "legacy phone" switch is on in Helm, default off, auto-off once a v2 device pairs. Not recommended.

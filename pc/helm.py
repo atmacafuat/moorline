@@ -27,7 +27,7 @@ TEK_AD = r"Local\moorline.goz" + ("" if goz.PORT == 8787 else f".{goz.PORT}")
 # küçük pencereler ve aktarımlar bitince süreç kapanır. Helm ikinci kez açılırsa ana pencere gelir, normal Helm olur.
 WAKE_KIP = "--wake" in sys.argv
 
-P: dict = {"ad": "Helm", "baslik": "Helm", "sayfa": "goz", "gorunur": True}  # pencere durumu
+P: dict = {"ad": "Moorline", "baslik": "Moorline", "sayfa": "goz", "gorunur": True}  # pencere durumu
 ARKA: dict = {}          # sayfa adı -> arka uç nesnesi
 TEPSI: dict = {}         # sistem tepsisi simgesi (yalnız tepsideyken görünür)
 KAPAT: dict = {"mod": None, "zorla": False}  # "bitince": sayfalar boşalınca kapanır
@@ -46,7 +46,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 # ---------- pencere ----------
 
 def pencere_bul() -> int:
-    """Başlığı 'Helm'/'Göz' (ya da 'Helm · 7/15') olan görünür pencere: eski sürüm Göz'ü de bulur."""
+    """Başlığı 'Moorline'/'Göz' (ya da 'Moorline · 7/15'; eski 'Helm') olan görünür pencere: eski sürüm Göz'ü de bulur."""
     from ctypes import wintypes
     u, bul = ctypes.windll.user32, []
 
@@ -54,7 +54,7 @@ def pencere_bul() -> int:
     def f(h, _):
         t = ctypes.create_unicode_buffer(64)
         u.GetWindowTextW(h, t, 64)
-        if t.value.split(" · ")[0] in ("Helm", "Göz") and u.IsWindowVisible(h):
+        if t.value.split(" · ")[0] in ("Moorline", "Helm", "Göz") and u.IsWindowVisible(h):
             bul.append(h)
         return True
 
@@ -517,14 +517,14 @@ class Kopru:
             setattr(self, ad, a)
 
 
-def main(ad: str = "Helm", sayfalar=SAYFALAR, kimlik: str = "moorline.helm"):
+def main(ad: str = "Moorline", sayfalar=SAYFALAR, kimlik: str = "moorline.helm"):
     import webview
     global SIMGE
     if kimlik == "moorline.goz":  # `pyw goz.py`: tek başına Göz kendi simgesiyle
         SIMGE = KOK / "goz.ico"
     if not tek_ornek():
         return
-    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(kimlik)  # görev çubuğunda Python değil Helm
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(kimlik)  # görev çubuğunda Python değil Moorline
     P.update(ad=ad, baslik=ad, kimlik=kimlik)
     ARKA.update(arka_uclar(sayfalar))
     kayitli = ayar_oku().get("sayfa")

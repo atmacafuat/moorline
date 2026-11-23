@@ -28,7 +28,7 @@ is replaced by this file. PC implementation: `pc/guven.py`, `pc/goz.py` (`Isleyi
 
 ### 3.1 QR payload
 
-The PC (Helm ▸ Göz ▸ Settings ▸ "Eşleştir") shows a QR code (byte mode, ECC level M) whose text is a URL:
+The PC (Moorline ▸ Göz ▸ Settings ▸ "Eşleştir") shows a QR code (byte mode, ECC level M) whose text is a URL:
 
 ```
 moorline://pair?v=2&h=<ip>[,<ip>...]&p=<port>&f=<pin>&s=<secret>&n=<pc name>
@@ -139,9 +139,9 @@ X-Imza:  hex( HMAC-SHA256( key, METHOD + "\n" + PATH + "\n" + X-Zaman + "\n" + X
 `eylemler` items: `{"id","ad","simge" (SF Symbol),"tur": "uygulama"|"guc","acik"?: bool,"one"?: true,"onay"?: true}`.
 **Only actions the device is permitted to run are listed.** `ses` is `null` without the `ses` permission.
 
-Permissions (`izinler`), all off for a new device, toggled only on the PC (Helm ▸ Göz ▸ Settings ▸ device):
+Permissions (`izinler`), all off for a new device, toggled only on the PC (Moorline ▸ Göz ▸ Settings ▸ device):
 `ses` (volume keys) · `kilitle` (lock) · `uyku` (sleep) · `guc` (restart + shutdown + cancel) · `uygulama:<id>` (one app).
-With no permissions the PC tab shows an empty state: "Enable actions on the PC (Helm ▸ Göz ▸ Settings)".
+With no permissions the PC tab shows an empty state: "Enable actions on the PC (Moorline ▸ Göz ▸ Settings)".
 
 ## 7. Errors
 

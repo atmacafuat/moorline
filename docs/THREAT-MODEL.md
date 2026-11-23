@@ -5,7 +5,7 @@ Status: audit of the code as of commit `3bf288f` (2026-11-23). Read-only review;
 
 ## 1. Scope and assets
 
-Moorline connects one iPhone app ("Helm", iOS target `Goz` + share extensions `GozPaylas`, `WakePaylas`) to one
+Moorline connects one iPhone app ("Moorline", iOS target `Goz` + share extensions `GozPaylas`, `WakePaylas`) to one
 Windows PC. PC side: `pc/` (Python + pywebview: Göz, Wake, Helm shell), `kumanda/` (Rust remote control core),
 `flux/` (.NET second display), `odak/` (.NET phone-as-webcam).
 

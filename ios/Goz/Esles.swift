@@ -195,7 +195,7 @@ struct EslesSayfasi: View {
 
     private var taraGorunumu: some View {
         let cerceve = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        let ipucu = Label("Helm › Göz › Ayarlar", systemImage: "desktopcomputer")
+        let ipucu = Label("Moorline › Göz › Ayarlar", systemImage: "desktopcomputer")
             .font(F.altKalin)
             .foregroundStyle(.white)
             .padding(.horizontal, 16)

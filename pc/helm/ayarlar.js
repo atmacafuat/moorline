@@ -106,7 +106,7 @@
     if (typeof kisiCiz === 'function') kisiCiz().catch(console.error);
     try {
       const a = await Helm.api('helm').ayarlar();
-      $('#a-surum').textContent = a.surum ? 'Helm ' + a.surum : '';
+      $('#a-surum').textContent = a.surum ? 'Moorline ' + a.surum : '';
       const b = a.bagimlilik || [];
       $('#a-bag').hidden = !b.length;
       $('#a-bagl').innerHTML = b.map(x => `<span class="gk${x.var ? '' : ' yok'}" title="${esc(x.kim)}"><span class="tk-y">${ic(x.var ? 'check' : 'x')}</span>${esc(x.ad)}<span class="mono">${esc(x.kim)}</span></span>`).join('');

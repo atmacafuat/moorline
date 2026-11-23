@@ -1249,7 +1249,7 @@ def parti_bitti(p: dict):
 
 
 def baslik_guncelle(p: dict | None):
-    """Pencere başlığında son partinin ilerlemesi ("Helm · 7/15"); tek öğede sayaç yok."""
+    """Pencere başlığında son partinin ilerlemesi ("Moorline · 7/15"); tek öğede sayaç yok."""
     s = p["say"] if p and not p["bitti"] else None
     KABUK.baslik(f"{s['hazir'] + s['tekrar'] + s['hata']}/{p['toplam']}" if s and p["toplam"] > 1 else "")
 

@@ -3,7 +3,7 @@
 Kurulum (bir kez; 1.0 yüklüyse önce kaldır):
 1. `chrome://extensions` (Edge: `edge://extensions`) aç, Geliştirici modunu aç.
 2. "Paketlenmemiş öğe yükle" > bu `tarayici` klasörünü seç.
-3. Helm ▸ Göz ▸ Ayarlar ▸ **Eklenti anahtarı** (panoya kopyalar) → eklenti menüsündeki kutuya yapıştır, Kaydet.
+3. Moorline ▸ Göz ▸ Ayarlar ▸ **Eklenti anahtarı** (panoya kopyalar) → eklenti menüsündeki kutuya yapıştır, Kaydet.
    Göz yerel ucu `127.0.0.1:8788` yalnız bu anahtarla yanıt verir (başka uygulama ya da web sayfası gönderemez).
 
 Kullanım:
