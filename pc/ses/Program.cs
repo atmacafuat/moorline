@@ -182,7 +182,7 @@ static class Program
             if (akis) bitti = 0;
             else if (oy.Caliyor) { if (bitti == 0) bitti = sw.ElapsedMilliseconds; else if (sw.ElapsedMilliseconds - bitti > 3000) oy.Durdur(); }
             if (yol == "bt" && bt.Asama == "bagli" && btSon != bt.Secili) { btSon = bt.Secili; btSes = Seviye.Uygula(seviye, sessiz, oy.SolK, oy.SagK); }
-            if (bt.Asama != "bagli") btSon = "";
+            if (bt.Asama != "bagli") { btSon = ""; btSes = 0; }
             else if (yol == "bt" && btSes == 0) btSes = Seviye.Uygula(seviye, sessiz, oy.SolK, oy.SagK);   // BT oturumu ses başlayınca belirir: yeniden dene
             // bağlandı / koptu: medya oturumu eşleşmesi + sessiz bildirim (kullanıcı X ile kestiyse bildirim yok)
             string ba = yol == "bt" ? bt.Asama : "kapali";

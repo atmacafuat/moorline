@@ -1,6 +1,7 @@
 /* Conch sayfası (telefon sesi PC'de). Arka uç: helm/ses.py → Helm.api('ses').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
    Üst sıra: kabuk sahnesi (koyu kart: kabuk + halkalar + dalga + durum çipi) ve iki büyük yol kartı (Bluetooth / Yayın).
-   Alt sıra: Ses kutusu (sessiz, seviye, denge, kısayollar) + yola göre Bluetooth cihazları ya da yayın tamponu.
+   Alt sıra: Ses kutusu (sessiz, seviye, denge, kısayollar; çakışınca boştaki birleşim önerisi) + yola göre Bluetooth
+   (şimdi çalan + oynat/geç/geri, medya tuşları ve kendiliğinden bağlan anahtarları, cihazlar) ya da yayın tamponu.
    Hareket (data-an): bagliyor → kabuktan dışa halka; bagli → kırmızı öz; akiyor → dalga (yalnız yayın paketleri artarken,
    genlik paket hızı × tampon doluluğu × çıkış seviyesi; veri yoksa düz çizgi, rAF durur); kopuk → halka bir kez toplanır.
    Görünmezken çağrı ve kare yok; görünürken Conch açıksa saniyede 1 yoklama. */
@@ -18,7 +19,15 @@
     ses: SV('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'),
     sus: SV('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
     tel: SV('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M11 18.5h2"/>'),
-    oto: SV('<path d="M20 11a8 8 0 0 0-14.6-4.5M4 13a8 8 0 0 0 14.6 4.5"/><path d="M5 3v4h4M19 21v-4h-4"/>'),
+    // kendiliğinden bağlan: mıknatıs (yenile okları ile karışmasın)
+    oto: SV('<path d="M6 3.5h4v8a2 2 0 0 0 4 0v-8h4v8a6 6 0 0 1-12 0z"/><path d="M6 7.5h4M14 7.5h4"/>'),
+    medyatus: SV('<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M8 9.5v5l4-2.5zM14.5 9.5v5M16.5 9.5v5"/>'),
+    geri: SV('<path d="M17.5 6v12l-8.5-6z"/><path d="M6.5 6v12"/>'),
+    gec: SV('<path d="M6.5 6v12l8.5-6z"/><path d="M17.5 6v12"/>'),
+    oynat: SV('<path d="M8 5.5v13l10.5-6.5z"/>'),
+    durdur: SV('<path d="M8.5 5.5v13M15.5 5.5v13"/>'),
+    nota: SV('<path d="M9 18V5.5l10-2v12.5"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'),
+    degis: SV('<path d="M4 8h13l-3-3M20 16H7l3 3"/>'),
     kes: SV('<path d="M6 6l12 12M18 6L6 18"/>'),
     esle: SV('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 'ic esle'),
     klavye: SV('<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"/>'),
@@ -28,7 +37,9 @@
       <path class="kab" d="${KABUK}"/><circle class="oz" cx="13.42" cy="13.96" r="1.05"/></svg>`;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const sakla = (k, v) => { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch { v = null; } return v; };
-  let kok, $, $$, gor = false, zam = null, d = null, surukle = false, an = '', topla = 0;
+  let kok, $, $$, gor = false, zam = null, d = null, surukle = false, an = '', topla = 0, kapakNo = 0;
+  const TUS = { ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', win: 'Win' };
+  const modKbd = m => (m || 'ctrl+alt').split('+').map(x => `<kbd>${TUS[x] || esc(x)}</kbd>`).join('');
   let pk = { n: 0, t: 0, max: 1, a: 0 };   // paket sayacı → akış oranı (yalnız yayın)
   const api = () => Helm.api(AD);
 
@@ -48,14 +59,18 @@
         <button class="cn-yol" data-v="yayin" role="radio">${I.yayin}<b class="serif">Yayın</b><small class="mono" data-alt="yayin"></small></button>
       </div>
       <section class="kutu cn-ses" data-g>
-        <div class="sat"><button class="hapd yuv sus" aria-label="Sessiz">${I.ses}</button>
+        <div class="sat"><button class="hapd yuv sus" aria-label="Sessiz" title="Sessiz">${I.ses}</button>
           <input class="sv" type="range" min="0" max="100" step="1" aria-label="Seviye"><span class="mono svd"></span></div>
         <div class="sat"><b class="lr">L</b><input class="dg" type="range" min="-100" max="100" step="5" aria-label="Denge"><b class="lr">R</b><span class="mono dgd"></span></div>
-        <div class="sat kis"><span class="ikon">${I.klavye}</span><span class="tuslar"><kbd>Ctrl</kbd><kbd>Alt</kbd><i class="ara"></i><kbd data-k="sessiz">M</kbd><kbd data-k="artir">↑</kbd><kbd data-k="azalt">↓</kbd></span>
-          <button class="anh" role="switch" data-sw="kisayol" aria-label="Kısayollar"></button></div>
+        <div class="sat kis"><span class="ikon" title="Kısayollar">${I.klavye}</span><span class="tuslar"><span class="mod"></span><i class="ara"></i><kbd data-k="sessiz">M</kbd><kbd data-k="artir">↑</kbd><kbd data-k="azalt">↓</kbd>
+          <button class="oneri" hidden></button></span>
+          <button class="anh" role="switch" data-sw="kisayol" aria-label="Kısayollar" title="Kısayollar"></button></div>
       </section>
       <section class="kutu cn-bt" data-g>
-        <div class="kb">${I.tel}<span class="sagda">${I.oto}<button class="anh" role="switch" data-sw="oto" aria-label="Kendiliğinden bağlan"></button></span></div>
+        <div class="kb">${I.tel}<span class="sagda"><span class="anahtar" title="Medya tuşları telefona">${I.medyatus}<button class="anh" role="switch" data-sw="medya_tus" aria-label="Medya tuşları telefona"></button></span>
+          <span class="anahtar" title="Kendiliğinden bağlan">${I.oto}<button class="anh" role="switch" data-sw="oto" aria-label="Kendiliğinden bağlan"></button></span></span></div>
+        <div class="cn-calan" hidden><span class="kapak">${I.nota}<img alt=""></span><span class="metin"><span class="m1"></span><span class="m2"></span></span>
+          <span class="dug"><button class="hapd yuv" data-m="geri" aria-label="Önceki" title="Önceki">${I.geri}</button><button class="hapd yuv buyuk" data-m="oynat" aria-label="Oynat / durdur" title="Oynat / durdur">${I.oynat}</button><button class="hapd yuv" data-m="gec" aria-label="Sonraki" title="Sonraki">${I.gec}</button></span></div>
         <div class="grup liste"></div>
       </section>
       <section class="kutu cn-yayin" data-g>
@@ -75,6 +90,8 @@
     dg.onchange = () => { surukle = false; gonder(() => api().ayar({ denge: dg.value / 100 })); };
     dg.ondblclick = () => { dg.value = 0; dg.onchange(); };
     $$('[data-sw]').forEach(b => b.onclick = () => gonder(() => api().ayar({ [b.dataset.sw]: !b.classList.contains('on') })));
+    $('.oneri').onclick = () => gonder(() => api().ayar({ kisayol_mod: $('.oneri').dataset.v }));
+    $$('.cn-calan [data-m]').forEach(b => b.onclick = () => gonder(() => api().medya(b.dataset.m)));
     $('.liste').onclick = e => {
       const r = e.target.closest('[data-id]'); if (!r) return;
       gonder(() => e.target.closest('.kes') ? api().bt_kes() : api().bt_baglan(r.dataset.id));
@@ -147,13 +164,34 @@
     $$('.cn-ses input,.cn-ses .sus').forEach(e => e.disabled = etkisiz);
     $$('[data-sw]').forEach(e => { const on = !!a[e.dataset.sw]; e.classList.toggle('on', on); e.setAttribute('aria-checked', on); });
     const k = s.kisayol || {};
-    $$('.tuslar kbd').forEach(e => { const z = !!(k.acik && k[e.dataset.k] === false); e.classList.toggle('cakisma', z); e.title = z ? 'Başka uygulamada' : ''; });
+    const mod = k.mod || a.kisayol_mod || 'ctrl+alt', mk = $('.tuslar .mod');
+    if (mk.dataset.v !== mod) { mk.dataset.v = mod; mk.innerHTML = modKbd(mod); }
+    $$('.tuslar kbd[data-k]').forEach(e => { const z = !!(k.acik && k[e.dataset.k] === false); e.classList.toggle('cakisma', z); e.title = z ? 'Başka uygulamada' : ''; });
+    const on = $('.oneri'), ov = k.acik && k.oneri ? k.oneri : '';
+    on.hidden = !ov;
+    if (ov && on.dataset.v !== ov) { on.dataset.v = ov; on.innerHTML = I.degis + modKbd(ov); on.title = 'Boştaki birleşime geç'; on.setAttribute('aria-label', on.title); }
+    // şimdi çalan (BT bağlı; Windows telefonun medya oturumunu gösteriyorsa)
+    const m = s.medya || {}, cal = $('.cn-calan'), btb = a.yol === 'bt' && b.asama === 'bagli';
+    cal.hidden = !btb;
+    cal.classList.toggle('yok', !m.destek);
+    cal.title = m.destek ? '' : 'Telefon medyası görünmüyor';
+    cal.querySelector('.m1').textContent = m.destek ? m.baslik || '—' : '—';
+    cal.querySelector('.m2').textContent = m.destek ? m.sanatci || '' : '';
+    $$('.cn-calan [data-m]').forEach(e => e.disabled = !m.destek);
+    const oy = cal.querySelector('[data-m=oynat]'), dur = !!m.caliyor;
+    if (oy.dataset.c !== String(dur)) { oy.dataset.c = dur; oy.innerHTML = dur ? I.durdur : I.oynat; }
+    if (btb && m.destek && m.kapak_no !== kapakNo) {
+      kapakNo = m.kapak_no;
+      api().kapak().then(r => { const im = cal.querySelector('img'); if (r?.url) im.src = r.url; else im.removeAttribute('src'); cal.classList.toggle('kapakli', !!r?.url); }).catch(() => {});
+    }
+    if (!m.destek) cal.classList.remove('kapakli');
     // bluetooth
     const l = b.cihazlar || [];
     $('.liste').innerHTML = l.length ? l.map(c => {
       const bu = c.id === b.id || c.id === a.bt_id, as = bu ? b.asama : '';
-      return `<button class="satir" data-id="${esc(c.id)}" data-a="${as || ''}"><span class="ikon">${I.tel}</span><span class="metin"><span class="m1">${esc(c.ad)}</span></span>
-        <i class="nk"></i>${as === 'bagli' || as === 'bekliyor' ? `<span class="hapd yuv kes" aria-label="Kes">${I.kes}</span>` : ''}</button>`;
+      const kes = as === 'bagli' || as === 'bekliyor';
+      return `<button class="satir" data-id="${esc(c.id)}" data-a="${as || ''}" title="${kes ? 'Bağlı' : 'Bağlan'}"><span class="ikon">${I.tel}</span><span class="metin"><span class="m1">${esc(c.ad)}</span></span>
+        <i class="nk"></i>${kes ? `<span class="hapd yuv kes" aria-label="Kes" title="Kes">${I.kes}</span>` : ''}</button>`;
     }).join('') : `<div class="bosd">${I.tel}</div>`;
     // yayın
     const canli = !!y.link, hd = y.hedef_ms || a.tampon || 40;

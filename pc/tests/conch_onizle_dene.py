@@ -3,7 +3,8 @@
   py -3.11 pc/tests/conch_onizle_dene.py [cikti]    varsayılan geçici klasör
 
 arayuz.html headless Chromium'da, pywebview köprüsü sahte; ses.durum() Python'daki sahte durumu döner (yayında paket
-sayacı gerçek zamanla 100/sn artar). Durumlar: kapalı, bağlanıyor, akıyor, kopuk, bt — koyu ve açık; akıyor için 6 kare.
+sayacı gerçek zamanla 100/sn artar). Durumlar: kapalı, bağlanıyor, akıyor, kopuk, bt — koyu ve açık; akıyor için 6 kare. BT: şimdi çalan (kapaklı) ve
+telefon medyası yok (sönük, düğmeler kapalı); kısayol çakışmasında öneri düğmesi; simgelerde ipucu; mıknatıs simgesi.
 Ayrıca: boştayken (bağlı, akış yok) rAF karesi yok; azaltılmış harekette halka/dalga döngüsü yok; sayfa hatası yok.
 """
 import copy, functools, http.server, sys, tempfile, threading, time
@@ -12,9 +13,13 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")
 GOZ = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="conch-ekran-"))
-AYAR = {"yol": "yayin", "bt_id": "", "oto": True, "seviye": .8, "sessiz": False, "denge": 0.0, "tampon": 40, "kisayol": True}
+AYAR = {"yol": "yayin", "bt_id": "", "oto": True, "seviye": .8, "sessiz": False, "denge": 0.0, "tampon": 40, "kisayol": True, "kisayol_mod": "ctrl+alt", "medya_tus": True}
 CIHAZ = [{"id": "bt-1", "ad": "iPhone"}, {"id": "bt-2", "ad": "iPad Air"}]
-KIS = {"acik": True, "sessiz": False, "artir": True, "azalt": True}   # Ctrl+Alt+M başka uygulamada
+KIS = {"acik": True, "mod": "ctrl+alt", "sessiz": False, "artir": True, "azalt": True, "oneri": "ctrl+alt+shift", "medya": True}   # Ctrl+Alt+M başka uygulamada
+KAPAK = ("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><defs><linearGradient id='g'>"
+         "<stop offset='0' stop-color='%23f0553a'/><stop offset='1' stop-color='%232b2f8f'/></linearGradient></defs><rect width='10' height='10' fill='url(%23g)'/></svg>")
+MEDYA = {"destek": True}   # bt durumunda telefon medyası var mı
+CAGRI = []
 T0 = time.time()
 
 
@@ -35,6 +40,8 @@ def durum():
         return {"ayar": a, "surec": False, "s": {}}
     s = {"tur": "durum", "kisayol": KIS, "bt": {"asama": "bagli" if ad == "bt" else "", "id": "bt-1" if ad == "bt" else "", "ad": CIHAZ[0]["ad"] if ad == "bt" else "",
                                                "ses_oturum": 1, "cihazlar": CIHAZ, "hata": ""},
+         "medya": {"destek": MEDYA["destek"], "tus": True, "baslik": "Gece Yarısı Treni — çok uzun bir şarkı adı kesilmeli" if MEDYA["destek"] else "",
+                   "sanatci": "Sanatçı Adı" if MEDYA["destek"] else "", "caliyor": True, "kaynak": "", "kaynaklar": [], "kapak_no": 1 if MEDYA["destek"] else 0},
          "yayin": yayin("usb" if ad in ("akiyor", "bagli") else "")}
     if ad == "bagli":
         s["yayin"]["paket"] = 5000   # bağlı ama paket artmıyor → akış yok
@@ -45,7 +52,10 @@ def kopru(ad, metod, args):
     if ad == "helm":
         return {"sayfalar": ["goz", "ses", "ayarlar"], "tema": "", "ad": "Moorline", "sayfa": "ses"} if metod == "sayfalar" else None
     if ad == "ses":
-        return durum() if metod in ("durum", "ayar", "yol", "bt_baglan", "bt_kes") else None
+        CAGRI.append((metod, args))
+        if metod == "kapak":
+            return {"no": 1, "url": KAPAK}
+        return durum() if metod in ("durum", "ayar", "yol", "bt_baglan", "bt_kes", "medya") else None
     return None
 
 
@@ -131,6 +141,22 @@ try:
             # Bluetooth: kart geçişi
             p.click('[data-sayfa="ses"] .cn-yol[data-v="bt"]'); DURUM["ad"] = "bt"; p.wait_for_timeout(1500); cek("bt")
             bak(f"Bluetooth yolu ({t})", p.get_attribute('[data-sayfa="ses"] .cn', "data-yol") == "bt")
+            S = '[data-sayfa="ses"] '
+            bak(f"şimdi çalan + kapak ({t})", p.evaluate(f"(()=>{{const c=document.querySelector('{S}.cn-calan');return !c.hidden && c.classList.contains('kapakli') && !c.querySelector('[data-m=gec]').disabled}})()"))
+            CAGRI.clear(); p.click(S + '.cn-calan [data-m="gec"]'); p.wait_for_timeout(200)
+            bak(f"geç düğmesi medya('gec') çağırır ({t})", ("medya", ["gec"]) in [(m, list(a)) for m, a in CAGRI])
+            bak(f"çakışmada öneri düğmesi ({t})", p.evaluate(f"(()=>{{const o=document.querySelector('{S}.oneri');return !o.hidden && o.querySelectorAll('kbd').length===3}})()"))
+            CAGRI.clear(); p.click(S + '.oneri'); p.wait_for_timeout(200)
+            bak(f"öneri tıklanınca kisayol_mod ayarı ({t})", any(m == "ayar" and a and a[0].get("kisayol_mod") == "ctrl+alt+shift" for m, a in CAGRI))
+            ipucu = p.evaluate(f"[...document.querySelectorAll('{S}.cn-bt .anahtar, {S}.cn-calan button, {S}.sus, {S}.liste .satir, {S}.liste .kes')].filter(e=>!e.title && !e.closest('[hidden]')).map(e=>e.className)")
+            bak(f"simgelerde ipucu ({t})", not ipucu, ipucu)
+            bak(f"kendiliğinden bağlan simgesi mıknatıs ({t})", p.evaluate(f"document.querySelector('{S}.cn-bt [title=\"Kendiliğinden bağlan\"] svg path').getAttribute('d').startsWith('M6 3.5h4v8')"))
+            p.locator(S + '.cn-bt').screenshot(path=str(OUT / f"conch-bt-calan-{t}.png"))
+            p.locator(S + '.cn-ses').screenshot(path=str(OUT / f"conch-kisayol-oneri-{t}.png"))
+            MEDYA["destek"] = False; p.wait_for_timeout(1400)
+            bak(f"telefon medyası yok: sönük + düğmeler kapalı ({t})", p.evaluate(f"(()=>{{const c=document.querySelector('{S}.cn-calan');return c.classList.contains('yok') && c.querySelector('[data-m=oynat]').disabled}})()"))
+            p.locator(S + '.cn-bt').screenshot(path=str(OUT / f"conch-bt-medyasiz-{t}.png"))
+            MEDYA["destek"] = True
             tasma = p.evaluate("document.querySelector('[data-sayfa=ses] .govde').scrollWidth - document.querySelector('[data-sayfa=ses] .govde').clientWidth")
             bak(f"yatay taşma yok ({t})", tasma <= 0, tasma)
             if t == "koyu":   # dar pencere
