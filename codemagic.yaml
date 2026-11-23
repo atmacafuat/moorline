@@ -17,6 +17,7 @@ definitions:
         -sdk iphoneos -configuration Release \
         -derivedDataPath build \
         CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+        ${MOORLINE_BUNDLE_PREFIX:+MOORLINE_BUNDLE_PREFIX=$MOORLINE_BUNDLE_PREFIX} \
         build 2>&1 | tee xcodebuild.log | grep -E "error:|\*\* BUILD" || { grep -E "error:" xcodebuild.log; exit 1; }
       grep -q "BUILD SUCCEEDED" xcodebuild.log
       rm -rf Payload Goz.ipa
