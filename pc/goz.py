@@ -392,7 +392,65 @@ def api_cagir(istemci, **kw):
 KREDI_YOK = [False]
 
 
-def codex_cagir(system=None, messages=(), tools=None, **_):
+GEMINI_MODEL = "gemini-flash-lite-latest"  # ücretsiz katmanda çalışan; tam Flash ve web araması kotası yok
+
+
+def codex_cagir(**kw):
+    """Codex; o düşerse (limit/ağ) GEMINI_API_KEY varsa Gemini Lite (web araması yok, daha zayıf)."""
+    try:
+        return _codex(**kw)
+    except Exception as e:
+        if not gemini_anahtari():
+            raise
+        kayit("Codex düştü, Gemini ile:", str(e)[:120])
+        return gemini_cagir(**kw)
+
+
+def gemini_anahtari() -> str:
+    k = os.environ.get("GEMINI_API_KEY", "")
+    if not k:
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as h:
+                k = winreg.QueryValueEx(h, "GEMINI_API_KEY")[0]
+        except OSError:
+            pass
+    return k.strip()
+
+
+def gemini_cagir(system=None, messages=(), **_):
+    """Gemini REST (stdlib); Anthropic yanıtı kılığında döner. Görseller inline_data."""
+    import urllib.request
+    from types import SimpleNamespace as NS
+    parca = []
+    for m in messages:
+        icerik = m["content"]
+        for b in [{"type": "text", "text": icerik}] if isinstance(icerik, str) else icerik:
+            if isinstance(b, dict) and b.get("type") == "text":
+                parca.append({"text": b["text"]})
+            elif isinstance(b, dict) and b.get("type") == "image":
+                parca.append({"inline_data": {"mime_type": b["source"]["media_type"], "data": b["source"]["data"]}})
+    govde = {"contents": [{"role": "user", "parts": parca}]}
+    if system:
+        govde["system_instruction"] = {"parts": [{"text": system if isinstance(system, str)
+                                                   else "\n".join(b.get("text", "") for b in system)}]}
+    istek = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+        data=json.dumps(govde).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": gemini_anahtari()})
+    try:
+        with urllib.request.urlopen(istek, timeout=180) as r:
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Gemini {e.code}: {e.read()[:200]!r}")
+    metin = "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"]).strip()
+    if not metin:
+        raise RuntimeError("Gemini boş yanıt")
+    API_DURUM["hata"] = ""
+    sifir = NS(input_tokens=0, output_tokens=0, cache_read_input_tokens=0, cache_creation_input_tokens=0, server_tool_use=None)
+    return NS(content=[NS(type="text", text=metin, citations=None)], usage=sifir, model="gemini", stop_reason="end_turn")
+
+
+def _codex(system=None, messages=(), tools=None, **_):
     """API yedeği: aynı istemi `codex exec` (ChatGPT aboneliği) ile çalıştırır, Anthropic yanıtı kılığında döner.
     Görseller geçici dosyaya yazılıp -i ile verilir; web araması codex config'inde (web_search = "live")."""
     import base64, tempfile
