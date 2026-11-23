@@ -1,0 +1,986 @@
+//! D madde 3: telefon sunucusu + eşleşme — guven.py ve goz.py'deki TlsSunucu/Isleyici güvenlik katmanının karşılığı.
+//! Sözleşme docs/PROTOCOL-V2.md, kararlar docs/SECURITY-DECISIONS.md; iOS tarafı (ios/Ortak/Guven.swift, Esles.swift,
+//! KumandaAg.swift) değişmez. Veri guven.py ile aynı yerde ve biçimde: <VERI>/guven/{pc.crt,pc.key,cihazlar.json,yerel.jeton,surum}.
+//!
+//! Dinlenen uçlar (yalnız Python iç sunucusunu açınca, "sunucu" komutuyla):
+//!  - TLS 0.0.0.0:PORT (deneme kipinde 127.0.0.1): öz imzalı EC P-256, telefon DER'in SHA-256'sını sabitler.
+//!    Burada yanıtlanır: POST /eslestir, /kumanda/* (Bearer + onay + HMAC imza + izin, sonra 127.0.0.1:8790 çekirdeği).
+//!  - Yerel 127.0.0.1:YEREL_PORT (düz HTTP): X-Yerel-Jeton + Host denetimi burada.
+//! Kalan istekler, kimin olduğu burada belirlenip (X-Ic-Kim: cihaz:<id> | onaysiz:<id> | "" | yerel | yerel-anon)
+//! Python'un iç sunucusuna (127.0.0.1:<rastgele>, X-Ic-Jeton) aynen aktarılır; Göz/Wake iş uçları taşınana dek orada,
+//! red yanıtını da (401/403, gövde boşaltma) aynı kodla o yazar.
+
+use base64::Engine;
+use ring::{
+    digest, hmac,
+    rand::{SecureRandom, SystemRandom},
+    signature::{self, EcdsaKeyPair, KeyPair},
+};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
+use serde_json::{Map, Value, json};
+use std::{
+    collections::{HashMap, HashSet},
+    io::{self, BufRead, BufReader, Read, Write},
+    net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket},
+    os::windows::{io::AsRawSocket, process::CommandExt},
+    path::PathBuf,
+    sync::{
+        Arc, LazyLock, Mutex, OnceLock,
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+    },
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+use crate::kabuk::VERI;
+
+const SIR_SN: f64 = 120.0;
+pub const YANLIS_EN_COK: u32 = 5;
+const PENCERE_SN: f64 = 30.0;
+const IZINLER: [&str; 4] = ["ses", "kilitle", "uyku", "guc"];
+const EN_COK_BAGLANTI: usize = 64;
+
+fn simdi() -> f64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64()
+}
+
+fn rastgele(n: usize) -> Vec<u8> {
+    let mut b = vec![0; n];
+    SystemRandom::new().fill(&mut b).expect("rastgele");
+    b
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn hex_coz(s: &str) -> Option<Vec<u8>> {
+    (s.len() % 2 == 0).then_some(())?;
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect()
+}
+
+/// hmac.compare_digest karşılığı (uzunluk dışında süre sabit).
+fn esit(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |f, (x, y)| f | (x ^ y)) == 0
+}
+
+fn b64() -> base64::engine::GeneralPurpose {
+    base64::engine::general_purpose::STANDARD
+}
+
+fn b64url() -> base64::engine::GeneralPurpose {
+    use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+    GeneralPurpose::new(
+        &base64::alphabet::URL_SAFE,
+        GeneralPurposeConfig::new().with_encode_padding(false).with_decode_padding_mode(DecodePaddingMode::Indifferent),
+    )
+}
+
+/// str.isprintable() yaklaşığı: denetim/biçim karakterleri ve boşluk dışı ayırıcılar düşer.
+fn yazilir(c: char) -> bool {
+    !(c.is_control()
+        || (c.is_whitespace() && c != ' ')
+        || matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'))
+}
+
+// ---------- klasör, sertifika ----------
+
+fn klasor() -> PathBuf {
+    VERI.join("guven")
+}
+
+static KILIT: Mutex<()> = Mutex::new(()); // guven.KILIT: kayıt dosyası ve sertifika üretimi
+
+/// guven._hazirla: klasör (yalnız bu kullanıcı ACL'si) + bir kezlik sert geçiş (eski eslesme.txt silinir).
+fn hazirla() {
+    let k = klasor();
+    if !k.exists() && std::fs::create_dir_all(&k).is_ok() {
+        let kim = format!(
+            "{}\\{}",
+            std::env::var("USERDOMAIN").unwrap_or_default(),
+            std::env::var("USERNAME").unwrap_or_default()
+        );
+        let kim = kim.trim_start_matches('\\');
+        let _ = std::process::Command::new("icacls")
+            .arg(&k)
+            .args(["/inheritance:r", "/grant:r", &format!("{kim}:(OI)(CI)F")])
+            .creation_flags(0x0800_0000)
+            .output();
+    }
+    let surum = k.join("surum");
+    if !surum.exists() {
+        let _ = std::fs::remove_file(VERI.join("eslesme.txt"));
+        let _ = std::fs::write(surum, "2");
+    }
+}
+
+fn der(etiket: u8, ic: &[u8]) -> Vec<u8> {
+    let mut v = vec![etiket];
+    let n = ic.len();
+    if n < 128 {
+        v.push(n as u8);
+    } else {
+        let b = n.to_be_bytes();
+        let b = &b[b.iter().position(|&x| x != 0).unwrap()..];
+        v.push(0x80 | b.len() as u8);
+        v.extend(b);
+    }
+    v.extend(ic);
+    v
+}
+
+fn dizi(p: &[&[u8]]) -> Vec<u8> {
+    der(0x30, &p.concat())
+}
+
+/// X.509 zamanı: 2050'den önce UTCTime, sonra GeneralizedTime.
+fn x509_zaman(t: i64) -> Vec<u8> {
+    let (gun, sn) = (t.div_euclid(86400), t.rem_euclid(86400));
+    // civil_from_days (H. Hinnant)
+    let z = gun + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    let saat = format!("{m:02}{d:02}{:02}{:02}{:02}Z", sn / 3600, sn / 60 % 60, sn % 60);
+    if y < 2050 { der(0x17, format!("{:02}{saat}", y % 100).as_bytes()) } else { der(0x18, format!("{y:04}{saat}").as_bytes()) }
+}
+
+/// guven.sertifika'nın karşılığı: öz imzalı EC P-256, CN "Moorline PC", 20 yıl, BasicConstraints CA:FALSE (kritik).
+fn sertifika_uret() -> io::Result<()> {
+    let rng = SystemRandom::new();
+    let alg = &signature::ECDSA_P256_SHA256_ASN1_SIGNING;
+    let pkcs8 = EcdsaKeyPair::generate_pkcs8(alg, &rng).map_err(|_| io::Error::other("anahtar"))?;
+    let k = EcdsaKeyPair::from_pkcs8(alg, pkcs8.as_ref(), &rng).map_err(|_| io::Error::other("anahtar"))?;
+    let ecdsa_sha256 = der(0x06, &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02]);
+    let ad = dizi(&[&der(0x31, &dizi(&[&der(0x06, &[0x55, 0x04, 0x03]), &der(0x0C, b"Moorline PC")]))]);
+    let mut seri = rastgele(16);
+    seri[0] = seri[0] & 0x7F | 0x40; // pozitif, baştaki sıfır yok
+    let t = simdi() as i64;
+    let tbs = dizi(&[
+        &der(0xA0, &der(0x02, &[2])),
+        &der(0x02, &seri),
+        &dizi(&[&ecdsa_sha256]),
+        &ad,
+        &dizi(&[&x509_zaman(t - 86400), &x509_zaman(t + 86400 * 365 * 20)]),
+        &ad,
+        &dizi(&[
+            &dizi(&[
+                &der(0x06, &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01]),
+                &der(0x06, &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07]),
+            ]),
+            &der(0x03, &[&[0u8][..], k.public_key().as_ref()].concat()),
+        ]),
+        &der(0xA3, &dizi(&[&dizi(&[&der(0x06, &[0x55, 0x1D, 0x13]), &der(0x01, &[0xFF]), &der(0x04, &dizi(&[]))])])),
+    ]);
+    let imza = k.sign(&rng, &tbs).map_err(|_| io::Error::other("imza"))?;
+    let sert = dizi(&[&tbs, &dizi(&[&ecdsa_sha256]), &der(0x03, &[&[0u8][..], imza.as_ref()].concat())]);
+    let pem = |tur: &str, b: &[u8]| {
+        let s = b64().encode(b);
+        let satir: Vec<&str> = s.as_bytes().chunks(64).map(|c| std::str::from_utf8(c).unwrap()).collect();
+        format!("-----BEGIN {tur}-----\n{}\n-----END {tur}-----\n", satir.join("\n"))
+    };
+    std::fs::write(klasor().join("pc.key"), pem("PRIVATE KEY", pkcs8.as_ref()))?;
+    std::fs::write(klasor().join("pc.crt"), pem("CERTIFICATE", &sert))?;
+    crate::kayit("guven: yeni PC sertifikası");
+    Ok(())
+}
+
+fn sertifika() -> io::Result<(CertificateDer<'static>, PrivateKeyDer<'static>)> {
+    let _k = KILIT.lock().unwrap();
+    hazirla();
+    let (s, a) = (klasor().join("pc.crt"), klasor().join("pc.key"));
+    if !(s.exists() && a.exists()) {
+        sertifika_uret()?;
+    }
+    let hata = |e: rustls::pki_types::pem::Error| io::Error::other(e.to_string());
+    Ok((CertificateDer::from_pem_file(&s).map_err(hata)?, PrivateKeyDer::from_pem_file(&a).map_err(hata)?))
+}
+
+/// Sabit: tüm DER sertifikanın SHA-256'sı, küçük harf hex.
+pub fn parmak_izi() -> io::Result<String> {
+    Ok(hex(digest::digest(&digest::SHA256, &sertifika()?.0).as_ref()))
+}
+
+// ---------- yerel jeton ----------
+
+pub fn yerel_jeton() -> String {
+    let _k = KILIT.lock().unwrap();
+    hazirla();
+    let y = klasor().join("yerel.jeton");
+    if !y.exists() {
+        let _ = std::fs::write(&y, hex(&rastgele(32)));
+    }
+    std::fs::read_to_string(y).unwrap_or_default().trim().to_string()
+}
+
+// ---------- cihaz kaydı ----------
+
+fn oku() -> Vec<Value> {
+    std::fs::read_to_string(klasor().join("cihazlar.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.get("cihazlar")?.as_array().cloned())
+        .unwrap_or_default()
+}
+
+fn yaz(l: Vec<Value>) {
+    hazirla();
+    let t = klasor().join("cihazlar.tmp");
+    let mut b = Vec::new();
+    let mut s = serde_json::Serializer::with_formatter(&mut b, serde_json::ser::PrettyFormatter::with_indent(b" "));
+    if serde::Serialize::serialize(&json!({"surum": 2, "cihazlar": l}), &mut s).is_ok() && std::fs::write(&t, b).is_ok() {
+        let _ = std::fs::rename(t, klasor().join("cihazlar.json"));
+    }
+}
+
+static HABER: OnceLock<Box<dyn Fn(Value) + Send + Sync>> = OnceLock::new();
+
+/// Python'a olay (cihaz listesi değişti / yeni eşleşme isteği): Wake sağ tık menüsü, onay kartı, bildirim orada.
+pub fn haber_bagla(f: impl Fn(Value) + Send + Sync + 'static) {
+    let _ = HABER.set(Box::new(f));
+}
+
+fn haber(istek: Option<Value>) {
+    if let Some(f) = HABER.get() {
+        f(json!({"olay": "cihaz", "istek": istek}));
+    }
+}
+
+pub fn cihazlar() -> Vec<Value> {
+    let _k = KILIT.lock().unwrap();
+    oku()
+        .iter()
+        .map(|c| Value::Object(["id", "ad", "onayli", "izinler", "olusma", "son", "ip"].iter().map(|k| (k.to_string(), c[k].clone())).collect()))
+        .collect()
+}
+
+pub fn eslesme_ozet() -> Value {
+    let l = cihazlar();
+    let on: Vec<&Value> = l.iter().filter(|c| c["onayli"].as_bool().unwrap_or(false)).collect();
+    let mut son: Option<&Value> = None;
+    for c in &on {
+        if son.is_none_or(|s| c["son"].as_f64().unwrap_or(0.0) > s["son"].as_f64().unwrap_or(0.0)) {
+            son = Some(c);
+        }
+    }
+    json!({"var": !on.is_empty(),
+           "kimlik": on.iter().map(|c| c["ad"].as_str().unwrap_or("")).collect::<Vec<_>>().join(", "),
+           "zaman": son.map(|s| s["son"].clone()), "ip": son.map(|s| s["ip"].clone()),
+           "bekleyen": l.iter().filter(|c| !c["onayli"].as_bool().unwrap_or(false))
+               .map(|c| json!({"id": c["id"], "ad": c["ad"], "ip": c["ip"], "olusma": c["olusma"]})).collect::<Vec<_>>()})
+}
+
+struct Eslesme {
+    sir: Vec<u8>,
+    bitis: f64,
+    yanlis: u32,
+}
+
+static ESLESME: Mutex<Option<Eslesme>> = Mutex::new(None);
+
+/// urllib.parse.quote (safe="/").
+fn quote(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' | b'/' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+pub fn qr_svg(metin: &str) -> String {
+    use qrcodegen::{QrCode, QrCodeEcc, QrSegment, Version};
+    let q = QrCode::encode_segments_advanced(&[QrSegment::make_bytes(metin.as_bytes())], QrCodeEcc::Medium, Version::MIN, Version::MAX, None, false)
+        .expect("QR için metin uzun");
+    let n = q.size() + 8;
+    let mut yol = String::new();
+    for y in 0..q.size() {
+        for x in 0..q.size() {
+            if q.get_module(x, y) {
+                yol += &format!("M{} {}h1v1h-1z", x + 4, y + 4);
+            }
+        }
+    }
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" shape-rendering="crispEdges"><rect width="{n}" height="{n}" fill="#fff"/><path d="{yol}" fill="#000"/></svg>"##
+    )
+}
+
+/// PC'de kullanıcı açar: yeni sır (eskisi geçersiz), QR metni + SVG + kalan sn.
+pub fn eslestirme_ac(port: u16, ipler: &[String], ad: &str) -> io::Result<Value> {
+    let iz = parmak_izi()?;
+    let sir = rastgele(16);
+    let metin = format!("moorline://pair?v=2&h={}&p={port}&f={iz}&s={}&n={}", ipler.join(","), b64url().encode(&sir), quote(ad));
+    *ESLESME.lock().unwrap() = Some(Eslesme { sir, bitis: simdi() + SIR_SN, yanlis: 0 });
+    Ok(json!({"metin": metin, "svg": qr_svg(&metin), "kalan": SIR_SN as i64}))
+}
+
+pub fn eslestirme_kapat() {
+    *ESLESME.lock().unwrap() = None;
+}
+
+/// Yalnız deneme kipinde (test_guvenlik: süresi geçmiş sır).
+pub fn eslestirme_bitir() {
+    if let Some(e) = ESLESME.lock().unwrap().as_mut() {
+        e.bitis = simdi() - 1.0;
+    }
+}
+
+pub fn eslestirme_durum() -> Value {
+    let mut e = ESLESME.lock().unwrap();
+    let kalan = e.as_ref().map_or(0, |e| (e.bitis - simdi()) as i64);
+    if kalan <= 0 {
+        *e = None;
+    }
+    json!({"acik": kalan > 0, "kalan": kalan.max(0)})
+}
+
+pub fn cihaz_durum() -> Value {
+    json!({"eslesme": eslesme_ozet(), "cihazlar": cihazlar(), "eslestirme": eslestirme_durum()})
+}
+
+/// POST /eslestir: doğru sır → onaysız yeni cihaz + jeton + Kumanda anahtarı (yalnız bu yanıtta ağa çıkar).
+fn eslestir(sir: &str, ad: &str, ip: &str) -> (u16, Value) {
+    let verilen = b64url().decode(sir.trim_end_matches('=')).unwrap_or_default();
+    let (jeton, anahtar, c) = {
+        let mut e = ESLESME.lock().unwrap();
+        let Some(es) = e.as_mut().filter(|es| simdi() <= es.bitis) else {
+            *e = None;
+            return (401, json!({"hata": "sir"}));
+        };
+        if !esit(&verilen, &es.sir) {
+            es.yanlis += 1;
+            if es.yanlis >= YANLIS_EN_COK {
+                *e = None; // kısıtlı deneme: pencere kapanır, kullanıcı yeniden açar
+            }
+            return (401, json!({"hata": "sir"}));
+        }
+        *e = None; // tek kullanımlık
+        let (jeton, anahtar) = (b64url().encode(rastgele(32)), rastgele(32));
+        let ad: String = ad.chars().filter(|&c| yazilir(c) && !"|<>".contains(c)).take(40).collect();
+        let ad = match ad.trim() {
+            "" => "Telefon".to_string(),
+            a => a.to_string(),
+        };
+        let c = json!({"id": hex(&rastgele(4)), "ad": ad, "jeton": hex(digest::digest(&digest::SHA256, jeton.as_bytes()).as_ref()),
+                       "anahtar": hex(&anahtar), "onayli": false, "izinler": [], "olusma": simdi() as i64, "son": null, "ip": ip});
+        let _k = KILIT.lock().unwrap();
+        let mut l = oku();
+        l.push(c.clone());
+        yaz(l);
+        (jeton, anahtar, c)
+    };
+    crate::kayit(&format!("guven: eşleşme isteği {} {ip}", c["ad"].as_str().unwrap_or("")));
+    haber(Some(json!({"id": c["id"], "ad": c["ad"], "ip": ip})));
+    (200, json!({"cihaz": c["id"], "jeton": jeton, "kumanda": b64().encode(anahtar), "ad": self::ad(), "durum": "bekliyor"}))
+}
+
+/// Bearer jetonun cihazı (onaysız da döner; onay denetimi çağıranda).
+fn bul(jeton: &str) -> Option<Value> {
+    if jeton.is_empty() {
+        return None;
+    }
+    let oz = hex(digest::digest(&digest::SHA256, jeton.as_bytes()).as_ref());
+    let _k = KILIT.lock().unwrap();
+    oku().into_iter().find(|c| esit(c["jeton"].as_str().unwrap_or("").as_bytes(), oz.as_bytes()))
+}
+
+fn gorundu(cid: &str, ip: &str) {
+    let _k = KILIT.lock().unwrap();
+    let mut l = oku();
+    let t = simdi();
+    if let Some(c) = l.iter_mut().find(|c| c["id"] == cid) {
+        let son = c["son"].as_f64();
+        if son.is_none_or(|s| t - s > 30.0) || c["ip"].as_str() != Some(ip) {
+            c["son"] = json!(t as i64);
+            c["ip"] = json!(ip);
+            yaz(l);
+        }
+    }
+}
+
+/// f false dönerse cihaz silinir.
+fn degistir(cid: &str, f: impl FnOnce(&mut Value) -> bool) -> bool {
+    {
+        let _k = KILIT.lock().unwrap();
+        let mut l = oku();
+        let Some(i) = l.iter().position(|c| c["id"] == cid) else { return false };
+        if !f(&mut l[i]) {
+            l.remove(i);
+        }
+        yaz(l);
+    }
+    haber(None);
+    true
+}
+
+pub fn onayla(cid: &str) -> bool {
+    degistir(cid, |c| {
+        c["onayli"] = json!(true);
+        true
+    })
+}
+
+pub fn izin(cid: &str, ad: &str, acik: bool) -> bool {
+    let n = ad.chars().count();
+    if !IZINLER.contains(&ad) && !(ad.starts_with("uygulama:") && 9 < n && n <= 64) {
+        return false;
+    }
+    degistir(cid, |c| {
+        let mut s: Vec<String> = c["izinler"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
+        s.retain(|x| x != ad);
+        if acik {
+            s.push(ad.into());
+        }
+        s.sort();
+        c["izinler"] = json!(s);
+        true
+    })
+}
+
+/// Jeton + Kumanda anahtarı birlikte gider, açık bağlantılar kapanır (reddetmek de bu).
+pub fn iptal(cid: &str) -> bool {
+    let ok = degistir(cid, |_| false);
+    for s in OTURUM.lock().unwrap().remove(cid).unwrap_or_default().into_values() {
+        let _ = s.shutdown(Shutdown::Both);
+    }
+    if ok {
+        crate::kayit(&format!("guven: cihaz kaldırıldı {cid}"));
+    }
+    ok
+}
+
+static OTURUM: LazyLock<Mutex<HashMap<String, HashMap<u64, TcpStream>>>> = LazyLock::new(Mutex::default);
+static NONCE: LazyLock<Mutex<HashMap<String, f64>>> = LazyLock::new(Mutex::default);
+
+fn izin_adi(eylem: &str) -> String {
+    match eylem {
+        "kilitle" => "kilitle".into(),
+        "uyku" => "uyku".into(),
+        "yeniden" | "kapat" => "guc".into(),
+        e => format!("uygulama:{e}"),
+    }
+}
+
+/// Kumanda isteği: HMAC-SHA256(anahtar, METHOD\nPATH\nX-Zaman\nX-Nonce\nGÖVDE). Hata adı ya da "".
+fn imza_dogrula(c: &Value, yontem: &str, yol: &str, zaman: &str, nonce: &str, imza: &str, govde: &[u8]) -> &'static str {
+    match zaman.trim().parse::<i64>() {
+        Ok(z) if (simdi() - z as f64).abs() <= PENCERE_SN => {}
+        _ => return "zaman",
+    }
+    if nonce.len() != 32 || !nonce.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return "nonce";
+    }
+    let Some(a) = c["anahtar"].as_str().and_then(hex_coz) else { return "imza" };
+    let m = hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, &a), &[format!("{yontem}\n{yol}\n{zaman}\n{nonce}\n").as_bytes(), govde].concat());
+    if !esit(hex(m.as_ref()).as_bytes(), imza.to_lowercase().as_bytes()) {
+        return "imza";
+    }
+    let mut n = NONCE.lock().unwrap();
+    let t = simdi();
+    n.retain(|_, z| t - *z <= 2.0 * PENCERE_SN);
+    if n.insert(nonce.to_lowercase(), t).is_some() {
+        return "tekrar";
+    }
+    ""
+}
+
+/// Kumanda çekirdeği 127.0.0.1:8790/yerel/* (KUMANDA_PORT ezer). (durum kodu, JSON); bağlantı yoksa (0, {}).
+fn kumanda_istek(yol: &str, govde: Option<&Value>, sn: f64, cihaz_ad: &str) -> (u16, Value) {
+    let bos = (0, json!({}));
+    let port: u16 = std::env::var("KUMANDA_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8790);
+    let apd = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_default();
+    let Ok(j) = std::fs::read_to_string(apd.join("Kumanda").join("yerel.jeton")) else { return bos };
+    let sure = Duration::from_secs_f64(sn);
+    let Ok(mut s) = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], port)), sure) else { return bos };
+    let _ = (s.set_read_timeout(Some(sure)), s.set_write_timeout(Some(sure)));
+    let b = govde.map(|g| g.to_string()).unwrap_or_default();
+    let mut bas = format!(
+        "{} {yol} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Yerel: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
+        if govde.is_some() { "POST" } else { "GET" },
+        j.trim(),
+        b.len()
+    )
+    .into_bytes();
+    if !cihaz_ad.is_empty() {
+        // http.client gibi latin-1; dışındaki karakter düşer (Python orada hata verip bağlantıyı düşürüyordu)
+        bas.extend(b"X-Cihaz-Ad: ");
+        bas.extend(cihaz_ad.chars().filter(|&c| yazilir(c) && c != '|' && (c as u32) < 256).take(40).map(|c| c as u8));
+        bas.extend(b"\r\n");
+    }
+    bas.extend(b"\r\n");
+    bas.extend(b.as_bytes());
+    let mut r = Vec::new();
+    if s.write_all(&bas).is_err() || s.read_to_end(&mut r).is_err() && r.is_empty() {
+        return bos;
+    }
+    let Some(ayrim) = r.windows(4).position(|w| w == b"\r\n\r\n") else { return bos };
+    let bas = String::from_utf8_lossy(&r[..ayrim]);
+    let Some(kod) = bas.split(' ').nth(1).and_then(|k| k.parse().ok()) else { return bos };
+    let mut govde = &r[ayrim + 4..];
+    if let Some(n) = bas.lines().find_map(|l| l.split_once(':').filter(|(k, _)| k.eq_ignore_ascii_case("content-length")).and_then(|(_, v)| v.trim().parse::<usize>().ok())) {
+        govde = &govde[..n.min(govde.len())];
+    }
+    let g = if govde.is_empty() { json!({}) } else { serde_json::from_slice(govde).unwrap_or(json!({})) };
+    (kod, g)
+}
+
+// ---------- HTTP ----------
+
+struct Istek {
+    yontem: String,
+    hedef: String,
+    basliklar: Vec<(String, String)>,
+}
+
+impl Istek {
+    fn b(&self, ad: &str) -> Option<&str> {
+        self.basliklar.iter().find(|(k, _)| k.eq_ignore_ascii_case(ad)).map(|(_, v)| v.as_str())
+    }
+    fn yol(&self) -> &str {
+        self.hedef.split('?').next().unwrap_or("")
+    }
+    /// Content-Length: yoksa 0, bozuksa None.
+    fn uzun(&self) -> Option<u64> {
+        self.b("Content-Length").map_or(Some(0), |v| v.trim().parse().ok())
+    }
+}
+
+/// İstek satırı + başlıklar (BaseHTTPRequestHandler sınırları: satır 64 KB, en çok 100 başlık). Bozuksa None.
+fn satir(mut r: &mut dyn BufRead) -> Option<String> {
+    let mut b = Vec::new();
+    (&mut r).take(65537).read_until(b'\n', &mut b).ok()?;
+    (b.ends_with(b"\n") && b.len() <= 65536).then_some(())?;
+    // http.server başlıkları latin-1 çözer; aynı baytlar aynı karaktere
+    Some(b.iter().map(|&c| c as char).collect::<String>().trim_end_matches(['\r', '\n']).to_string())
+}
+
+fn bas_oku(r: &mut impl BufRead) -> Option<Istek> {
+    let ilk = satir(r)?;
+    let mut p = ilk.split(' ');
+    let (yontem, hedef, surum) = (p.next()?.to_string(), p.next()?.to_string(), p.next()?);
+    if !surum.starts_with("HTTP/") || p.next().is_some() {
+        return None;
+    }
+    let mut basliklar = Vec::new();
+    loop {
+        let s = satir(r)?;
+        if s.is_empty() {
+            break;
+        }
+        let (k, v) = s.split_once(':')?;
+        basliklar.push((k.trim().to_string(), v.trim().to_string()));
+        if basliklar.len() > 100 {
+            return None;
+        }
+    }
+    Some(Istek { yontem, hedef, basliklar })
+}
+
+fn neden(kod: u16) -> &'static str {
+    match kod {
+        200 => "OK",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        413 => "Request Entity Too Large",
+        503 => "Service Unavailable",
+        _ => "",
+    }
+}
+
+fn yanit(w: &mut impl Write, kod: u16, g: &Value) {
+    let b = g.to_string();
+    let _ = write!(
+        w,
+        "HTTP/1.0 {kod} {}\r\nServer: Moorline\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\n\r\n{b}",
+        neden(kod),
+        b.len()
+    )
+    .and_then(|_| w.flush());
+}
+
+/// Reddedilen isteğin küçük gövdesini oku (okunmamış veriyle kapanan bağlantı RST olur, yanıt istemciye ulaşmaz).
+fn at(r: &mut impl Read, i: &Istek) {
+    if let Some(n @ 1..=65536) = i.uzun() {
+        let _ = io::copy(&mut r.by_ref().take(n), &mut io::sink());
+    }
+}
+
+fn json_oku(r: &mut impl Read, i: &Istek, sinir: u64) -> Map<String, Value> {
+    match i.uzun() {
+        Some(n @ 1..) if n <= sinir => {
+            let mut b = Vec::new();
+            let _ = r.by_ref().take(n).read_to_end(&mut b);
+            serde_json::from_slice::<Value>(&b).ok().and_then(|v| v.as_object().cloned()).unwrap_or_default()
+        }
+        _ => Map::new(),
+    }
+}
+
+fn metin(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => String::new(),
+        v => v.to_string(),
+    }
+}
+
+// ---------- dinleyiciler ----------
+
+#[derive(Clone)]
+pub struct Ayar {
+    pub port: u16,
+    pub yerel_port: u16,
+    pub deneme: bool,
+    pub ic_port: u16,
+    pub ic_jeton: String,
+}
+
+struct Acik {
+    dur: Arc<AtomicBool>,
+    adresler: [SocketAddr; 2],
+}
+
+static ACIK: Mutex<Option<Acik>> = Mutex::new(None);
+static AYAR: Mutex<Option<Ayar>> = Mutex::new(None);
+static AD: Mutex<String> = Mutex::new(String::new());
+static KOPRU: OnceLock<Box<dyn Fn(&str, Value) -> Result<Value, String> + Send + Sync>> = OnceLock::new();
+
+/// PC'nin ağ adı (goz.AD = platform.node()); Python "hazir"da bildirir.
+pub fn ad_bildir(ad: &str) {
+    *AD.lock().unwrap() = ad.into();
+}
+
+pub fn ad() -> String {
+    AD.lock().unwrap().clone()
+}
+
+/// Deneme kipinde yerel uçtan köprü çağrısı (POST /deneme/kopru): testler arayüz yerine bununla sürer.
+pub fn kopru_bagla(f: impl Fn(&str, Value) -> Result<Value, String> + Send + Sync + 'static) {
+    let _ = KOPRU.set(Box::new(f));
+}
+
+pub fn acik() -> bool {
+    ACIK.lock().unwrap().is_some()
+}
+
+pub fn ayar() -> Option<Ayar> {
+    AYAR.lock().unwrap().clone()
+}
+
+/// SO_EXCLUSIVEADDRUSE ile bağla (Windows'ta başka süreç SO_REUSEADDR ile aynı porta binemesin; TekSunucu ile aynı).
+fn bagla(a: SocketAddr) -> io::Result<TcpListener> {
+    use socket2::{Domain, Socket, Type};
+    #[link(name = "ws2_32")]
+    unsafe extern "system" {
+        fn setsockopt(s: usize, seviye: i32, ad: i32, d: *const i32, n: i32) -> i32;
+    }
+    let s = Socket::new(Domain::IPV4, Type::STREAM, None)?;
+    unsafe { setsockopt(s.as_raw_socket() as usize, 0xffff, !4, &1, 4) }; // SOL_SOCKET, SO_EXCLUSIVEADDRUSE
+    s.bind(&a.into())?;
+    s.listen(128)?;
+    Ok(s.into())
+}
+
+pub fn ac(a: Ayar) -> Result<(), String> {
+    let mut acik = ACIK.lock().unwrap();
+    *AYAR.lock().unwrap() = Some(a.clone());
+    if acik.is_some() {
+        return Ok(());
+    }
+    let (sert, anahtar) = sertifika().map_err(|e| format!("sertifika: {e}"))?;
+    let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])
+        .map_err(|e| e.to_string())?
+        .with_no_client_auth()
+        .with_single_cert(vec![sert], anahtar)
+        .map_err(|e| format!("sertifika: {e}"))?;
+    let cfg = Arc::new(cfg);
+    let ip = if a.deneme { [127, 0, 0, 1] } else { [0, 0, 0, 0] };
+    let (tls, yerel) = match (bagla(SocketAddr::from((ip, a.port))), bagla(SocketAddr::from(([127, 0, 0, 1], a.yerel_port)))) {
+        (Ok(t), Ok(y)) => (t, y),
+        (Err(e), _) | (_, Err(e)) => return Err(format!("{}/{} kullanımda: {e}", a.port, a.yerel_port)),
+    };
+    let dur = Arc::new(AtomicBool::new(false));
+    let adresler = [tls.local_addr().map_err(|e| e.to_string())?, yerel.local_addr().map_err(|e| e.to_string())?];
+    for (l, tls_mi) in [(tls, true), (yerel, false)] {
+        let (dur, cfg) = (dur.clone(), cfg.clone());
+        std::thread::spawn(move || dinle(l, dur, tls_mi.then_some(cfg)));
+    }
+    *acik = Some(Acik { dur, adresler });
+    crate::kayit(&format!("dinliyor: {} (Moorline.exe)", a.port));
+    Ok(())
+}
+
+pub fn kapat() {
+    if let Some(a) = ACIK.lock().unwrap().take() {
+        a.dur.store(true, Ordering::SeqCst);
+        for ad in a.adresler {
+            let _ = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], ad.port())), Duration::from_millis(300));
+        }
+        crate::kayit("kapandı (Moorline.exe)");
+    }
+}
+
+fn dinle(l: TcpListener, dur: Arc<AtomicBool>, tls: Option<Arc<rustls::ServerConfig>>) {
+    let yer = Arc::new(AtomicUsize::new(0)); // aynı anda en çok 64 bağlantı (doğrulanmamışlar dahil)
+    for s in l.incoming() {
+        if dur.load(Ordering::SeqCst) {
+            break;
+        }
+        let Ok(s) = s else { continue };
+        if yer.fetch_add(1, Ordering::SeqCst) >= EN_COK_BAGLANTI {
+            yer.fetch_sub(1, Ordering::SeqCst);
+            continue; // düşer
+        }
+        let (yer, tls) = (yer.clone(), tls.clone());
+        std::thread::spawn(move || {
+            match tls {
+                Some(cfg) => tls_baglanti(s, cfg),
+                None => {
+                    let _ = s.set_read_timeout(Some(Duration::from_secs(60)));
+                    let k = s.try_clone().ok();
+                    isle(&mut &s, None, k);
+                }
+            }
+            yer.fetch_sub(1, Ordering::SeqCst);
+        });
+    }
+}
+
+fn tls_baglanti(tcp: TcpStream, cfg: Arc<rustls::ServerConfig>) {
+    // el sıkışma kabul döngüsünde değil burada, 10 sn sınırla: düz HTTP, takılan ya da bozuk el sıkışma yanıtsız kapanır
+    let _ = (tcp.set_read_timeout(Some(Duration::from_secs(10))), tcp.set_write_timeout(Some(Duration::from_secs(10))));
+    let Ok(mut c) = rustls::ServerConnection::new(cfg) else { return };
+    let mut t = &tcp;
+    while c.is_handshaking() {
+        match c.complete_io(&mut t) {
+            Ok((0, 0)) | Err(_) => return,
+            Ok(_) => {}
+        }
+    }
+    let _ = (tcp.set_read_timeout(Some(Duration::from_secs(60))), tcp.set_write_timeout(Some(Duration::from_secs(60))));
+    let ip = tcp.peer_addr().map(|a| a.ip().to_string()).unwrap_or_default();
+    let k = tcp.try_clone().ok();
+    let mut s = rustls::StreamOwned::new(c, tcp);
+    isle(&mut s, Some(ip), k);
+    s.conn.send_close_notify();
+    let _ = s.flush();
+}
+
+/// Bağlantı başına bir istek (HTTP/1.0 gibi); yanıttan sonra kapanır. tls: telefonun IP'si (yerel uçta None).
+fn isle<S: Read + Write>(s: &mut S, tls: Option<String>, ham: Option<TcpStream>) {
+    let mut r = BufReader::new(s);
+    let Some(i) = bas_oku(&mut r) else {
+        return yanit(r.get_mut(), 400, &json!({"ok": false}));
+    };
+    let Some(a) = ayar() else { return };
+    let yol = i.yol().to_string();
+    let Some(ip) = tls else {
+        let host = i.b("Host").unwrap_or("");
+        let jeton = i.b("X-Yerel-Jeton").unwrap_or("");
+        let gecer = [format!("127.0.0.1:{}", a.yerel_port), format!("localhost:{}", a.yerel_port)].iter().any(|h| h == host)
+            && !jeton.is_empty()
+            && esit(jeton.as_bytes(), yerel_jeton().as_bytes());
+        if gecer && a.deneme && yol == "/deneme/kopru" && i.yontem == "POST" {
+            let g = json_oku(&mut r, &i, 1 << 20);
+            let y = match KOPRU.get().map(|f| f(g.get("yol").and_then(Value::as_str).unwrap_or(""), g.get("args").cloned().unwrap_or(json!([])))) {
+                Some(Ok(v)) => json!({"r": v}),
+                Some(Err(h)) => json!({"h": h}),
+                None => json!({"h": "köprü yok"}),
+            };
+            return yanit(r.get_mut(), 200, &y);
+        }
+        return aktar(&mut r, &i, if gecer { "yerel" } else { "yerel-anon" }, "127.0.0.1", &a);
+    };
+    if yol == "/eslestir" && i.yontem == "POST" {
+        let g = json_oku(&mut r, &i, 2000);
+        let (k, y) = eslestir(&metin(g.get("sir").unwrap_or(&Value::Null)), &metin(g.get("ad").unwrap_or(&Value::Null)), &ip);
+        if k == 200 {
+            crate::kayit(&format!("eşleşme isteği: {ip} (PC'de onay bekliyor)"));
+        }
+        return yanit(r.get_mut(), k, &y);
+    }
+    let auth = i.b("Authorization").unwrap_or("");
+    let jeton = if auth.len() >= 7 && auth[..7].eq_ignore_ascii_case("bearer ") { auth[7..].trim() } else { "" };
+    let c = bul(jeton);
+    let onayli = c.as_ref().is_some_and(|c| c["onayli"].as_bool().unwrap_or(false));
+    // açık bağlantı kaydı: iptalde kapatılır
+    static SAYAC: AtomicU64 = AtomicU64::new(0);
+    let oturum = match (&c, ham) {
+        (Some(c), Some(h)) if onayli => {
+            let (cid, no) = (c["id"].as_str().unwrap_or("").to_string(), SAYAC.fetch_add(1, Ordering::Relaxed));
+            OTURUM.lock().unwrap().entry(cid.clone()).or_default().insert(no, h);
+            gorundu(&cid, &ip);
+            Some((cid, no))
+        }
+        _ => None,
+    };
+    if yol.starts_with("/kumanda/") {
+        match &c {
+            None => {
+                crate::kayit(&format!("jetonsuz istek reddedildi: {ip} {yol}"));
+                at(&mut r, &i);
+                yanit(r.get_mut(), 401, &json!({"hata": "jeton"}));
+            }
+            Some(_) if !onayli => {
+                at(&mut r, &i);
+                yanit(r.get_mut(), 403, &json!({"hata": "onay"}));
+            }
+            Some(c) => kumanda(&mut r, &i, c, &yol),
+        }
+    } else {
+        let kim = match &c {
+            Some(c) => format!("{}:{}", if onayli { "cihaz" } else { "onaysiz" }, c["id"].as_str().unwrap_or("")),
+            None => String::new(),
+        };
+        aktar(&mut r, &i, &kim, &ip, &a);
+    }
+    if let Some((cid, no)) = oturum {
+        let mut o = OTURUM.lock().unwrap();
+        if let Some(m) = o.get_mut(&cid) {
+            m.remove(&no);
+            if m.is_empty() {
+                o.remove(&cid);
+            }
+        }
+    }
+}
+
+/// Kumanda vekili: cihazın Kumanda anahtarıyla imza + izin (varsayılan hiçbiri), sonra yerel çekirdek.
+fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &str) {
+    let uzun = i.uzun().filter(|n| *n <= 8192);
+    let Some(uzun) = uzun else {
+        return yanit(r.get_mut(), 413, &json!({"hata": "buyuk"}));
+    };
+    let mut govde = Vec::new();
+    let _ = r.by_ref().take(uzun).read_to_end(&mut govde);
+    let h = |k| i.b(k).unwrap_or("");
+    let e = imza_dogrula(c, &i.yontem, yol, h("X-Zaman"), h("X-Nonce"), h("X-Imza"), &govde);
+    if !e.is_empty() {
+        return yanit(r.get_mut(), 401, &json!({"hata": e}));
+    }
+    let j = serde_json::from_slice::<Value>(if govde.is_empty() { b"{}" } else { &govde })
+        .ok()
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    let iz: HashSet<String> = c["izinler"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
+    let kapali = json!({"hata": "kapali"});
+    if (i.yontem.as_str(), yol) == ("GET", "/kumanda/durum") {
+        let (s, e) = kumanda_istek("/yerel/eylemler", None, 1.0, "");
+        if s != 200 {
+            return yanit(r.get_mut(), 503, &kapali);
+        }
+        let l: Vec<Value> = e["eylemler"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|x| iz.contains(&izin_adi(&metin(&x["id"]))))
+            .map(|x| Value::Object(x.as_object().cloned().unwrap_or_default().into_iter().filter(|(k, _)| !matches!(k.as_str(), "exe" | "arg" | "surec")).collect()))
+            .collect();
+        let ses = if iz.contains("ses") {
+            Some(kumanda_istek("/yerel/ses", None, 1.0, "").1).filter(|s| s.as_object().is_some_and(|o| !o.is_empty()))
+        } else {
+            None
+        };
+        let mut izl: Vec<&String> = iz.iter().collect();
+        izl.sort();
+        return yanit(r.get_mut(), 200, &json!({"ad": ad(), "eylemler": l, "ses": ses, "izinler": izl}));
+    }
+    if i.yontem != "POST" || !matches!(yol, "/kumanda/calistir" | "/kumanda/vazgec" | "/kumanda/ses") {
+        return yanit(r.get_mut(), 404, &json!({"hata": "yok"}));
+    }
+    let (eid, islem) = (metin(j.get("id").unwrap_or(&Value::Null)), metin(j.get("islem").unwrap_or(&Value::Null)));
+    let gerek = match yol {
+        "/kumanda/calistir" => izin_adi(&eid),
+        "/kumanda/vazgec" => "guc".into(),
+        _ => "ses".into(),
+    };
+    if (yol == "/kumanda/calistir" && eid.is_empty()) || !iz.contains(&gerek) {
+        return yanit(r.get_mut(), 403, &json!({"hata": "izin"}));
+    }
+    if yol == "/kumanda/ses" && !matches!(islem.as_str(), "+" | "-" | "sessiz") {
+        return yanit(r.get_mut(), 400, &json!({"hata": "islem"}));
+    }
+    let g = match yol {
+        "/kumanda/calistir" => json!({"id": eid, "kuru": false}),
+        "/kumanda/vazgec" => json!({}),
+        _ => json!({"islem": islem}),
+    };
+    let (s, cevap) = kumanda_istek(&format!("/yerel/{}", yol.rsplit('/').next().unwrap()), Some(&g), 2.0, c["ad"].as_str().unwrap_or(""));
+    if s == 0 { yanit(r.get_mut(), 503, &kapali) } else { yanit(r.get_mut(), s, &cevap) }
+}
+
+/// Doğrulanmış (ya da sınıflanmış) isteği Python iç sunucusuna aktarır; yanıtı olduğu gibi geri akıtır.
+fn aktar<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, kim: &str, ip: &str, a: &Ayar) {
+    let Ok(mut ic) = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], a.ic_port)), Duration::from_secs(5)) else {
+        return yanit(r.get_mut(), 503, &json!({"hata": "arka"}));
+    };
+    let _ = (ic.set_read_timeout(Some(Duration::from_secs(300))), ic.set_write_timeout(Some(Duration::from_secs(60))));
+    let mut bas: Vec<u8> = format!("{} {} HTTP/1.1\r\n", i.yontem, i.hedef).bytes().collect();
+    for (k, v) in &i.basliklar {
+        let kl = k.to_ascii_lowercase();
+        if matches!(kl.as_str(), "authorization" | "connection" | "keep-alive" | "proxy-connection" | "x-yerel-jeton") || kl.starts_with("x-ic-") {
+            continue;
+        }
+        bas.extend(k.chars().chain(": ".chars()).chain(v.chars()).chain("\r\n".chars()).map(|c| c as u8)); // latin-1 geri
+    }
+    bas.extend(format!("X-Ic-Jeton: {}\r\nX-Ic-Kim: {kim}\r\nX-Ic-Ip: {ip}\r\nConnection: close\r\n\r\n", a.ic_jeton).bytes());
+    if ic.write_all(&bas).is_err() {
+        return yanit(r.get_mut(), 503, &json!({"hata": "arka"}));
+    }
+    // gövde (büyük yüklemeler dahil) akarak; arka uç erken yanıtlayıp kapatırsa yazma biter, yanıt yine okunur
+    if let Some(n @ 1..) = i.uzun() {
+        let _ = io::copy(&mut r.by_ref().take(n), &mut ic);
+    }
+    let _ = io::copy(&mut ic, r.get_mut());
+    let _ = r.get_mut().flush();
+}
+
+// ---------- IP'ler (goz.yerel_ipler) ----------
+
+pub fn yerel_ipler() -> Vec<String> {
+    let mut ipler: HashSet<String> = (ad().as_str(), 0)
+        .to_socket_addrs()
+        .map(|l| l.filter(SocketAddr::is_ipv4).map(|a| a.ip().to_string()).collect())
+        .unwrap_or_default();
+    // varsayılan rota arayüzünün IP'si; aynı ağa iki arayüzle bağlıysak (iPhone hem erişim noktası hem USB) yalnız o
+    let ana = UdpSocket::bind("0.0.0.0:0").and_then(|s| s.connect("192.0.2.1:9").and_then(|_| s.local_addr())).ok().map(|a| a.ip().to_string());
+    if let Some(ana) = ana {
+        let ag = format!("{}.", ana.rsplit_once('.').map_or("", |p| p.0));
+        ipler.insert(ana.clone());
+        ipler.retain(|i| *i == ana || !i.starts_with(&ag));
+    }
+    let mut l: Vec<String> = ipler.into_iter().filter(|i| !i.starts_with("127.") && !i.starts_with("169.254.") && i != "0.0.0.0").collect();
+    l.sort();
+    l
+}
+
+#[cfg(test)]
+mod dene {
+    use super::*;
+
+    #[test]
+    fn x509_zamani() {
+        assert_eq!(x509_zaman(0), der(0x17, b"700101000000Z"));
+        assert_eq!(x509_zaman(2524608000), der(0x18, b"20500101000000Z")); // 2050-01-01
+        assert_eq!(x509_zaman(951782400 + 3661), der(0x17, b"000229010101Z")); // 2000-02-29 01:01:01
+    }
+
+    #[test]
+    fn kucukler() {
+        assert_eq!(quote("Fuat'ın PC/1 a"), "Fuat%27%C4%B1n%20PC/1%20a");
+        assert_eq!(izin_adi("kapat"), "guc");
+        assert_eq!(izin_adi("obs"), "uygulama:obs");
+        assert_eq!(b64url().decode("AAECAwQFBgcICQoLDA0ODw").unwrap(), (0..16).collect::<Vec<u8>>());
+        assert_eq!(b64url().decode("AAECAwQFBgcICQoLDA0ODw==").unwrap().len(), 16);
+        assert!(qr_svg("moorline://pair?v=2").starts_with("<svg"));
+        assert!(!yazilir('\u{200e}') && !yazilir('\n') && yazilir(' ') && yazilir('ı'));
+    }
+}

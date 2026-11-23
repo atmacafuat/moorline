@@ -6,7 +6,7 @@ ile duyurur; pencere kapanınca sunucu, duyuru ve alt süreçler tamamen durur. 
 Uygulama -> POST /oge. Öğe gelen/<id>/ altına yazılır, tek işçi sırayla işler:
 indir/kare/döküm -> claude -p ile ilham/<tarih>/not.md + profil.md -> commit/push. Protokol: PROTOKOL.md
 """
-import json, os, platform, re, shutil, socket, subprocess, sys, tempfile, threading, time, queue, urllib.parse
+import json, os, platform, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time, queue, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -2117,7 +2117,12 @@ def panoya(metin: str) -> bool:
         u.CloseClipboard()
 
 
+AYAR_KANAL = None  # yan.py (Moorline.exe): ayar.json'un tek sahibi Rust; f(None) okur, f(alan) yazar
+
+
 def ayar_oku() -> dict:
+    if AYAR_KANAL:
+        return AYAR_KANAL(None) or {}
     try:
         return json.loads(AYAR.read_text(encoding="utf-8")) if AYAR.exists() else {}
     except ValueError:
@@ -2125,6 +2130,8 @@ def ayar_oku() -> dict:
 
 
 def ayar_yaz(**alan):
+    if AYAR_KANAL:
+        return AYAR_KANAL(alan)
     with KILIT:
         a = ayar_oku()
         a.update(alan)
@@ -2210,12 +2217,32 @@ def yerel_istek(host: str | None, jeton: str | None, port: int | None = None) ->
 class Isleyici(BaseHTTPRequestHandler):
     timeout = 60  # yarım istek iş parçacığını sonsuza dek tutmasın
     cihaz = None  # doğrulanan telefonun kaydı (TLS sunucusu)
+    # İç sunucu (Moorline.exe ağı dinler, masaustu/src/sunucu.rs): kimlik kararı Rust'un, X-Ic-Kim ile gelir:
+    # "yerel" | "yerel-anon" (yerel uç, jeton/Host geçti mi) · "cihaz:<id>" | "onaysiz:<id>" | "" (TLS, Bearer)
+    kim = None
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        if getattr(self.server, "ic", False):
+            if not guven.esit(self.headers.get("X-Ic-Jeton") or "", self.server.jeton):
+                self.send_error(403)
+                return False
+            self.kim = self.headers.get("X-Ic-Kim") or ""
+            self.client_address = (self.headers.get("X-Ic-Ip") or "127.0.0.1", 0)
+        return True
+
+    @property
+    def yerel_uc(self) -> bool:
+        return getattr(self.server, "yerel", False) or (self.kim or "").startswith("yerel")
 
     def yerel(self) -> bool:
+        if self.kim is not None:
+            return self.kim == "yerel"
         return getattr(self.server, "yerel", False) and yerel_istek(self.headers.get("Host"), self.headers.get("X-Yerel-Jeton"))
 
     def eklenti(self) -> bool:
-        return getattr(self.server, "yerel", False) and (self.headers.get("Origin") or "").startswith(("chrome-extension://", "extension://"))
+        return self.yerel_uc and (self.headers.get("Origin") or "").startswith(("chrome-extension://", "extension://"))
 
     def cevap(self, kod: int, govde: dict | bytes, tip="application/json; charset=utf-8"):
         b = govde if isinstance(govde, bytes) else json.dumps(govde, ensure_ascii=False).encode("utf-8")
@@ -2242,13 +2269,24 @@ class Isleyici(BaseHTTPRequestHandler):
 
     def eslesti(self) -> bool:
         """Yerel sunucu: yerel jeton. TLS: onaylı cihazın Bearer jetonu (yoksa 401 jeton, onaysızsa 403 onay)."""
-        if getattr(self.server, "yerel", False):
+        if self.yerel_uc:
             if self.yerel():
                 return True
             self.at()
             self.cevap(401, {"hata": "jeton"})
             return False
         ip = self.client_address[0]
+        if self.kim is not None:  # Moorline.exe jetonu ve onayı denetledi
+            tur, _, cid = self.kim.partition(":")
+            if tur != "cihaz":
+                if tur != "onaysiz":
+                    kayit("jetonsuz istek reddedildi:", ip, self.path.split("?")[0])
+                self.at()
+                self.cevap(403, {"hata": "onay"}) if tur == "onaysiz" else self.cevap(401, {"hata": "jeton"})
+                return False
+            self.cihaz = next((c for c in guven.cihazlar() if c["id"] == cid), None) or {"id": cid}
+            TELEFON.update(zaman=time.time(), ip=ip)
+            return True
         a = self.headers.get("Authorization") or ""
         c = guven.bul(a[7:].strip() if a[:7].lower() == "bearer " else "")
         if not c:
@@ -2281,12 +2319,12 @@ class Isleyici(BaseHTTPRequestHandler):
         try:
             super().finish()
         finally:
-            if self.cihaz:
+            if self.cihaz and self.kim is None:
                 guven.oturum(self.cihaz["id"], self.connection, False)
 
     def telefon_ucu(self, yol: str) -> bool:
         """TLS sunucusunda /eslestir, /wake/*, /kumanda/*. True: istek burada yanıtlandı."""
-        if getattr(self.server, "yerel", False):
+        if self.yerel_uc:
             return False
         if yol == "/eslestir" and self.command == "POST":
             g = self.json_oku(2000)
@@ -2620,6 +2658,18 @@ class YerelSunucu(TekSunucu):
     yerel = True
 
 
+class IcSunucu(TekSunucu):
+    """Moorline.exe altında: ağı (TLS + yerel) Rust dinler, doğrulayıp buraya aktarır (127.0.0.1:<rastgele>, X-Ic-Jeton)."""
+    ic = True
+
+    def __init__(self):
+        self.jeton = secrets.token_hex(32)
+        super().__init__(("127.0.0.1", 0), Isleyici)
+
+
+IC: dict = {}  # yan.py doldurur: {"sor": f} — Rust'a istek (masaustu/src/main.rs "sunucu")
+
+
 class TlsSunucu(TekSunucu):
     """El sıkışma kabul döngüsünde değil iş parçacığında (takılan istemci kabulü durdurmaz), 10 sn sınırla."""
 
@@ -2655,6 +2705,30 @@ class Dinleyici:
     def ac(self):
         if self.sunucu:
             return
+        if IC:  # Moorline.exe: portları o açar (kapalıysa hata metni ondan)
+            s = IcSunucu()
+            r = IC["sor"]({"t": "sunucu", "ac": True, "port": PORT, "yerel_port": YEREL_PORT, "deneme": DENEME, "ad": AD,
+                           "ic_port": s.server_address[1], "ic_jeton": s.jeton}) or {"hata": "Moorline yanıt vermedi"}
+            if r.get("hata"):
+                s.server_close()
+                self.hata = r["hata"]
+                kayit("açılamadı:", self.hata)
+                return
+            self.sunucu, self.yerel = s, None
+        else:
+            try:
+                self._ac()
+            except OSError:
+                return
+        self.hata, self.dur = "", threading.Event()
+        for s in (self.sunucu, self.yerel):
+            if s:
+                threading.Thread(target=s.serve_forever, daemon=True).start()
+        if PORT == 8787:  # deneme portunda (GOZ_PORT) Bonjour yok: telefon gerçek Göz'ü bulsun
+            threading.Thread(target=self.duyur, args=(self.dur,), daemon=True).start()
+        kayit(f"dinliyor: {PORT}")
+
+    def _ac(self):
         try:
             # deneme kipinde yalnız bu PC: ağ açılmaz, güvenlik duvarı izin penceresi çıkmaz
             self.sunucu = TlsSunucu(("127.0.0.1" if DENEME else "0.0.0.0", PORT), Isleyici, guven.baglam())
@@ -2665,21 +2739,18 @@ class Dinleyici:
             self.sunucu = None
             self.hata = f"{PORT}/{YEREL_PORT} kullanımda: {e}"
             kayit("açılamadı:", self.hata)
-            return
-        self.hata, self.dur = "", threading.Event()
-        for s in (self.sunucu, self.yerel):
-            threading.Thread(target=s.serve_forever, daemon=True).start()
-        if PORT == 8787:  # deneme portunda (GOZ_PORT) Bonjour yok: telefon gerçek Göz'ü bulsun
-            threading.Thread(target=self.duyur, args=(self.dur,), daemon=True).start()
-        kayit(f"dinliyor: {PORT}")
+            raise
 
     def kapat(self):
         if not self.sunucu:
             return
         self.dur.set()
+        if IC:
+            IC["sor"]({"t": "sunucu", "ac": False})
         for s in (self.sunucu, self.yerel):
-            s.shutdown()
-            s.server_close()
+            if s:
+                s.shutdown()
+                s.server_close()
         self.sunucu, self.yerel, self.ipler = None, None, []
         kayit("kapandı")
 

@@ -3,10 +3,14 @@ D madde 3 (docs/PAKET-PLANI.md) arka ucu Rust'a taşıyınca bu dosya silinir. h
 pywebview yerine sahte bir `webview` modülü + SahtePencere konur, pencere işleri Rust'a gider.
 
 Sözleşme: satır başına bir JSON (UTF-8). Pencere adı: "ana" (helm) ya da "k<n>" (Wake küçük pencereleri).
-  Rust -> Python  {"id",ad,yol,args}  köprü çağrısı -> {"id",r} | {"id",h:hata}
-                  {"cevap":no,r}      js/dialog isteğinin sonucu
-                  {"olay":gosterildi(hwnd)|yuklendi|kapandi|kapaniyor(x,y,w,h,max)|durum(kucuk,max)|goster|cik, ad}
-  Python -> Rust  {"t":"hazir",veri,csp} · {"t":"ac",ad,url,harita,w,h,x,y,...} · {"t":"kapat"|"baslik"|"js"|"dialog",ad,...}
+  Rust -> Python  {"id",ad,yol,args}  köprü çağrısı (Rust'ta yazılmamış metotlar) -> {"id",r} | {"id",h:hata}
+                  {"cevap":no,r}      js/dialog/ayar/sunucu isteğinin sonucu
+                  {"olay":gosterildi(hwnd)|yuklendi|kapandi|kapaniyor|durum(kucuk,max)|goster|cik|tepsi|sayfa(s)
+                          |cihaz(istek)|kayit(s), ad}
+  Python -> Rust  {"t":"hazir",csp,ad,sayfalar} · {"t":"ac",ad,url,harita,w,h,x,y,...} · {"t":"kapat"|"baslik"|"js"|"dialog",ad,...}
+                  {"t":"ayar",yaz} (ayar.json Rust'ta) · {"t":"sunucu",ac,port,yerel_port,deneme,ad,ic_port,ic_jeton}
+Rust'ta (masaustu/src): tek örnek, ayar.json, helm.sayfalar/sayfa/tema/kapat(tepsi|simdi), pencere yeri, telefon
+sunucusu + eşleşme + Kumanda vekili (Göz/Wake iş uçları goz.IcSunucu'da, Rust doğrulayıp aktarır).
 stdin kapanırsa (Moorline.exe bitti) kapanış yapılır, süreç çıkar.
 """
 import enum, inspect, itertools, json, os, sys, threading, types
@@ -140,6 +144,7 @@ KOK = Path(__file__).resolve().parent
 sys.path.insert(0, str(KOK))
 import helm  # noqa: E402
 import goz  # noqa: E402
+import guven  # noqa: E402
 from goz import kayit, ayar_oku, ayar_yaz  # noqa: E402
 
 P = helm.P
@@ -171,13 +176,7 @@ def cikis():
 
 
 def kapaniyor(m: dict):
-    """X: yer kaydı, sonra arayüz sorar (helm.main kapaniyor ile aynı)."""
-    try:
-        eski = ayar_oku().get("pencere") or {}
-        yeni = eski if m.get("max") else {k: int(m[k]) for k in ("x", "y", "w", "h")}
-        ayar_yaz(pencere={**yeni, "max": bool(m.get("max"))})
-    except Exception as e:
-        kayit("pencere yeri:", e)
+    """X: yer kaydını Rust yaptı; arayüz sorar (iş sürüyorsa "bitince" de; helm.main kapaniyor ile aynı)."""
     try:
         ok = helm.js(f"window.Helm ? (Helm.kapanisSor({json.dumps(helm.mesgul_ayrinti())}), true) : false")
     except Exception:
@@ -226,6 +225,17 @@ def olay(m: dict):
         threading.Thread(target=geri_getir, daemon=True).start()
     elif o == "cik":
         helm.pencere_kapat()
+    elif o == "tepsi":  # Rust pencereyi yok etti
+        helm.pencere_gorunur(False)
+        kayit("tepsiye küçültüldü (WebView kapandı)")
+    elif o == "sayfa":
+        P["sayfa"] = m.get("s")
+    elif o == "cihaz":  # Rust'taki cihaz kaydı değişti / yeni eşleşme isteği (Wake menüsü, onay kartı, bildirim)
+        guven._haber()
+        for f in guven.ISTEK if m.get("istek") else ():
+            threading.Thread(target=f, args=(m["istek"],), daemon=True).start()
+    elif o == "kayit":
+        kayit(m.get("s", ""))
     elif o == "birak" and p:
         threading.Thread(target=birak, args=(p, m), daemon=True).start()
 
@@ -240,29 +250,7 @@ def birak(p: SahtePencere, m: dict):
                 getattr(h, "callback", h)(e)
 
 
-def main():
-    global HARITA
-    goz.denetim()
-    if not helm.tek_ornek():  # başka Moorline/Helm açık: o öne geldi; Moorline.exe EOF görünce çıkar
-        os._exit(0)
-    helm.tepsiye_al, helm.geri_getir = tepsiye_al, geri_getir  # helm.kapat / goster_bekle bunları çağırır
-    P.update(ad="Moorline", baslik="Moorline", kimlik="moorline.helm")
-    helm.ARKA.update(helm.arka_uclar(helm.SAYFALAR))
-    kayitli = ayar_oku().get("sayfa")
-    P["sayfa"] = kayitli if kayitli in helm.ARKA or kayitli in helm.ARAYUZ_SAYFA else "goz"
-    P["p"] = AnaPencere("ana", helm.Kopru(helm.ARKA))
-    HARITA = harita(P["p"].api)
-    goz.KABUK = SimpleNamespace(pencere=True, on=lambda: P["sayfa"] == "goz" and P["gorunur"] and helm.pencere_on(),
-                                yanip=helm.gorev_yanip, baslik=helm.baslik, bosta=helm.bitince_kontrol, js=helm.js,
-                                one=helm.pencere_on, goster=geri_getir)
-    goz.baslat()
-    if not goz.DENEME:  # Kumanda her zaman Moorline'la başlar, Moorline'la biter
-        helm.KUMANDA_D["hal"] = "basliyor"
-        threading.Thread(target=helm.kumanda_baslat, daemon=True).start()
-    os.chdir(KOK)
-    gonder({"t": "hazir", "veri": str(goz.VERI), "csp": helm.CSP})
-    ana_ac()
-    threading.Thread(target=helm.goster_bekle, args=(helm.TEK_AD + ".goster",), daemon=True).start()
+def oku():
     for satir in GIRIS:
         try:
             m = json.loads(satir)
@@ -278,6 +266,34 @@ def main():
         elif "olay" in m:
             olay(m)
     cikis()  # Moorline.exe kapandı
+
+
+def main():
+    global HARITA
+    # okuyucu en önce: ayar.json ve dinleyici Rust'a sorulur (tek örnek kilidini de Moorline.exe tuttu)
+    okuyucu = threading.Thread(target=oku, daemon=True)
+    okuyucu.start()
+    goz.AYAR_KANAL = lambda alan: sor({"t": "ayar", "yaz": alan})
+    goz.IC["sor"] = lambda d: sor(d, 10)
+    goz.denetim()
+    helm.tepsiye_al, helm.geri_getir = tepsiye_al, geri_getir  # helm.kapat bunları çağırır
+    P.update(ad="Moorline", baslik="Moorline", kimlik="moorline.helm")
+    helm.ARKA.update(helm.arka_uclar(helm.SAYFALAR))
+    kayitli = ayar_oku().get("sayfa")
+    P["sayfa"] = kayitli if kayitli in helm.ARKA or kayitli in helm.ARAYUZ_SAYFA else "goz"
+    P["p"] = AnaPencere("ana", helm.Kopru(helm.ARKA))
+    HARITA = harita(P["p"].api)
+    goz.KABUK = SimpleNamespace(pencere=True, on=lambda: P["sayfa"] == "goz" and P["gorunur"] and helm.pencere_on(),
+                                yanip=helm.gorev_yanip, baslik=helm.baslik, bosta=helm.bitince_kontrol, js=helm.js,
+                                one=helm.pencere_on, goster=geri_getir)
+    goz.baslat()
+    if not goz.DENEME:  # Kumanda her zaman Moorline'la başlar, Moorline'la biter
+        helm.KUMANDA_D["hal"] = "basliyor"
+        threading.Thread(target=helm.kumanda_baslat, daemon=True).start()
+    os.chdir(KOK)
+    gonder({"t": "hazir", "csp": helm.CSP, "ad": goz.AD, "sayfalar": list(helm.ARKA)})
+    ana_ac()
+    okuyucu.join()
 
 
 if __name__ == "__main__":

@@ -1,7 +1,12 @@
 //! Moorline.exe (Tauri 2) — D madde 1: kabuk. Pencere, tepsi, moorline:// protokolü (gömülü arayüz + ilham/), köprü.
-//! Arka uç şimdilik Python yan süreci (pc/yan.py): satır başına JSON, stdin/stdout. Sözleşme yan.py başında.
-//! Pencere kapanınca (tepsi) WebView tamamen yok edilir; tepsiden açınca yeniden kurulur. Tek örnek: yan.py (helm.tek_ornek).
+//! Arka uç: Rust'ta yazılan köprü metotlarını Rust yanıtlar (ana_kopru), kalanı Python yan sürecine (pc/yan.py) gider:
+//! satır başına JSON, stdin/stdout, sözleşme yan.py başında. Taşıma sayfa sayfa sürer, her adımda uygulama çalışır.
+//! Rust'ta: kabuk (kabuk.rs: ayar.json, tek örnek, helm.*), telefon sunucusu + eşleşme (sunucu.rs).
+//! Pencere kapanınca (tepsi) WebView tamamen yok edilir; tepsiden açınca yeniden kurulur.
 #![windows_subsystem = "windows"]
+
+mod kabuk;
+mod sunucu;
 
 use serde_json::{Value, json};
 use std::{
@@ -11,7 +16,7 @@ use std::{
     os::windows::process::CommandExt,
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
-    sync::{Mutex, atomic::{AtomicU64, Ordering}, mpsc},
+    sync::{Mutex, OnceLock, atomic::{AtomicU64, Ordering}, mpsc},
     time::Duration,
 };
 use tauri::{
@@ -31,8 +36,7 @@ struct Yan {
     surec: Mutex<Child>,
     bekleyen: Mutex<HashMap<u64, mpsc::Sender<Result<Value, String>>>>,
     sayac: AtomicU64,
-    veri: Mutex<PathBuf>, // ilham/ buradan (Python bildirir: goz.VERI)
-    csp: Mutex<String>,   // helm.CSP + Tauri IPC
+    csp: Mutex<String>, // helm.CSP + Tauri IPC
 }
 
 impl Yan {
@@ -46,16 +50,100 @@ fn yan(app: &AppHandle) -> State<'_, Yan> {
     app.state::<Yan>()
 }
 
-/// JS -> Python: window.pywebview.api.<yol>(...args); pencere etiketi hangi arka uç nesnesi olduğunu söyler.
+static APP: OnceLock<AppHandle> = OnceLock::new();
+
+/// Göz günlüğüne (goz.kayit: sunucu.log + arayüzdeki olaylar) yazar.
+pub fn kayit(s: &str) {
+    if let Some(a) = APP.get() {
+        olay(a, json!({"olay": "kayit", "s": s}));
+    }
+}
+
+/// JS: window.pywebview.api.<yol>(...args); pencere etiketi hangi arka uç nesnesi olduğunu söyler.
 #[tauri::command]
-async fn kopru(w: WebviewWindow, yan: State<'_, Yan>, yol: String, args: Value) -> Result<Value, String> {
-    let id = yan.sayac.fetch_add(1, Ordering::Relaxed);
-    let (tx, rx) = mpsc::channel();
-    yan.bekleyen.lock().unwrap().insert(id, tx);
-    yan.yaz(json!({"id": id, "ad": w.label(), "yol": yol, "args": args}));
-    tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or(Err("arka uç kapandı".into())))
+async fn kopru(w: WebviewWindow, yol: String, args: Value) -> Result<Value, String> {
+    let (app, ad) = (w.app_handle().clone(), w.label().to_string());
+    tauri::async_runtime::spawn_blocking(move || if ad == "ana" { ana_kopru(&app, &yol, args) } else { py_cagir(&app, &ad, &yol, args) })
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Python arka ucunda metot (bloklar; yanıtı okuyucu iş parçacığı getirir).
+fn py_cagir(app: &AppHandle, ad: &str, yol: &str, args: Value) -> Result<Value, String> {
+    let y = yan(app);
+    let id = y.sayac.fetch_add(1, Ordering::Relaxed);
+    let (tx, rx) = mpsc::channel();
+    y.bekleyen.lock().unwrap().insert(id, tx);
+    y.yaz(json!({"id": id, "ad": ad, "yol": yol, "args": args}));
+    rx.recv().unwrap_or(Err("arka uç kapandı".into()))
+}
+
+/// Göz durumu Python'dan; eşleşme penceresi (QR sırrı) artık burada, üstüne yazılır.
+fn goz_durum(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
+    let mut r = py_cagir(app, "ana", yol, args)?;
+    if let Some(o) = r.as_object_mut() {
+        o.insert("eslestirme".into(), sunucu::eslestirme_durum());
+    }
+    Ok(r)
+}
+
+/// Ana pencere köprüsü: Rust'ta yazılmış metot burada yanıtlanır, kalanı Python'a gider.
+fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
+    let s = |i: usize| args[i].as_str().unwrap_or("").to_string();
+    let durum = || goz_durum(app, "goz.durum", json!([]));
+    match yol {
+        "helm.sayfalar" => Ok(kabuk::sayfalar()),
+        "helm.sayfa" => {
+            let ok = kabuk::sayfa(&s(0));
+            if ok {
+                olay(app, json!({"olay": "sayfa", "s": s(0)}));
+            }
+            Ok(json!(ok))
+        }
+        "helm.tema" => Ok(json!(kabuk::tema(&s(0)))),
+        "helm.kapat" if s(0) == "tepsi" => {
+            // pencere ve WebView yok edilir, tepside yalnız Moorline.exe ("bitince" seçiliyse Python'da korunur)
+            if let Some(w) = app.get_webview_window("ana") {
+                let _ = w.destroy();
+            }
+            olay(app, json!({"olay": "tepsi"}));
+            Ok(json!(true))
+        }
+        "helm.kapat" if s(0) == "simdi" => {
+            cik(app);
+            Ok(json!(true))
+        }
+        "goz.cihaz_durum" => Ok(sunucu::cihaz_durum()),
+        "goz.eslestirme_ac" => {
+            if !sunucu::acik() {
+                py_cagir(app, "ana", "goz.anahtar", json!([true]))?; // ağ kapalıysa açılır (telefon bağlanabilsin)
+            }
+            let port = sunucu::ayar().map_or_else(kabuk::port, |a| a.port);
+            sunucu::eslestirme_ac(port, &sunucu::yerel_ipler(), &sunucu::ad()).map_err(|e| e.to_string())
+        }
+        "goz.eslestirme_kapat" => {
+            sunucu::eslestirme_kapat();
+            durum()
+        }
+        "goz.cihaz_onayla" => {
+            sunucu::onayla(&s(0));
+            durum()
+        }
+        "goz.cihaz_kaldir" => {
+            sunucu::iptal(&s(0));
+            durum()
+        }
+        "goz.cihaz_izin" => {
+            sunucu::izin(&s(0), &s(1), args[2].as_bool().unwrap_or(false));
+            durum()
+        }
+        "goz.deneme_sir_bitir" if kabuk::deneme() => {
+            sunucu::eslestirme_bitir();
+            Ok(json!(true))
+        }
+        "goz.durum" | "goz.anahtar" => goz_durum(app, yol, args),
+        _ => py_cagir(app, "ana", yol, args),
+    }
 }
 
 /// Python'un evaluate_js isteğinin sonucu (yalnız ifade; pywebview'deki gibi söz beklenir).
@@ -95,7 +183,7 @@ fn sun(app: &AppHandle, istek: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>>
         None if yol.starts_with("ilham/")
             && !yol.split('/').any(|p| p.is_empty() || p == ".." || p.contains([':', '\\', '%'])) =>
         {
-            std::fs::read(yan(app).veri.lock().unwrap().join(yol)).ok().map(Cow::Owned)
+            std::fs::read(kabuk::VERI.join(yol)).ok().map(Cow::Owned)
         }
         None => None,
     };
@@ -119,12 +207,22 @@ fn renk(s: &str) -> Option<Color> {
 }
 
 fn pencere_ac(app: &AppHandle, m: &Value) {
+    if std::env::var_os("MOORLINE_PENCERESIZ").is_some() {
+        return; // ekransız deneme/ölçüm: WebView hiç kurulmaz (tepsideki hal), köprü /deneme/kopru'dan
+    }
     let ad = m["ad"].as_str().unwrap_or("ana").to_string();
     if let Some(w) = app.get_webview_window(&ad) {
-        // açık: öne getir (tek örnek / tepsi "Aç")
+        // açık: öne getir (tek örnek / tepsi "Aç"); ekransız denemede (MOORLINE_GIZLI) asla görünmez
+        if std::env::var_os("MOORLINE_GIZLI").is_some() {
+            return;
+        }
+        let gizliydi = !w.is_visible().unwrap_or(true);
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        if gizliydi && ad == "ana" {
+            olay(app, json!({"olay": "durum", "ad": ad, "kucuk": false, "max": w.is_maximized().unwrap_or(false)}));
+        }
         return;
     }
     let sayi = |k: &str, d: f64| m[k].as_f64().unwrap_or(d);
@@ -144,9 +242,13 @@ fn pencere_ac(app: &AppHandle, m: &Value) {
         .maximized(!gizli && evet("max", false))
         .drag_and_drop(false) // HTML5 sürükle-bırak (Kumanda sıralama, Wake kartı) WebView'de kalsın
         .initialization_script(KOPRU_JS.replace("__HARITA__", &m["harita"].to_string()))
-        .on_page_load(|w, p| {
+        .on_page_load(move |w, p| {
             if p.event() == PageLoadEvent::Finished {
                 olay(w.app_handle(), json!({"olay": "yuklendi", "ad": w.label()}));
+                if gizli && w.label() == "ana" {
+                    // WebView gizli pencerede de "visible" der: arayüz görünmediğini bilsin (animasyonlar durur)
+                    olay(w.app_handle(), json!({"olay": "durum", "ad": w.label(), "kucuk": true, "max": false}));
+                }
             }
         });
     if let Some(c) = m["renk"].as_str().and_then(renk) {
@@ -167,14 +269,14 @@ fn pencere_ac(app: &AppHandle, m: &Value) {
     w.on_window_event(move |e| {
         let app = w2.app_handle();
         match e {
-            // ana pencere: kapanma iptal, arayüz sorar (tepsi / şimdi / bitince); yer kaydı Python'da
+            // ana pencere: kapanma iptal, yer kaydı burada, arayüz sorar (tepsi / şimdi / bitince; iş durumu Python'da)
             WindowEvent::CloseRequested { api, .. } if w2.label() == "ana" => {
                 api.prevent_close();
                 let s = w2.scale_factor().unwrap_or(1.0);
                 let p = w2.outer_position().map(|p| p.to_logical::<f64>(s)).unwrap_or_default();
                 let b = w2.inner_size().map(|b| b.to_logical::<f64>(s)).unwrap_or_default();
-                olay(app, json!({"olay": "kapaniyor", "ad": "ana", "x": p.x, "y": p.y, "w": b.width, "h": b.height,
-                                  "max": w2.is_maximized().unwrap_or(false)}));
+                kabuk::pencere_yeri_yaz(p.x, p.y, b.width, b.height, w2.is_maximized().unwrap_or(false));
+                olay(app, json!({"olay": "kapaniyor", "ad": "ana"}));
             }
             WindowEvent::Destroyed => olay(app, json!({"olay": "kapandi", "ad": w2.label()})),
             WindowEvent::Resized(_) if w2.label() == "ana" => {
@@ -256,7 +358,9 @@ fn komut(app: &AppHandle, m: Value) {
     let ad = m["ad"].as_str().unwrap_or("ana");
     match m["t"].as_str().unwrap_or("") {
         "hazir" => {
-            *yan(app).veri.lock().unwrap() = PathBuf::from(m["veri"].as_str().unwrap_or("."));
+            let arka: Vec<String> = m["sayfalar"].as_array().into_iter().flatten().filter_map(|s| s.as_str().map(String::from)).collect();
+            kabuk::hazir(&arka);
+            sunucu::ad_bildir(m["ad"].as_str().unwrap_or(""));
             *yan(app).csp.lock().unwrap() = m["csp"].as_str().unwrap_or("").replace(
                 "connect-src 'self'",
                 "connect-src 'self' ipc: http://ipc.localhost",
@@ -287,6 +391,36 @@ fn komut(app: &AppHandle, m: Value) {
                 }
                 None => olay(app, json!({"cevap": no, "r": null})),
             }
+        }
+        // ayar.json'un tek sahibi burası: Python goz.ayar_oku / ayar_yaz buraya sorar
+        "ayar" => {
+            let r = match m["yaz"].as_object() {
+                Some(a) => kabuk::ayar_yaz(a.clone()),
+                None => kabuk::ayar_oku(),
+            };
+            olay(app, json!({"cevap": m["no"], "r": r}));
+        }
+        // Göz dinleyicisi açıldı/kapandı: ağ uçlarını burası dinler, iş uçları Python iç sunucusunda
+        "sunucu" => {
+            let r = if m["ac"].as_bool() == Some(true) {
+                let p = |k: &str| m[k].as_u64().unwrap_or(0) as u16;
+                sunucu::ad_bildir(m["ad"].as_str().unwrap_or(""));
+                let a = sunucu::Ayar {
+                    port: p("port"),
+                    yerel_port: p("yerel_port"),
+                    deneme: m["deneme"].as_bool().unwrap_or(false),
+                    ic_port: p("ic_port"),
+                    ic_jeton: m["ic_jeton"].as_str().unwrap_or("").into(),
+                };
+                match sunucu::ac(a) {
+                    Ok(()) => json!({"ok": true}),
+                    Err(h) => json!({"hata": h}),
+                }
+            } else {
+                sunucu::kapat();
+                json!({"ok": true})
+            };
+            olay(app, json!({"cevap": m["no"], "r": r}));
         }
         "dialog" => {
             let a = app.clone();
@@ -362,6 +496,9 @@ fn yan_baslat() -> std::io::Result<Child> {
 }
 
 fn main() {
+    if !kabuk::tek_ornek() {
+        return; // başka Moorline/Helm açık: o öne geldi
+    }
     let mut surec = match yan_baslat() {
         Ok(s) => s,
         Err(_) => std::process::exit(1),
@@ -374,13 +511,19 @@ fn main() {
             surec: Mutex::new(surec),
             bekleyen: Mutex::default(),
             sayac: AtomicU64::new(1),
-            veri: Mutex::default(),
             csp: Mutex::default(),
         })
         .register_uri_scheme_protocol("moorline", |c, istek| sun(c.app_handle(), istek))
         .invoke_handler(tauri::generate_handler![kopru, js_sonuc])
         .setup(move |app| {
             let app = app.handle().clone();
+            let _ = APP.set(app.clone());
+            let a = app.clone();
+            kabuk::goster_bekle(move || olay(&a, json!({"olay": "goster"})));
+            let a = app.clone();
+            sunucu::haber_bagla(move |v| olay(&a, v));
+            let a = app.clone();
+            sunucu::kopru_bagla(move |yol, args| ana_kopru(&a, yol, args));
             std::thread::spawn(move || {
                 for satir in BufReader::new(cikis).lines() {
                     let Ok(m) = satir.map(|s| serde_json::from_str::<Value>(&s).unwrap_or_default()) else { break };

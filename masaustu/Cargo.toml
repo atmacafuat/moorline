@@ -15,7 +15,16 @@ tauri-build = { version = "2.7.4", features = [] }
 [dependencies]
 tauri = { version = "2.12.5", features = ["tray-icon"] }
 tauri-plugin-dialog = "2.8.3"
-serde_json = "1.0"
+serde = "1" # ağaçta zaten var (ayar.json yazıcısı)
+serde_json = { version = "1.0", features = ["preserve_order"] } # ayar.json anahtar sırası Python'daki gibi kalsın
+# D madde 3, telefon sunucusu (gerekçe: docs/PAKET-PLANI.md D): TLS rustls + ring (ağaçta zaten var; aws-lc yok),
+# ring ayrıca HMAC/SHA-256/rastgele/ECDSA (sertifika üretimi elle DER, rcgen yok); base64 ağaçta zaten var;
+# qrcodegen: eşleşme QR'ı (bağımlılıksız tek dosya; guven.py'deki elle yazılmış QR'ın karşılığı).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+ring = "0.17"
+base64 = "0.21"
+qrcodegen = "1.8"
+socket2 = "0.6" # ağaçta zaten var: SO_EXCLUSIVEADDRUSE bağlamadan önce
 # zaten wry'nin bağımlılıkları (aynı sürüm): bırakılan dosyanın tam yolu WebView2 ek nesnelerinden
 webview2-com = "0.39.1"
 windows-core = "0.62"
