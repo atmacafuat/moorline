@@ -450,12 +450,12 @@ def t_is_inceleme(pg):
     bekle(pg, "document.querySelector('#ort').classList.contains('ac')", ne="inceleme açılmadı")
 
 
-@madde("Ayarlar: dümen (modül etiketleri → sayfa), tema Sistem/Açık/Koyu (+API), Unut onayı, Aç düğmeleri, durum satırları")
+@madde("Ayarlar: Modüller satırları (→ sayfa), tema Sistem/Açık/Koyu (+API), Unut onayı, Aç düğmeleri, durum satırları")
 def t_ayar(pg):
     pg.click('.rd[data-s="ayarlar"]')
-    bekle(pg, "document.querySelectorAll('#ad-sahne .ad-m').length>=4", ne="dümen etiketleri yok")
-    bekle(pg, "document.querySelector('#dk-don .tut[data-m=\"goz\"]').classList.contains('on')", ne="Göz kolu kırmızı değil")
-    g = pg.inner_text('.ad-m[data-m="goz"]'); ok("yeni" in g or "dinliyor" in g, "Göz durumu: " + g)
+    bekle(pg, "document.querySelectorAll('#a-mod .a-m').length>=3", ne="modül satırları yok")
+    bekle(pg, "document.querySelector('#a-mod .a-m[data-m=\"goz\"] .dur').dataset.d==='var'", ne="Göz açık görünmüyor")
+    g = pg.inner_text('.a-m[data-m="goz"]'); ok("yeni" in g or "dinliyor" in g, "Göz durumu: " + g)
     ok(js(pg, "document.documentElement.dataset.tema") == "", "sistem+koyu → koyu olmalı")
     pg.click('#temasec [data-t="acik"]'); ok(js(pg, "document.documentElement.dataset.tema") == "acik", "Açık")
     ok(cagri(pg, "helm.tema")[-1] == ["acik"], "tema API")
@@ -468,7 +468,7 @@ def t_ayar(pg):
     pg.click("#unut"); ok(cagri(pg, "eslesmeyi_unut") == [], "ilk tıkta unuttu"); ok("Evet" in pg.inner_text("#unut"), "onay yazısı yok")
     pg.click("#unut"); bekle(pg, "document.querySelector('#a-tel').textContent==='Eşleşme yok'", ne="unutulmadı"); ok(pg.is_hidden("#unut"), "Unut gizlenmedi")
     pg.click('[data-ac="profil.md"]'); ok(cagri(pg, "ac")[-1] == ["profil.md"], "profil.md"); pg.click("#klasor"); ok(len(cagri(pg, "klasoru_ac")) == 1, "klasör")
-    pg.click('.ad-m[data-m="kumanda"]'); bekle(pg, "Helm.etkin==='kumanda'", ne="dümen etiketi PC sayfasına gitmedi")
+    pg.click('.a-m[data-m="kumanda"]'); bekle(pg, "Helm.etkin==='kumanda'", ne="modül satırı PC sayfasına gitmedi")
 
 
 @madde("Tema: açık sistem renk şemasında Sistem=açık", tema="light")
