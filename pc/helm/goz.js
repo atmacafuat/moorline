@@ -136,30 +136,9 @@ const seritS=()=>{const a=$('#arac');a.classList.toggle('son',a.scrollLeft+a.cli
 $('#arac').addEventListener('wheel',e=>{const a=$('#arac');if(a.scrollWidth>a.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){a.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('#arac').addEventListener('scroll',seritS);addEventListener('resize',()=>{seritS();panelYer()});
 $('#sw').onclick=async()=>{durumCiz(await api().anahtar(!durum.acik))};
-/* ---------- cihazlar: QR eşleşme, PC onayı, Kumanda izinleri (varsayılan kapalı), kaldırma (docs/PROTOCOL-V2.md) ---------- */
-const IZIN_AD={ses:'Ses',kilitle:'Kilitle',uyku:'Uyku',guc:'Güç'};
-let KM_UYG=[], CIHAZ_ANAHTAR='';
-async function kmUyg(){try{const e=await window.pywebview.api.kumanda?.eylemler();KM_UYG=(e?.eylemler||[]).filter(x=>x.tur==='uygulama');CIHAZ_ANAHTAR=''}catch{}}
-function cihazCiz(d){
-  const l=d.cihazlar||[], k=JSON.stringify([l,KM_UYG.map(u=>u.id)]);
-  const e=d.eslestirme||{};
-  if(!e.acik)$('#esle-qr').hidden=true; else $('#qr-kalan').textContent=e.kalan+' sn';
-  if(k===CIHAZ_ANAHTAR)return; CIHAZ_ANAHTAR=k;
-  const ch=[...Object.entries(IZIN_AD),...KM_UYG.map(u=>['uygulama:'+u.id,u.ad])];
-  $('#cihazlar').innerHTML=l.map(c=>{const iz=new Set(c.izinler||[]);
-    return `<div class="satir cihaz" data-c="${esc(c.id)}"><span class="ikon">${ic('phone')}</span><div class="metin"><div class="m1">${esc(c.ad)}</div>`
-      +`<div class="m2 mono">${c.onayli?esc([c.ip,c.son?once(c.son):''].filter(Boolean).join(' · ')):'onay bekliyor'}</div>`
-      +(c.onayli?`<div class="izinler" role="group" aria-label="Kumanda izinleri">${ch.map(([i,a])=>`<button class="izin${iz.has(i)?' on':''}" data-i="${esc(i)}" aria-pressed="${iz.has(i)}">${esc(a)}</button>`).join('')}</div>`:'')
-      +`</div>${c.onayli?'':'<button class="hapd vurgu" data-onay>Onayla</button>'}<button class="hapd" data-kaldir>${c.onayli?'Kaldır':'Reddet'}</button></div>`}).join('');
-  $$('#cihazlar .cihaz').forEach(s=>{const id=s.dataset.c;
-    const o=s.querySelector('[data-onay]'); if(o)o.onclick=async()=>durumCiz(await api().cihaz_onayla(id));
-    onayli(s.querySelector('[data-kaldir]'),'Emin misin?',async()=>durumCiz(await api().cihaz_kaldir(id)));
-    s.querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>durumCiz(await api().cihaz_izin(id,b.dataset.i,!b.classList.contains('on'))))});
-}
-$('#esle').onclick=async()=>{const q=await api().eslestirme_ac();$('#qr').innerHTML=q.svg;$('#qr-kalan').textContent=q.kalan+' sn';$('#esle-qr').hidden=false;kmUyg()};
-$('#esle-kapat').onclick=async()=>{$('#esle-qr').hidden=true;durumCiz(await api().eslestirme_kapat())};
+/* cihazlar (QR, onay, izinler) uygulama düzeyinde: helm/cihaz.js; burada yalnız Ayarlar satırının özeti */
+$('#a-cihaz').onclick=()=>Helm.cihazlarAc?.();
 $('#ek-jeton').onclick=async()=>{const m=$('#ek-jeton .m2');m.textContent=await api().eklenti_jetonu()?'kopyalandı':'kopyalanamadı';setTimeout(()=>m.textContent='kopyala',1400)};
-window.addEventListener('pywebviewready',kmUyg);
 $('#klasor').onclick=()=>api().klasoru_ac();
 $('#logac').onclick=()=>{$('#logk').hidden=!$('#logk').hidden;$('#logac').textContent=$('#logk').hidden?'Günlük':'Kapat'};
 $('#logkop').onclick=e=>kopyala(e.currentTarget,(durum.olaylar||[]).join('\n'));
@@ -320,12 +299,9 @@ function durumCiz(d){
   $('#a-api').textContent=d.api||(kal!=null?`${Math.max(kal,0)} gün kaldı`:'hazır');
   $('#a-api').classList.toggle('uyr',!!uy);
   $('#a-mal').textContent=d.ay_maliyet!=null?para(d.ay_maliyet)||'$0':'—';
-  const e=d.eslesme;
-  Helm.telefon(!e.var?{d:'yok',t:'Telefon yok'}:{d:e.zaman&&Date.now()/1000-e.zaman<600?'bagli':'uzak',t:e.zaman?'iPhone · '+once(e.zaman):'iPhone'});
-  const bek=(d.cihazlar||[]).filter(c=>!c.onayli).length;
-  $('#a-tel').textContent=e.var?e.kimlik:'Cihaz yok';
-  $('#a-tel2').textContent=bek?`${bek} onay bekliyor`:e.var?(e.ip?e.ip+' · '+once(e.zaman):'eşleşmiş'):'';
-  cihazCiz(d);
+  const e=d.eslesme||{}, bek=(e.bekleyen||[]).length;
+  Helm.cihazVeri?.(d);
+  $('#a-tel2').textContent=bek?`${bek} onay bekliyor`:e.var?e.kimlik:'telefon yok';
   const ek=d.eklenti||{};
   $('#a-chr').textContent=ek.bagli?'bağlı'+(ek.zaman?' · '+once(ek.zaman):''):ek.zaman?'son '+once(ek.zaman):'bağlı değil';
   const ts=d.tasarruf||{};

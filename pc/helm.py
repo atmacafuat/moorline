@@ -530,7 +530,8 @@ def main(ad: str = "Moorline", sayfalar=SAYFALAR, kimlik: str = "moorline.helm")
     kayitli = ayar_oku().get("sayfa")
     P["sayfa"] = kayitli if kayitli in ARKA or kayitli in ARAYUZ_SAYFA else "goz"
     goz.KABUK = SimpleNamespace(pencere=True, on=lambda: P["sayfa"] == "goz" and P["gorunur"] and pencere_on(),
-                                yanip=gorev_yanip, baslik=baslik, bosta=bitince_kontrol, js=js)
+                                yanip=gorev_yanip, baslik=baslik, bosta=bitince_kontrol, js=js,
+                                one=pencere_on, goster=geri_getir)
     goz.baslat()
     if not goz.DENEME and not WAKE_KIP:  # Kumanda her zaman Helm'le başlar, Helm'le biter
         KUMANDA_D["hal"] = "basliyor"

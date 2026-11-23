@@ -115,8 +115,6 @@
     sw.classList.toggle('on', D.sagtik); sw.setAttribute('aria-checked', D.sagtik);
     kok.querySelector('.w-sagtik').classList.toggle('kapali', !D.sagtik);
     Helm.rz('wake', D.giden.filter(o => o.durum === 'bekliyor').length);
-    const e = D.eslesme;  // Göz sayfası görünmezken de başlık rozeti güncel kalsın (Göz'le aynı kural)
-    Helm.telefon(!e.var ? { d: 'yok', t: 'Telefon yok' } : { d: e.zaman && D.simdi - e.zaman < 600 ? 'bagli' : 'uzak', t: e.zaman ? 'iPhone · ' + once(e.zaman, D.simdi) : 'iPhone' });
     durumYaz();
   }
   async function yokla() {

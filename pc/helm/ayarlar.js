@@ -53,8 +53,7 @@
       b.onpointerleave = b.onblur = () => vurgu(b.dataset.m, false);
       b.onclick = () => {
         if (b.dataset.m !== 'telefon') return Helm.git(b.dataset.m);
-        const r = $('#a-tel')?.closest('.satir'); r?.scrollIntoView({ block: 'center', behavior: AZ.matches ? 'auto' : 'smooth' });
-        r?.animate([{ background: 'var(--yuzey3)' }, { background: 'transparent' }], { duration: 1200 });
+        Helm.cihazlarAc?.();
       };
     });
     $('#dk-teker').onclick = () => { cevir(aci + 360, 1400); $$('.ad-m svg.s').forEach((s, i) => setTimeout(() => kip(s), 200 + i * 90)); };
@@ -73,7 +72,7 @@
     }
     $('#dk-n').textContent = l.filter(m => MOD[m]?.on).length; $('#dk-t').textContent = l.length;
   }
-  function telefon(t) { koy('telefon', t.d === 'bagli', t.d === 'yok' ? 'yok' : t.t.replace(/^iPhone\s*·\s*/, '')); ciz(); }
+  function telefon(t) { koy('telefon', t.d === 'bagli', t.d === 'yok' ? 'yok' : t.d === 'bekliyor' ? 'onay bekliyor' : t.t.replace(/^.*?·\s*/, '')); ciz(); }
   document.addEventListener('helm-telefon', e => { if (Helm.gorunur('ayarlar')) telefon(e.detail); });
 
   async function kumanda() {

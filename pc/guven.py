@@ -28,6 +28,7 @@ ESLESME: dict = {}         # açık eşleşme penceresi: {"sir": bytes, "bitis":
 OTURUM: dict = {}          # cihaz id -> açık bağlantılar (iptalde kapatılır)
 NONCE: dict = {}           # Kumanda imzası tekrar koruması: nonce -> zaman
 DEGISTI: list = []         # cihaz listesi değişince çağrılır (Wake sağ tık menüsü)
+ISTEK: list = []           # yeni eşleşme isteği gelince f(cihaz) (PC'de onay kartı, görev çubuğu)
 
 
 def _acl(yol: Path):
@@ -154,6 +155,15 @@ def cihazlar() -> list[dict]:
         return [{k: c.get(k) for k in ("id", "ad", "onayli", "izinler", "olusma", "son", "ip")} for c in _oku()]
 
 
+def eslesme_ozet() -> dict:
+    """Telefon durumunun tek kaynağı (başlık çipi, Göz, Wake): onaylı cihazlar + onay bekleyenler."""
+    l = cihazlar()
+    on = [c for c in l if c["onayli"]]
+    son = max(on, key=lambda c: c.get("son") or 0, default=None)
+    return {"var": bool(on), "kimlik": ", ".join(c["ad"] for c in on), "zaman": son and son.get("son"),
+            "ip": son and son.get("ip"), "bekleyen": [{k: c.get(k) for k in ("id", "ad", "ip", "olusma")} for c in l if not c["onayli"]]}
+
+
 def eslestirme_ac(port: int, ipler: list[str], ad: str) -> dict:
     """PC'de kullanıcı açar. Yeni sır (eskisi geçersiz). QR metni + SVG + kalan sn."""
     with KILIT:
@@ -201,6 +211,9 @@ def eslestir(sir: str, ad: str, ip: str) -> tuple[int, dict]:
              "anahtar": anahtar.hex(), "onayli": False, "izinler": [], "olusma": int(time.time()), "son": None, "ip": ip}
         _yaz(_oku() + [c])
     surec.kayit("guven: eşleşme isteği", ad, ip)
+    _haber()
+    for f in ISTEK:
+        threading.Thread(target=f, args=({"id": c["id"], "ad": ad, "ip": ip},), daemon=True).start()
     return 200, {"cihaz": c["id"], "jeton": jeton, "kumanda": base64.b64encode(anahtar).decode(), "ad": socket.gethostname(),
                  "durum": "bekliyor"}
 

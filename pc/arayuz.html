@@ -138,6 +138,7 @@ body.surukle .birak b{transform:none}
 <link rel="stylesheet" href="helm/kabuk.css">
 <link rel="stylesheet" href="helm/goz.css">
 <link rel="stylesheet" href="helm/ayarlar.css">
+<link rel="stylesheet" href="helm/cihaz.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -306,9 +307,7 @@ body.surukle .birak b{transform:none}
       <button class="satir" id="k-sil"><span class="ikon"><svg class="ic"><use href="#trash"/></svg></span><div class="metin"><div class="m1">Tüm verilerimi sil</div><div class="m2 mono" id="k-veri"></div></div></button>
      </div></div>
      <div data-g id="v-ayar"><div class="grup-bas">Göz</div><div class="grup">
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#phone"/></svg></span><div class="metin"><div class="m1" id="a-tel">Cihaz yok</div><div class="m2 mono" id="a-tel2"></div></div><button class="hapd" id="esle">Eşleştir</button></div>
-      <div class="satir esle-qr" id="esle-qr" hidden><div id="qr" aria-label="Eşleşme QR kodu"></div><div class="metin"><div class="m1">Telefonla tara</div><div class="m2 mono" id="qr-kalan"></div></div><button class="hapd" id="esle-kapat">Kapat</button></div>
-      <div id="cihazlar"></div>
+      <button class="satir" id="a-cihaz"><span class="ikon"><svg class="ic"><use href="#phone"/></svg></span><div class="metin"><div class="m1" id="a-tel">Cihazlar</div><div class="m2 mono" id="a-tel2"></div></div><svg class="ic"><use href="#sag"/></svg></button>
       <button class="satir" id="ek-jeton"><span class="ikon"><svg class="ic"><use href="#key"/></svg></span><div class="metin"><div class="m1">Eklenti anahtarı</div><div class="m2 mono">kopyala</div></div></button>
       <div class="satir"><span class="ikon"><svg class="ic"><use href="#chrome"/></svg></span><div class="metin"><div class="m1">Chrome eklentisi</div><div class="m2 mono" id="a-chr"></div></div></div>
       <div class="satir"><span class="ikon"><svg class="ic"><use href="#pc"/></svg></span><div class="metin"><div class="m1" id="a-pc"></div><div class="m2 mono" id="a-pc2"></div></div></div>
@@ -345,5 +344,6 @@ body.surukle .birak b{transform:none}
 
 <script src="helm/kabuk.js"></script>
 <script src="helm/goz.js"></script>
+<script src="helm/cihaz.js"></script>
 </body>
 </html>

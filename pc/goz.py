@@ -90,8 +90,9 @@ surec.kayit = kayit
 # Pencereye bağlı işler kabuktan gelir (helm.py bağlar); kabuksuz (denetim, test betiği) yalnız günlük.
 # pencere: pencere var mı · on(): pencere önde ve Göz sayfası açık · yanip(): görev çubuğu yanıp söner
 # baslik(ilerleme): "7/15" ya da "" · bosta(): Göz işi bitmiş olabilir ("bitince kapat") · js(kod): deneme betiği
-KABUK = SimpleNamespace(pencere=False, on=lambda: False, yanip=lambda: None, baslik=lambda ilerleme: None,
-                        bosta=lambda: None, js=lambda kod: None)
+# one(): pencere önde (hangi sayfa olursa) · goster(): tepsiden/küçükten geri getir
+KABUK = SimpleNamespace(pencere=False, on=lambda: False, yanip=lambda n=3: None, baslik=lambda ilerleme: None,
+                        bosta=lambda: None, js=lambda kod: None, one=lambda: False, goster=lambda: None)
 
 
 def calistir(komut: list[str], input: str | None = None, timeout: float | None = None, **kw) -> subprocess.CompletedProcess:
@@ -2074,10 +2075,18 @@ def bildir(metin: str, tur: str = "hazir"):
             BILDIRIMLER.append({"id": uuid.uuid4().hex[:8], "metin": metin, "tur": tur, "zaman": time.time()})
             del BILDIRIMLER[:-20]
             return
-        guvenli = metin.replace("&", "&amp;").replace("<", "&lt;").replace("'", "&apos;")
+        windows_bildirim(metin)
+    except Exception as e:
+        kayit("bildirim:", e)
+
+
+def windows_bildirim(metin: str, baslik: str = "Göz"):
+    """Windows bildirimi (PowerShell + WinRT; yeni bağımlılık yok)."""
+    try:
+        guvenli, b = (x.replace("&", "&amp;").replace("<", "&lt;").replace("'", "&apos;") for x in (metin, baslik))
         ps = ("[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]>$null;"
               "$x=New-Object Windows.Data.Xml.Dom.XmlDocument;"
-              f"$x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>Göz</text><text>{guvenli}</text></binding></visual></toast>');"
+              f"$x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>{b}</text><text>{guvenli}</text></binding></visual></toast>');"
               "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("
               "'{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show("
               "[Windows.UI.Notifications.ToastNotification]::new($x))")
@@ -2709,17 +2718,31 @@ class Dinleyici:
 DINLEYICI = Dinleyici()
 
 
+def eslesme_istek(c: dict):
+    """Telefon QR'ı okuttu: hangi sayfa açıksa onay kartı hemen açılır (yoklama beklenmez); pencere arkadaysa
+    öne gelir, görev çubuğu yanıp söner ve Windows bildirimi düşer."""
+    if not KABUK.pencere:
+        return
+    try:
+        KABUK.js("window.Helm&&Helm.cihazIstek&&Helm.cihazIstek()")
+        if not KABUK.one():
+            KABUK.goster()
+            KABUK.yanip(6)
+            windows_bildirim(f"{c['ad']} · {c['ip']}", "Telefon bağlanmak istiyor")
+    except Exception as e:
+        kayit("eşleşme isteği bildirimi:", e)
+
+
+guven.ISTEK.append(eslesme_istek)
+
+
 class Kopru:
     """Göz sayfasının arka ucu: arayuz.html -> window.pywebview.api.goz.<ad>(). Kabuk sözleşmesi: durum(), kapat()."""
 
     def durum(self) -> dict:
-        cl = guven.cihazlar()
-        on = [c for c in cl if c["onayli"]]
         return {"acik": DINLEYICI.acik, "ad": AD, "port": PORT,
                 "ipler": DINLEYICI.ipler or (yerel_ipler() if DINLEYICI.acik else []),
-                "eslesme": {"var": bool(on), "kimlik": ", ".join(c["ad"] for c in on), "zaman": TELEFON.get("zaman"),
-                            "ip": TELEFON.get("ip")},
-                "cihazlar": cl, "eslestirme": guven.eslestirme_durum(), "yerel_port": YEREL_PORT,
+                **self.cihaz_durum(), "yerel_port": YEREL_PORT,
                 # "alt" (Popen kümesi) JSON'a çevrilemez: giderse durum() düşer, pencere son halinde donar
                 "islenenler": [{k: v for k, v in dict(x).items() if k != "alt"} for x in list(CALISAN.values())], "hata": DINLEYICI.hata,
                 "son_hata": SON_HATA.get("metin", ""), "dogrulama": DOGRULA_SAY[0],
@@ -2772,6 +2795,10 @@ class Kopru:
         return self.durum()
 
     # --- cihazlar (docs/PROTOCOL-V2.md): eşleşme yalnız buradan açılır, yeni cihaz burada onaylanır ---
+    def cihaz_durum(self) -> dict:
+        """Kabuğun Cihazlar katmanı (başlık çipi, onay kartı, panel) her sayfada bunu yoklar: hafif, ağ yok."""
+        return {"eslesme": guven.eslesme_ozet(), "cihazlar": guven.cihazlar(), "eslestirme": guven.eslestirme_durum()}
+
     def eslestirme_ac(self) -> dict:
         """QR: {metin, svg, kalan}. Ağ kapalıysa açılır (telefon bağlanabilsin)."""
         DINLEYICI.ac()

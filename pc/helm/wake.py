@@ -1206,6 +1206,7 @@ class Sayfa:
             al._ac()
 
     def durum(self) -> dict:
+        import guven
         simdi = time.time()
         with KILIT:
             canli = [{k: v for k, v in c.items() if k not in ("klasor", "iptal", "alt")} | {"hiz": mbs(c["alinan"], simdi - c["bas"])}
@@ -1216,7 +1217,7 @@ class Sayfa:
                 "klasor": str(indirilenler()), "giden": giden, "gelen": gelen, "canli": canli,
                 "uygulama": simdi - YOKLAMA[0] < 8, "sagtik": sagtik_var(), "simdi": simdi,
                 "onizle": f"http://127.0.0.1:{port()}/wake/onizle/", "jeton": JETON,
-                "eslesme": {"var": bool(cihazlar()), "zaman": self._goz.TELEFON.get("zaman")}}
+                "eslesme": guven.eslesme_ozet()}
 
     def ekle(self, yollar) -> dict:
         ekle(yollar or [])

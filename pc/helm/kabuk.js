@@ -5,7 +5,7 @@
      false gelince yoklama, zamanlayıcı, önizleme durur (Helm.gorunur(ad) ile de sorulabilir).
    Köprü: Helm.api('ekran').durum() === window.pywebview.api.ekran.durum(); kabuk: Helm.api('helm').
    Ortak: Helm.seg(el, cb) bölmeli seçici, Helm.sim(ad) ray simgesi, Helm.rz(ad, n) ray rozeti,
-   Helm.telefon({d:'bagli'|'uzak'|'yok', t:'iPhone · 2 dk'}) başlık rozeti, Helm.temaYenile() tema seçicisini işaretler. */
+   Helm.telefon({d:'bagli'|'uzak'|'bekliyor'|'yok', t:'iPhone · 2 dk'}) başlık rozeti (helm/cihaz.js yazar; tıklayınca Cihazlar), Helm.temaYenile() tema seçicisini işaretler. */
 (() => {
   // hata defteri (denemeler window.__hata'yı okur): yakalanmamış hata, söz reddi, console.error; iptal edilen animasyon hata değil
   const H = window.__hata = [], ce = console.error.bind(console);
@@ -250,6 +250,7 @@
     temaYenile: tema,
     tasarla: () => tasarla(kok(etkin)?.querySelector('.govde')),
     get etkin() { return etkin; },
+    get pencereAcik() { return pencere; },  // pencere görünür mü (tepsi/küçük değil)
     get cagri() { return cagri; },
   };
 })();
