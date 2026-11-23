@@ -1,9 +1,9 @@
-"""Göz PC arayüzü uçtan uca testi (Playwright + sahte API). Kullanım: py -3.11 test_arayuz.py
+﻿"""Göz PC arayüzü uçtan uca testi (Playwright + sahte API). Kullanım: py -3.11 test_arayuz.py
 Çıktı: tasarim/yenileme/test-cikti.txt. arayuz.html / sahte.js'ye dokunmaz; gerçek veriye yazmaz."""
 import os, sys, time, pathlib, traceback
 from playwright.sync_api import sync_playwright
 
-KOK = pathlib.Path(__file__).resolve().parents[2]
+KOK = pathlib.Path(__file__).resolve().parents[1]  # pc/
 CIKTI = pathlib.Path(__file__).with_name("test-cikti.txt")
 KILIT = pathlib.Path(os.environ.get("OLCUM_KILIT") or pathlib.Path(__import__("tempfile").gettempdir()) / "olcum.kilit")
 ILK = "20261111-000729"  # ornek.js[0]: konu'da [m:ss], doğru'da Kaynaklar + Devamı, yarar var
