@@ -14,5 +14,6 @@ Inputs: `THREAT-MODEL.md`, `SECURITY-DESIGN.md`, `SECURITY-REVIEW-SOL.md`. Where
 10. **Odak shared memory:** ACL restricted to the current user (+ the service identity it needs).
 11. **UI:** add a CSP to the pywebview pages; escape all inserted text (review F11).
 12. **Firewall:** rules scoped to Private profile + local subnet.
+13. **Conch (phone audio) Wi-Fi path is disabled in v1**, same reason as #7 (no unpaired plain TCP). Conch = Bluetooth (Windows A2DP sink, OS pairing) + USB broadcast (PC dials the phone's loopback port 5310 through usbmux). The PC listens on no port for Conch; the iOS broadcast extension never dials the PC over the network. Protocol: `protocol-conch.md`.
 
 Out of scope for v1 (documented as known limitations): same-user malicious processes, physically unlocked phone.

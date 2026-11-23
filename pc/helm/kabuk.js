@@ -12,9 +12,9 @@
   console.error = (...a) => { H.push(a.map(String).join(' ').slice(0, 300)); ce(...a); };
   addEventListener('error', e => H.push(`${e.message} @${(e.filename || '').split('/').pop()}:${e.lineno}`));
   addEventListener('unhandledrejection', e => { if (e.reason?.name === 'AbortError') e.preventDefault(); else H.push('söz: ' + String(e.reason).slice(0, 300)); });
-  const SAYFALAR =['goz', 'kumanda', 'ekran', 'kamera', 'wake', 'ayarlar'];  // ray sırası
-  const AD = { goz: 'Göz', kumanda: 'PC', ekran: 'Ekran', kamera: 'Kamera', wake: 'Wake', ayarlar: 'Ayarlar' };
-  const KABUK_ACAR = ['kumanda', 'ekran', 'kamera', 'wake'];  // iskeletini kabuğun kurduğu sayfalar (Göz, Ayarlar arayuz.html'de)
+  const SAYFALAR =['goz', 'kumanda', 'ekran', 'kamera', 'wake', 'ses', 'ayarlar'];  // ray sırası
+  const AD = { goz: 'Göz', kumanda: 'PC', ekran: 'Ekran', kamera: 'Kamera', wake: 'Wake', ses: 'Conch', ayarlar: 'Ayarlar' };
+  const KABUK_ACAR = ['kumanda', 'ekran', 'kamera', 'wake', 'ses'];  // iskeletini kabuğun kurduğu sayfalar (Göz, Ayarlar arayuz.html'de)
   const V = new URLSearchParams(location.search).get('v') || '';
   const AZ = matchMedia('(prefers-reduced-motion: reduce)');
   const tanim = {}, kurulu = new Set(), gorunen = {}, dinleyen = [];
@@ -32,6 +32,7 @@
     ekran: `<rect x="2.5" y="5" width="12.5" height="10" rx="2"/><path d="M8.75 15v3.2M6.3 18.4h4.9"/><rect class="e-tel" x="17" y="7.5" width="4.5" height="9.5" rx="1.5"/><rect class="e-pen oz" x="4.8" y="7.4" width="4.6" height="3.8" rx=".9"/><rect class="ozd" x="4.8" y="7.4" width="4.6" height="3.8" rx=".9"/>`,
     kamera: `<g class="k-civ"><circle cx="12" cy="12" r="9.6"/><path d="M6.66 6.66h.01M17.34 6.66h.01M6.66 17.34h.01M17.34 17.34h.01" stroke-width="2"/></g><g clip-path="url(#h-mercek)"><path d="M12 6.4L16.24 15.16M16.84 9.2L11.37 17.25M16.84 14.8L7.14 14.08M12 17.6L7.76 8.84M7.16 14.8L12.63 6.76M7.16 9.2L16.86 9.92"/></g><circle class="oz" cx="12" cy="12" r="5.6"/><circle class="ozd" cx="12" cy="12" r="1.4"/>`,
     wake: `<path d="M13 9.6L3.4 5"/><path d="M13 14.4L3.4 19"/><path class="w-govde oz tam" d="M21 12C19.3 14.2 16.6 14.8 12.8 14.7V9.3C16.6 9.2 19.3 9.8 21 12Z"/><path class="ozd" d="M21 12C19.3 14.2 16.6 14.8 12.8 14.7V9.3C16.6 9.2 19.3 9.8 21 12Z"/>`,
+    ses: `<path class="c-kab" d="M14.79 13.96A1.37 1.37 0 0 0 12.05 13.96A2.28 2.28 0 0 0 16.61 13.96A3.76 3.76 0 0 0 9.09 13.96A6.16 6.16 0 0 0 21.4 13.96A10.07 10.07 0 0 0 2.6 8.92L8.08 11.19"/><circle class="ozd" cx="13.42" cy="13.96" r="1.05"/>`,
     ayarlar: `<path d="M4 7h16M4 12h16M4 17h16"/><circle class="a-d a-1" cx="8.5" cy="7" r="2.1"/><circle class="a-d a-2" cx="15.5" cy="12" r="2.1"/><circle class="a-d a-3" cx="10" cy="17" r="2.1"/>`,
     dumen: `<circle cx="12" cy="12" r="7.9"/><circle cx="12" cy="12" r="2.7"/><path d="M12 9.3V.7M13.9 10.1l6.08-6.08M14.7 12h8.6M13.9 13.9l6.08 6.08M12 14.7v8.6M10.1 13.9l-6.08 6.08M9.3 12H.7M10.1 10.1L4.02 4.02"/><circle cx="12" cy="12" r="1.4" fill="var(--kir)" stroke="none"/>`,
   };
@@ -195,7 +196,7 @@
 
   // kapanış kutusu (kabuk X'e basılınca çağırır): m = {goz: işlenen gönderi, ekran: 1, kamera: 1} (sayı: eski Göz)
   // "Bitince kapat" yalnız Göz işi varken: Kamera ve İkinci ekran kendiliğinden bitmez
-  const MESGUL = { goz: x => `${esc(x)} gönderi işleniyor`, kamera: () => 'Kamera açık', ekran: () => 'İkinci ekran açık' };
+  const MESGUL = { goz: x => `${esc(x)} gönderi işleniyor`, kamera: () => 'Kamera açık', ekran: () => 'İkinci ekran açık', ses: () => 'Conch çalıyor' };
   function kapanisSor(m) {
     if ($('.kapanis')) return;
     if (typeof m !== 'object' || !m) m = { goz: +m || 0 };

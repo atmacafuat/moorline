@@ -1,0 +1,237 @@
+/* Conch sayfası (telefon sesi PC'de). Arka uç: helm/ses.py → Helm.api('ses').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
+   Üst sıra: kabuk sahnesi (koyu kart: kabuk + halkalar + dalga + durum çipi) ve iki büyük yol kartı (Bluetooth / Yayın).
+   Alt sıra: Ses kutusu (sessiz, seviye, denge, kısayollar) + yola göre Bluetooth cihazları ya da yayın tamponu.
+   Hareket (data-an): bagliyor → kabuktan dışa halka; bagli → kırmızı öz; akiyor → dalga (yalnız yayın paketleri artarken,
+   genlik paket hızı × tampon doluluğu × çıkış seviyesi; veri yoksa düz çizgi, rAF durur); kopuk → halka bir kez toplanır.
+   Görünmezken çağrı ve kare yok; görünürken Conch açıksa saniyede 1 yoklama. */
+(() => {
+  const AD = 'ses';
+  const AZ = matchMedia('(prefers-reduced-motion: reduce)');
+  const SV = (d, c = 'ic') => `<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  // Conch kabuğu: kabuk.js ray simgesi ve iOS ConchKabuk ile aynı çizim (24 ızgara, öz 13.42/13.96)
+  const KABUK = 'M14.79 13.96A1.37 1.37 0 0 0 12.05 13.96A2.28 2.28 0 0 0 16.61 13.96A3.76 3.76 0 0 0 9.09 13.96A6.16 6.16 0 0 0 21.4 13.96A10.07 10.07 0 0 0 2.6 8.92L8.08 11.19';
+  const BT = '<path d="M7 7.5l10 9-5 4.5v-18l5 4.5-10 9"/>';
+  const YAYIN = '<circle cx="12" cy="12" r="2"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/>';
+  const I = {
+    guc: SV('<path d="M12 3.5v8"/><path d="M6.6 6.8a7.5 7.5 0 1 0 10.8 0"/>'),
+    bt: SV(BT), yayin: SV(YAYIN),
+    ses: SV('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'),
+    sus: SV('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
+    tel: SV('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M11 18.5h2"/>'),
+    oto: SV('<path d="M20 11a8 8 0 0 0-14.6-4.5M4 13a8 8 0 0 0 14.6 4.5"/><path d="M5 3v4h4M19 21v-4h-4"/>'),
+    kes: SV('<path d="M6 6l12 12M18 6L6 18"/>'),
+    esle: SV('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 'ic esle'),
+    klavye: SV('<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"/>'),
+  };
+  const SAHNE = `<svg class="cn-kab" viewBox="-8 -8 40 40" aria-hidden="true">
+      <g class="hl-g"><circle class="hl" cx="13.42" cy="13.96" r="8"/><circle class="hl" cx="13.42" cy="13.96" r="8"/><circle class="hl" cx="13.42" cy="13.96" r="8"/></g>
+      <path class="kab" d="${KABUK}"/><circle class="oz" cx="13.42" cy="13.96" r="1.05"/></svg>`;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const sakla = (k, v) => { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch { v = null; } return v; };
+  let kok, $, $$, gor = false, zam = null, d = null, surukle = false, an = '', topla = 0;
+  let pk = { n: 0, t: 0, max: 1, a: 0 };   // paket sayacı → akış oranı (yalnız yayın)
+  const api = () => Helm.api(AD);
+
+  function kur(k) {
+    kok = k; $ = s => kok.querySelector(s); $$ = s => [...kok.querySelectorAll(s)];
+    kok.querySelector('.sarac').innerHTML = `<button class="hapd yuv buyuk cn-guc" aria-label="Conch">${I.guc}</button>`;
+    kok.querySelector('.govde').innerHTML = `<div class="cn" data-yol="kapali" data-an="kapali">
+      <section class="kutu kahraman cn-sahne" data-g>
+        <span class="cn-rozet" aria-hidden="true"><span data-r="bt">${I.bt}</span><span data-r="yayin">${I.yayin}</span></span>
+        ${SAHNE}
+        <canvas class="cn-dalga" aria-hidden="true"></canvas>
+        <span class="cip" data-d="kapali" role="status"><i></i><span class="ct"></span></span>
+      </section>
+      <div class="cn-yollar" role="radiogroup" aria-label="Yol">
+        <i class="cn-sec"></i>
+        <button class="cn-yol" data-v="bt" role="radio">${I.bt}<b class="serif">Bluetooth</b><small class="mono" data-alt="bt"></small></button>
+        <button class="cn-yol" data-v="yayin" role="radio">${I.yayin}<b class="serif">Yayın</b><small class="mono" data-alt="yayin"></small></button>
+      </div>
+      <section class="kutu cn-ses" data-g>
+        <div class="sat"><button class="hapd yuv sus" aria-label="Sessiz">${I.ses}</button>
+          <input class="sv" type="range" min="0" max="100" step="1" aria-label="Seviye"><span class="mono svd"></span></div>
+        <div class="sat"><b class="lr">L</b><input class="dg" type="range" min="-100" max="100" step="5" aria-label="Denge"><b class="lr">R</b><span class="mono dgd"></span></div>
+        <div class="sat kis"><span class="ikon">${I.klavye}</span><span class="tuslar"><kbd>Ctrl</kbd><kbd>Alt</kbd><i class="ara"></i><kbd data-k="sessiz">M</kbd><kbd data-k="artir">↑</kbd><kbd data-k="azalt">↓</kbd></span>
+          <button class="anh" role="switch" data-sw="kisayol" aria-label="Kısayollar"></button></div>
+      </section>
+      <section class="kutu cn-bt" data-g>
+        <div class="kb">${I.tel}<span class="sagda">${I.oto}<button class="anh" role="switch" data-sw="oto" aria-label="Kendiliğinden bağlan"></button></span></div>
+        <div class="grup liste"></div>
+      </section>
+      <section class="kutu cn-yayin" data-g>
+        <div class="kb">${I.yayin}<span class="mono o-l"></span><span class="sagda"><span class="seg kucuk" data-a="tampon"><button data-v="20">20</button><button data-v="40">40</button><button data-v="80">80</button></span><span class="mono">ms</span></span></div>
+        <div class="cn-tampon" aria-hidden="true"><i class="dol"></i><i class="hdf"></i></div>
+        <div class="olcu mono"><span><small>tampon</small><b class="o-t">–</b></span><span><small>gecikme</small><b class="o-g">–</b></span><span><small>düşen</small><b class="o-d">–</b></span><span><small>boşalma</small><b class="o-b">–</b></span></div>
+      </section>
+    </div>`;
+    $('.cn-guc').onclick = () => { const y = d?.ayar?.yol; gonder(() => api().yol(y && y !== 'kapali' ? 'kapali' : sakla('conch-son') || 'yayin')); };
+    $$('.cn-yol').forEach(b => b.onclick = () => { if (d?.ayar?.yol !== b.dataset.v) gonder(() => api().yol(b.dataset.v)); });
+    Helm.seg($('[data-a=tampon]'), v => gonder(() => api().ayar({ tampon: +v })));
+    $('.sus').onclick = () => gonder(() => api().ayar({ sessiz: !d?.ayar?.sessiz }));
+    const sv = $('.sv'), dg = $('.dg');
+    sv.oninput = () => { $('.svd').textContent = sv.value; surukle = true; };
+    sv.onchange = () => { surukle = false; gonder(() => api().ayar({ seviye: sv.value / 100, sessiz: false })); };
+    dg.oninput = () => { $('.dgd').textContent = dengeYaz(dg.value / 100); surukle = true; };
+    dg.onchange = () => { surukle = false; gonder(() => api().ayar({ denge: dg.value / 100 })); };
+    dg.ondblclick = () => { dg.value = 0; dg.onchange(); };
+    $$('[data-sw]').forEach(b => b.onclick = () => gonder(() => api().ayar({ [b.dataset.sw]: !b.classList.contains('on') })));
+    $('.liste').onclick = e => {
+      const r = e.target.closest('[data-id]'); if (!r) return;
+      gonder(() => e.target.closest('.kes') ? api().bt_kes() : api().bt_baglan(r.dataset.id));
+    };
+    W.cv = $('.cn-dalga'); W.cx = W.cv.getContext('2d');
+    new ResizeObserver(() => { olc(); if (!W.id) cizDalga(); }).observe(W.cv);
+  }
+
+  const dengeYaz = b => Math.abs(b) < .01 ? '' : (b < 0 ? 'L ' : 'R ') + Math.round(Math.abs(b) * 100);
+  function cip(x) {
+    const s = x.s || {}, y = x.ayar.yol;
+    if (x.eksik) return ['hata', 'ses.exe yok'];
+    if (x.hata && !x.surec) return ['hata', x.hata];
+    if (y === 'kapali') return ['kapali', 'Kapalı'];
+    if (!x.surec || !s.tur) return ['bekliyor', '…'];
+    if (y === 'bt') {
+      const b = s.bt || {}, ad = b.ad || '';
+      return b.asama === 'bagli' ? ['bagli', ad || 'Bağlı'] : b.asama === 'hata' ? ['hata', b.hata || 'Hata'] : b.asama === 'bekliyor' ? ['bekliyor', ad || 'Bekliyor'] : ['kapali', '—'];
+    }
+    const a = s.yayin || {};
+    if (a.link) return ['bagli', `USB · ${Math.round(a.gecikme_ms)} ms`];
+    return a.hata ? ['hata', a.hata] : ['bekliyor', 'Bekliyor'];
+  }
+
+  // akış oranı: paket sayacının artış hızı, görülen en yüksek hıza göre (0..1). Yalnız ≥0,4 sn aralıkla güncellenir.
+  function akis(y) {
+    const t = performance.now(), n = y.link ? y.paket ?? 0 : 0;
+    if (!y.link) { pk = { n: 0, t: 0, max: pk.max, a: 0 }; return 0; }
+    if (pk.t && t - pk.t >= 400) {
+      const r = Math.max(0, n - pk.n) / ((t - pk.t) / 1000);
+      pk.max = Math.max(r, pk.max * .98, 1); pk.a = r > 0 ? Math.min(1, r / pk.max) : 0;
+      pk.n = n; pk.t = t;
+    } else if (!pk.t) { pk.n = n; pk.t = t; }
+    return pk.a;
+  }
+
+  function ciz(x) {
+    d = x;
+    const a = x.ayar, s = x.s || {}, cn = $('.cn'), y = s.yayin || {}, b = s.bt || {};
+    cn.dataset.yol = a.yol;
+    if (a.yol !== 'kapali') sakla('conch-son', a.yol);
+    $$('.cn-yol').forEach(e => { const on = e.dataset.v === a.yol; e.classList.toggle('on', on); e.setAttribute('aria-checked', on); });
+    const g = $('.cn-guc'); g.classList.toggle('on', a.yol !== 'kapali'); g.setAttribute('aria-pressed', a.yol !== 'kapali');
+    $('[data-a=tampon]')._sec?.(String(a.tampon));
+    const [dd, mt] = cip(x), c = $('.cip');
+    c.dataset.d = dd; c.querySelector('.ct').textContent = mt; c.title = mt;
+    kok.querySelector('.sbas small').textContent = { kapali: 'kapalı', bt: 'Bluetooth', yayin: 'yayın' }[a.yol] || '';
+    // hareket durumu
+    const ak = a.yol === 'yayin' && dd === 'bagli' ? akis(y) : akis({});
+    const yeni = a.yol === 'kapali' ? 'kapali' : dd === 'bekliyor' ? 'bagliyor' : dd === 'hata' ? 'hata' : ak > 0 ? 'akiyor' : 'bagli';
+    if ((an === 'bagli' || an === 'akiyor') && (yeni === 'bagliyor' || yeni === 'hata')) kopuk();
+    an = yeni; cn.dataset.an = yeni;
+    dalgaHedef(yeni === 'akiyor' ? ak * (.3 + .7 * Math.min(1, (y.tampon_ms || 0) / (y.hedef_ms || a.tampon || 40))) * (a.sessiz ? 0 : Math.sqrt(a.seviye)) : 0);
+    // yol kartlarının alt satırı
+    const nb = (b.cihazlar || []).length;
+    const nbs = nb || (b.asama ? 0 : +sakla('conch-bt') || 0);   // kapalıyken liste gelmez: son bilinen sayı
+    if (nb) sakla('conch-bt', nb);
+    $('[data-alt=bt]').innerHTML = b.asama === 'bagli' && b.ad ? esc(b.ad) : nbs ? `${nbs} cihaz` : I.esle;
+    $('[data-alt=yayin]').textContent = y.link ? `USB · ${Math.round(y.gecikme_ms)} ms` : 'USB';
+    // ses
+    const sus = $('.sus');
+    sus.innerHTML = a.sessiz ? I.sus : I.ses; sus.classList.toggle('on', !!a.sessiz); sus.setAttribute('aria-pressed', !!a.sessiz);
+    if (!surukle) {
+      $('.sv').value = Math.round(a.seviye * 100); $('.svd').textContent = Math.round(a.seviye * 100);
+      $('.dg').value = Math.round(a.denge * 100); $('.dgd').textContent = dengeYaz(a.denge);
+    }
+    // BT'de oturum bizde değilse (Windows sesi başka süreçte çalıyor) seviye/denge etkisiz: kapalı göster
+    const etkisiz = a.yol === 'bt' && b.asama === 'bagli' && !b.ses_oturum;
+    $('.cn-ses').classList.toggle('etkisiz', etkisiz);
+    $$('.cn-ses input,.cn-ses .sus').forEach(e => e.disabled = etkisiz);
+    $$('[data-sw]').forEach(e => { const on = !!a[e.dataset.sw]; e.classList.toggle('on', on); e.setAttribute('aria-checked', on); });
+    const k = s.kisayol || {};
+    $$('.tuslar kbd').forEach(e => { const z = !!(k.acik && k[e.dataset.k] === false); e.classList.toggle('cakisma', z); e.title = z ? 'Başka uygulamada' : ''; });
+    // bluetooth
+    const l = b.cihazlar || [];
+    $('.liste').innerHTML = l.length ? l.map(c => {
+      const bu = c.id === b.id || c.id === a.bt_id, as = bu ? b.asama : '';
+      return `<button class="satir" data-id="${esc(c.id)}" data-a="${as || ''}"><span class="ikon">${I.tel}</span><span class="metin"><span class="m1">${esc(c.ad)}</span></span>
+        <i class="nk"></i>${as === 'bagli' || as === 'bekliyor' ? `<span class="hapd yuv kes" aria-label="Kes">${I.kes}</span>` : ''}</button>`;
+    }).join('') : `<div class="bosd">${I.tel}</div>`;
+    // yayın
+    const canli = !!y.link, hd = y.hedef_ms || a.tampon || 40;
+    $('.o-l').textContent = canli ? 'USB' : '';
+    $('.o-t').textContent = canli ? `${(+y.tampon_ms).toFixed(1)} ms` : '–';
+    $('.o-g').textContent = canli ? `${Math.round(y.gecikme_ms)} ms` : '–';
+    $('.o-d').textContent = y.dusen ?? '–';
+    $('.o-b').textContent = y.bosalma ?? '–';
+    $('.o-d').parentElement.classList.toggle('uyar', y.dusen > 0);
+    $('.cn-tampon').style.setProperty('--s', canli ? Math.min(1, y.tampon_ms / (2 * hd)) : 0);   // ölçek 0..2×hedef; kırmızı çizgi hedefte
+  }
+
+  function kopuk() {
+    if (AZ.matches) return;
+    const cn = $('.cn'); cn.classList.remove('kopuk'); void cn.offsetWidth; cn.classList.add('kopuk');
+    clearTimeout(topla); topla = setTimeout(() => cn.classList.remove('kopuk'), 420);
+  }
+
+  // ---- dalga: tuval, yalnız genlik > 0 iken ~30 kare/sn; sıfıra inince son kare düz çizgi ve rAF biter ----
+  const W = { cv: null, cx: null, w: 0, h: 0, a: 0, hedef: 0, faz: 0, id: 0, son: 0 };
+  function olc() {
+    const r = W.cv.getBoundingClientRect(), p = devicePixelRatio || 1;
+    W.w = r.width; W.h = r.height; W.cv.width = Math.round(r.width * p); W.cv.height = Math.round(r.height * p);
+    W.cx.setTransform(p, 0, 0, p, 0, 0);
+  }
+  function dalgaHedef(v) {
+    W.hedef = v;
+    if (AZ.matches || !gor) { W.a = v; cizDalga(); return; }
+    if (!W.id && (v > 0 || W.a > 0)) { W.son = 0; W.id = requestAnimationFrame(kare); }
+  }
+  function kare(t) {
+    W.id = 0;
+    if (!gor) return;
+    const dt = W.son ? (t - W.son) / 1000 : 1 / 30;
+    if (dt < 1 / 34) { W.id = requestAnimationFrame(kare); return; }
+    W.son = t;
+    const k = Math.min(1, dt * 7);
+    W.a += (W.hedef - W.a) * k;
+    W.faz += Math.min(dt, .1) * (3 + 5 * W.a);
+    if (W.hedef === 0 && W.a < .004) W.a = 0;
+    cizDalga();
+    if (W.hedef > 0 || W.a > 0) W.id = requestAnimationFrame(kare);
+  }
+  function cizDalga() {
+    const { cx, w, h } = W; if (!cx || !w) return;
+    cx.clearRect(0, 0, w, h);
+    const m = h / 2, A = W.a * h * .44, renk = getComputedStyle(W.cv).color;
+    cx.beginPath();
+    for (let x = 0; x <= w; x += 2) {
+      const u = x / w, z = Math.sin(Math.PI * u) ** 1.6;
+      const y = m + A * z * (.62 * Math.sin(u * 19 + W.faz) + .38 * Math.sin(u * 41 - W.faz * 1.7));
+      x ? cx.lineTo(x, y) : cx.moveTo(x, y);
+    }
+    cx.strokeStyle = renk; cx.lineWidth = 1.6; cx.lineCap = 'round'; cx.lineJoin = 'round';
+    cx.globalAlpha = .28 + .72 * Math.min(1, W.a * 3); cx.stroke(); cx.globalAlpha = 1;
+  }
+
+  async function gonder(f) {
+    try { ciz(await f()); } catch (e) { console.error(e); }
+    sonraki();
+  }
+  function sonraki() {
+    clearTimeout(zam); zam = null;
+    if (gor && d?.surec) zam = setTimeout(yokla, 1000);
+  }
+  async function yokla() {
+    zam = null;
+    if (!gor || !api()) return;
+    try { ciz(await api().durum()); } catch (e) { console.error(e); }
+    sonraki();
+  }
+
+  Helm.sayfa(AD, {
+    baslat: kur,
+    gorunur(acik) {
+      gor = acik;
+      if (acik) yokla();
+      else { clearTimeout(zam); zam = null; cancelAnimationFrame(W.id); W.id = 0; }
+    },
+  });
+})();

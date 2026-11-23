@@ -1,4 +1,4 @@
-"""Helm: tek pencere, sayfalar (Göz · Kumanda · İkinci ekran · Kamera · Ayarlar). Kabuk burada; sayfa mantığı başka yerde.
+"""Helm: tek pencere, sayfalar (Göz · Kumanda · İkinci ekran · Kamera · Wake · Conch · Ayarlar). Kabuk burada; sayfa mantığı başka yerde.
 
 Kabuk: pencere (pywebview), simge ve AppUserModelID, tek örnek + öne getirme, tepsi, kapanış kutusu, görev çubuğu
 yanıp sönmesi, başlık, görünürlük bildirimi, Kumanda çekirdeğinin yaşam döngüsü, sayfa köprüsü.
@@ -17,7 +17,7 @@ from goz import KOK, kayit, ayar_oku, ayar_yaz  # noqa: E402
 from surec import alt_surec, ayri_ac  # noqa: E402,F401  (sayfa modülleri helm.alt_surec / helm.ayri_ac da kullanabilir)
 
 SURUM = "1.0"
-SAYFALAR = ("goz", "kumanda", "ekran", "kamera", "wake")  # arka ucu olan sayfalar
+SAYFALAR = ("goz", "kumanda", "ekran", "kamera", "wake", "ses")  # arka ucu olan sayfalar
 ARAYUZ_SAYFA = ["ayarlar"]  # yalnız arayüz (tek başına Göz'de de)
 SIMGE = KOK / "helm.ico"
 KUMANDA = Path(os.environ.get("HELM_KUMANDA") or KOK.parent / "kumanda" / "pc" / "target" / "release" / "kumanda.exe")  # HELM_KUMANDA ezer
