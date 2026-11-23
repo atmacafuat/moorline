@@ -72,7 +72,7 @@ struct KumandaEkrani: View {
         ContentUnavailableView {
             Label("İzin yok", systemImage: "lock")
         } description: {
-            Text("Moorline › Göz › Ayarlar").font(F.kod)
+            Label("PC › Cihazlar", systemImage: "desktopcomputer").font(F.kod)
         }
         .foregroundStyle(T.gumus)
     }

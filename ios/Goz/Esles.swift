@@ -195,7 +195,7 @@ struct EslesSayfasi: View {
 
     private var taraGorunumu: some View {
         let cerceve = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        let ipucu = Label("Moorline › Göz › Ayarlar", systemImage: "desktopcomputer")
+        let ipucu = Label("PC'deki QR", systemImage: "desktopcomputer")
             .font(F.altKalin)
             .foregroundStyle(.white)
             .padding(.horizontal, 16)
@@ -232,28 +232,25 @@ struct EslesSayfasi: View {
         .foregroundStyle(T.gumus)
     }
 
+    // PC'de açılan onay kartının küçük çizimi: ne yapılacağı okumadan görünür; onay gelince kendiliğinden geçer.
     private var onayGorunumu: some View {
-        let simge = Image(systemName: "desktopcomputer")
-            .font(.system(size: 40, weight: .light))
-            .foregroundStyle(T.murekkep)
-            .frame(width: 96, height: 96)
-            .background(T.yuzey, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        let ad = Text(esles.kayit?.ad ?? "PC")
+        let pcAdi: String = esles.kayit?.ad ?? "PC"
+        let baslik = Text("PC'de Onayla'ya bas")
             .font(F.baslik).foregroundStyle(T.murekkep)
-            .lineLimit(1).minimumScaleFactor(0.5)
+            .lineLimit(1).minimumScaleFactor(0.6)
         let yeniden = Button { yenidenTara() } label: {
             Label("Yeni QR", systemImage: "qrcode.viewfinder").lineLimit(1)
         }
         .buttonStyle(.glass)
-        .foregroundStyle(T.murekkep)
+        .foregroundStyle(T.gumus)
         return VStack(spacing: 0) {
-            simge
-            ad.padding(.top, 24).padding(.horizontal, 20)
-            Label("PC'de onayla", systemImage: "checkmark.shield")
-                .font(F.alt).foregroundStyle(T.gumus)
+            PcOnayCizimi(telefon: String(UIDevice.current.name.prefix(40)), pc: pcAdi)
+            baslik.padding(.top, 32).padding(.horizontal, 20)
+            Label(pcAdi, systemImage: "desktopcomputer")
+                .font(F.kod).foregroundStyle(T.gumus)
+                .lineLimit(1)
                 .padding(.top, 8)
-            Halka().padding(.top, 28)
-            yeniden.padding(.top, 36)
+            yeniden.padding(.top, 40)
         }
         .accessibilityElement(children: .contain)
     }
@@ -272,10 +269,10 @@ struct EslesSayfasi: View {
             EmptyView()
         } actions: {
             Button { yenidenTara() } label: {
-                Label("Tekrar", systemImage: "qrcode.viewfinder").lineLimit(1)
+                Label("Tekrar dene", systemImage: "qrcode.viewfinder").lineLimit(1)
             }
-            .buttonStyle(.glass)
-            .foregroundStyle(T.murekkep)
+            .buttonStyle(.glassProminent)
+            .tint(T.kirmizi)
         }
         .foregroundStyle(T.gumus)
     }
@@ -322,9 +319,9 @@ struct EslesSayfasi: View {
         }
     }
 
-    // §3.3: 2 sn'de bir, en çok ~5 dk.
+    // §3.3: 1 sn'de bir (PC'de basılınca hemen geçsin), en çok ~5 dk.
     private func bekle() async {
-        for _ in 0..<150 {
+        for _ in 0..<300 {
             if Task.isCancelled || evre != .onay { return }
             switch await Eslestirici.onay() {
             case .onayli:
@@ -338,7 +335,7 @@ struct EslesSayfasi: View {
                 evre = .hata("xmark.shield", "Reddedildi")
                 return
             case .bekliyor, .ulasilamadi:
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: .seconds(1))
             }
         }
         if evre == .onay { evre = .hata("clock", "Süre doldu") }
@@ -349,6 +346,76 @@ struct EslesSayfasi: View {
         gorev?.cancel()
         if let k = Kasa.kayit, !k.onay { Kasa.sil() }
         deneme += 1
+    }
+}
+
+// MARK: PC onay kartı çizimi
+
+// PC'de açılan kartın küçük eşi: telefon → PC akan noktalar, ekranda cihaz adı + Reddet / Onayla (Onayla nabız atar).
+struct PcOnayCizimi: View {
+    let telefon: String
+    let pc: String
+    @Environment(\.accessibilityReduceMotion) private var az
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: az)) { c in
+            let t: Double = az ? 0.35 : c.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 10) {
+                Image(systemName: "iphone")
+                    .font(.system(size: 30, weight: .light))
+                    .foregroundStyle(T.kirmizi)
+                noktalar(t)
+                ekran(t)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("PC ekranındaki kartta Onayla'ya bas")
+    }
+
+    private func noktalar(_ t: Double) -> some View {
+        HStack(spacing: 5) {
+            ForEach(0..<3, id: \.self) { i in
+                let faz: Double = (t * 1.2 - Double(i) * 0.18).truncatingRemainder(dividingBy: 1)
+                let parlak: Double = max(0.2, 1 - abs(faz - 0.4) * 2.2)
+                Circle().fill(T.kirmizi)
+                    .frame(width: 6, height: 6)
+                    .opacity(parlak)
+            }
+        }
+    }
+
+    private func ekran(_ t: Double) -> some View {
+        let nabiz: Double = (t / 1.4).truncatingRemainder(dividingBy: 1)
+        let kart = VStack(spacing: 6) {
+            Text(telefon)
+                .font(F.minik).foregroundStyle(T.murekkep)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            HStack(spacing: 5) {
+                Capsule().fill(T.yuzey2)
+                    .frame(width: 34, height: 16)
+                    .overlay { Text("Reddet").font(.system(size: 7, weight: .semibold)).foregroundStyle(T.gumus) }
+                Capsule().fill(T.kirmizi)
+                    .frame(width: 48, height: 16)
+                    .overlay { Text("Onayla").font(.system(size: 7, weight: .semibold)).foregroundStyle(.white) }
+                    .background {
+                        Capsule().stroke(T.kirmizi, lineWidth: 2)
+                            .scaleEffect(1 + nabiz * 0.5)
+                            .opacity(az ? 0 : 1 - nabiz)
+                    }
+            }
+        }
+        .padding(10)
+        .background(T.yuzey, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .frame(width: 112)
+        let govde = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return VStack(spacing: 0) {
+            kart
+                .frame(width: 150, height: 96)
+                .background(T.yuzey2, in: govde)
+                .overlay { govde.stroke(T.cizgi, lineWidth: 1.5) }
+            Rectangle().fill(T.cizgi).frame(width: 4, height: 12)
+            Capsule().fill(T.cizgi).frame(width: 46, height: 4)
+        }
     }
 }
 
