@@ -27,3 +27,6 @@ gelen/
 wake*.json
 eslesme*
 .webview/
+pc/tests/ayarlar_ekran/
+pc/tests/test-cikti.txt
+pc/tests/eslesme_ekran/
