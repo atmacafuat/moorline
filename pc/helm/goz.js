@@ -301,7 +301,7 @@ function durumCiz(d){
   $('#a-mal').textContent=d.ay_maliyet!=null?para(d.ay_maliyet)||'$0':'—';
   const e=d.eslesme||{}, bek=(e.bekleyen||[]).length;
   Helm.cihazVeri?.(d);
-  $('#a-tel2').textContent=bek?`${bek} onay bekliyor`:e.var?e.kimlik:'telefon yok';
+  $('#a-tel2').textContent=bek?`${bek} onay bekliyor`:e.var?(e.kimlik.split(', ')[1]||e.kimlik):'telefon yok';
   const ek=d.eklenti||{};
   $('#a-chr').textContent=ek.bagli?'bağlı'+(ek.zaman?' · '+once(ek.zaman):''):ek.zaman?'son '+once(ek.zaman):'bağlı değil';
   const ts=d.tasarruf||{};

@@ -192,6 +192,9 @@ body.surukle .birak b{transform:none}
   <symbol id="arti" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="sol" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
   <symbol id="sag" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="zil" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="pil" viewBox="0 0 24 24"><rect x="3" y="7.5" width="16" height="9" rx="2.5"/><path d="M21.5 10.5v3"/><path d="M6 10.5v3" stroke-width="2.4"/></symbol>
+  <symbol id="pano" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h4"/></symbol>
   <symbol id="dis" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
  </defs>
 </svg>
@@ -280,50 +283,41 @@ body.surukle .birak b{transform:none}
  </main>
  <main class="main sayfa" data-sayfa="ayarlar" hidden>
   <header class="ust"><div class="sbas"><b>Ayarlar</b><small id="a-surum"></small></div><div class="sarac"></div></header>
-  <div class="govde"><div class="ayarlar">
-   <section class="kutu kahraman a-dumen" id="a-dumen" data-g>
-    <div class="ad-sahne" id="ad-sahne"><svg class="ad-iz" id="ad-iz" aria-hidden="true"></svg>
-     <div class="ad-orta"><div class="dk-teker" id="dk-teker" role="button" tabindex="0" aria-label="Dümen"><i class="dk-isaret"></i><svg viewBox="-100 -100 200 200" aria-hidden="true"><g id="dk-don"></g></svg></div><span class="dk-n"><b id="dk-n">0</b> / <span id="dk-t">0</span></span></div>
+  <div class="govde"><div class="ayarlar a-iki">
+   <div class="a-sut">
+    <section data-g id="a-cih"><div class="grup-bas">Cihazlar</div><div class="grup">
+     <button class="satir a-buyuk" id="a-cihaz" data-d="yok"><span class="ikon"><svg class="ic"><use href="#phone"/></svg></span><div class="metin"><div class="m1" id="a-tel">iPhone</div><div class="m2 mono" id="a-tel2"></div></div><i class="dur"></i><svg class="ic"><use href="#sag"/></svg></button>
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#pc"/></svg></span><div class="metin"><div class="m1" id="a-pc">Bu PC</div><div class="m2 mono" id="a-pc2"></div></div></div>
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#chrome"/></svg></span><div class="metin"><div class="m1">Chrome eklentisi</div><div class="m2 mono" id="a-chr"></div></div></div>
+     <button class="satir" id="ek-jeton"><span class="ikon"><svg class="ic"><use href="#key"/></svg></span><div class="metin"><div class="m1">Eklenti anahtarı</div><div class="m2 mono">kopyala</div></div></button>
+    </div></section>
+    <section data-g id="a-mods"><div class="grup-bas">Modüller</div><div class="grup" id="a-mod"></div></section>
+    <section data-g id="a-bild"><div class="grup-bas">Bildirimler</div><div id="a-bil"></div></section>
+   </div>
+   <div class="a-sut">
+    <section data-g id="a-sen"><div class="grup-bas">Sen</div><div class="grup">
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#kisi"/></svg></span><input class="g-alan a-tam" id="k-ad" placeholder="Ad" maxlength="40" autocomplete="off" aria-label="Ad"></div>
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#grid"/></svg></span><input class="g-alan a-tam" id="k-proje" placeholder="Projeler, ilgi alanları (virgülle)" autocomplete="off" aria-label="Projeler"></div>
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#text"/></svg></span><div class="metin"><div class="m1">Dil</div></div><div class="seg kucuk" id="k-dil" role="group" aria-label="Dil"><button data-v="tr">TR</button><button data-v="en">EN</button></div></div>
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#tema"/></svg></span><div class="metin"><div class="m1">Tema</div></div><div class="seg kucuk" id="temasec" role="group" aria-label="Tema"><button data-t="sistem" data-v="sistem">Sistem</button><button data-t="acik" data-v="acik">Açık</button><button data-t="koyu" data-v="koyu">Koyu</button></div></div>
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#spark"/></svg></span><div class="metin"><div class="m1">AI</div></div><div class="seg kucuk" id="k-ai" role="group" aria-label="AI sağlayıcı"><button data-v="anthropic">Claude</button><button data-v="codex">Codex</button><button data-v="kapali">Kapalı</button></div></div>
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#key"/></svg></span><input class="g-alan a-tam" id="k-anahtar" type="password" placeholder="Anthropic API anahtarı" autocomplete="off" aria-label="API anahtarı"><span class="deger mono" id="a-api"></span></div>
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#para"/></svg></span><div class="metin"><div class="m1">Aylık tavan</div><div class="m2 mono" id="a-mal"></div></div><input class="g-alan a-sayi" id="k-tavan" type="number" min="0" step="1" placeholder="$ ∞" aria-label="Aylık tavan (dolar)"></div>
+    </div></section>
+    <section data-g id="a-veri"><div class="grup-bas">Veri ve yedek</div><div class="grup">
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#repo"/></svg></span><div class="metin"><div class="m1">Git eşitle</div></div><div class="seg kucuk" id="k-git" role="group" aria-label="Git eşitle"><button data-v="0">Kapalı</button><button data-v="1">Açık</button></div></div>
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#bookmark"/></svg></span><input class="g-alan a-tam" id="k-aktar" placeholder="Aktarım klasörü (Obsidian vb.)" autocomplete="off" aria-label="Aktarım klasörü"></div>
+     <button class="satir" id="klasor"><span class="ikon"><svg class="ic"><use href="#folder"/></svg></span><div class="metin"><div class="m1">Veri klasörü</div><div class="m2 mono">ilham · notlar · işler</div></div><svg class="ic"><use href="#dis"/></svg></button>
+     <button class="satir" data-ac="profil.md"><span class="ikon"><svg class="ic"><use href="#prof"/></svg></span><div class="metin"><div class="m1">profil.md</div></div><svg class="ic"><use href="#dis"/></svg></button>
+     <button class="satir" id="k-disa"><span class="ikon"><svg class="ic"><use href="#up"/></svg></span><div class="metin"><div class="m1">Profili dışa aktar</div><div class="m2 mono">zip</div></div></button>
+     <button class="satir" id="k-sifirla"><span class="ikon"><svg class="ic"><use href="#tekrar"/></svg></span><div class="metin"><div class="m1">Profili sıfırla</div></div></button>
+     <button class="satir a-tehlike" id="k-sil"><span class="ikon"><svg class="ic"><use href="#trash"/></svg></span><div class="metin"><div class="m1">Tüm verilerimi sil</div><div class="m2 mono" id="k-veri"></div></div></button>
+    </div></section>
+    <section data-g id="a-hak"><div class="grup-bas">Hakkında</div><div class="grup">
+     <div class="satir"><span class="ikon"><svg class="ic"><use href="#h-helm"/></svg></span><div class="metin"><div class="m1">Moorline</div></div><span class="deger mono" id="a-ver"></span></div>
+     <div id="a-bag" hidden><div class="gerek" id="a-bagl"></div></div>
     </div>
-   </section>
-   <div class="a-iki">
-    <div class="a-sut">
-     <div data-g><div class="grup-bas">Görünüm</div><div class="grup">
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#tema"/></svg></span><div class="metin"><div class="m1">Tema</div></div><div class="seg kucuk" id="temasec" role="group" aria-label="Tema"><button data-t="sistem" data-v="sistem">Sistem</button><button data-t="acik" data-v="acik">Açık</button><button data-t="koyu" data-v="koyu">Koyu</button></div></div>
-     </div></div>
-     <div data-g id="a-sen"><div class="grup-bas">Sen</div><div class="grup">
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#kisi"/></svg></span><input class="g-alan a-tam" id="k-ad" placeholder="Ad" maxlength="40" autocomplete="off" aria-label="Ad"></div>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#grid"/></svg></span><input class="g-alan a-tam" id="k-proje" placeholder="Projeler, ilgi alanları (virgülle)" autocomplete="off" aria-label="Projeler"></div>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#text"/></svg></span><div class="metin"><div class="m1">Dil</div></div><div class="seg kucuk" id="k-dil" role="group" aria-label="Dil"><button data-v="tr">TR</button><button data-v="en">EN</button></div></div>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#spark"/></svg></span><div class="metin"><div class="m1">AI</div></div><div class="seg kucuk" id="k-ai" role="group" aria-label="AI sağlayıcı"><button data-v="anthropic">Claude</button><button data-v="codex">Codex</button><button data-v="kapali">Kapalı</button></div></div>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#key"/></svg></span><input class="g-alan a-tam" id="k-anahtar" type="password" placeholder="Anthropic API anahtarı" autocomplete="off" aria-label="API anahtarı"></div>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#para"/></svg></span><div class="metin"><div class="m1">Aylık tavan</div></div><input class="g-alan a-sayi" id="k-tavan" type="number" min="0" step="1" placeholder="$ ∞" aria-label="Aylık tavan (dolar)"></div>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#repo"/></svg></span><div class="metin"><div class="m1">Git eşitle</div></div><div class="seg kucuk" id="k-git" role="group" aria-label="Git eşitle"><button data-v="0">Kapalı</button><button data-v="1">Açık</button></div></div>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#bookmark"/></svg></span><input class="g-alan a-tam" id="k-aktar" placeholder="Aktarım klasörü (Obsidian vb.)" autocomplete="off" aria-label="Aktarım klasörü"></div>
-     </div></div>
-     <div data-g><div class="grup-bas">Veri</div><div class="grup">
-      <button class="satir" id="k-disa"><span class="ikon"><svg class="ic"><use href="#up"/></svg></span><div class="metin"><div class="m1">Profili dışa aktar</div><div class="m2 mono">zip</div></div></button>
-      <button class="satir" id="k-sifirla"><span class="ikon"><svg class="ic"><use href="#tekrar"/></svg></span><div class="metin"><div class="m1">Profili sıfırla</div></div></button>
-      <button class="satir" id="k-sil"><span class="ikon"><svg class="ic"><use href="#trash"/></svg></span><div class="metin"><div class="m1">Tüm verilerimi sil</div><div class="m2 mono" id="k-veri"></div></div></button>
-     </div></div>
-     <div data-g id="v-ayar"><div class="grup-bas">Göz</div><div class="grup">
-      <button class="satir" id="a-cihaz"><span class="ikon"><svg class="ic"><use href="#phone"/></svg></span><div class="metin"><div class="m1" id="a-tel">Cihazlar</div><div class="m2 mono" id="a-tel2"></div></div><svg class="ic"><use href="#sag"/></svg></button>
-      <button class="satir" id="ek-jeton"><span class="ikon"><svg class="ic"><use href="#key"/></svg></span><div class="metin"><div class="m1">Eklenti anahtarı</div><div class="m2 mono">kopyala</div></div></button>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#chrome"/></svg></span><div class="metin"><div class="m1">Chrome eklentisi</div><div class="m2 mono" id="a-chr"></div></div></div>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#pc"/></svg></span><div class="metin"><div class="m1" id="a-pc"></div><div class="m2 mono" id="a-pc2"></div></div></div>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#key"/></svg></span><div class="metin"><div class="m1">API anahtarı</div><div class="m2 mono" id="a-api"></div></div></div>
-      <div class="satir"><span class="ikon"><svg class="ic"><use href="#para"/></svg></span><div class="metin"><div class="m1">Bu ay</div></div><span class="deger mono" id="a-mal"></span></div>
-      <button class="satir" data-ac="profil.md"><span class="ikon"><svg class="ic"><use href="#prof"/></svg></span><div class="metin"><div class="m1">profil.md</div></div><svg class="ic"><use href="#dis"/></svg></button>
-      <button class="satir" id="klasor"><span class="ikon"><svg class="ic"><use href="#folder"/></svg></span><div class="metin"><div class="m1">Veri klasörü</div><div class="m2 mono">ilham · notlar · işler</div></div><svg class="ic"><use href="#dis"/></svg></button>
-     </div></div>
-    </div>
-    <div class="a-sut">
-     <div data-g id="a-km" hidden><div class="grup-bas">PC</div><div class="grup">
-      <button class="satir" data-git="kumanda"><span class="ikon"><svg class="ic"><use href="#h-kumanda"/></svg></span><div class="metin"><div class="m1" id="a-km1">Çekirdek</div><div class="m2 mono" id="a-km2"></div></div><i class="dur" id="a-kmd"></i><svg class="ic"><use href="#sag"/></svg></button>
-     </div></div>
-     <div data-g id="a-bag" hidden><div class="grup-bas">Gereksinimler</div><div class="grup"><div class="gerek" id="a-bagl"></div></div></div>
-     <div data-g><div class="grup-bas">Kısayollar</div><div class="kutu a-kisa" id="a-kisa"></div></div>
-    </div>
+    <div class="kutu a-kisa" id="a-kisa"></div></section>
    </div>
   </div></div>
  </main>

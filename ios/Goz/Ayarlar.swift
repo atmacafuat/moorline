@@ -47,47 +47,73 @@ extension View {
     }
 }
 
+// Gruplar (PC Ayarlar ile aynı sıra): Cihazlar · Modüller · Bildirimler · Sen · Veri ve yedek · Hakkında.
+// Her satır: simge + kısa ad + durum. Eşleşme yoksa ilk satır kırmızı "PC'ye bağla".
+// Bildirim tercihleri yalnız saklanır (UserDefaults "bildirim.*"); gönderme davranışı C paketinde bağlanacak.
 struct AyarlarEkrani: View {
     @EnvironmentObject private var depo: Depo
     @EnvironmentObject private var model: Model
     @EnvironmentObject private var esles: EslesDurumu
+    @EnvironmentObject private var kumanda: Kumanda
+    @ObservedObject private var wake = WakeGunluk.ortak
+    @AppStorage("bildirim.telPC") private var telPC = true
+    @AppStorage("bildirim.pcTel") private var pcTel = false   // Fuat istemiyor: varsayılan kapalı
     @State private var o: Yer.Olcum?
     @State private var sor = false
     @State private var kaldirSor = false
     @State private var temizlendi = 0
+    @State private var conch = "kapali"
 
     var body: some View {
         List {
-            Section("PC ve eşleşme") {
+            Section("Cihazlar") {
+                if esles.kayit == nil { baglaSatiri }
                 pcSatiri
-                eslesmeSatiri
-                Toggle(isOn: $model.tasarruf) {
-                    Label("Veri tasarrufu", systemImage: "leaf")
-                }
-            }
-            Section("Bağlantı") {
+                if esles.kayit != nil { eslesmeSatiri }
                 NavigationLink(value: Yol.tani) {
                     LabeledContent {
-                        Text(depo.taban != nil ? "Bağlı" : "PC yok")
+                        Text(depo.taban != nil ? "Bağlı" : "PC yok").font(F.sayiAlt)
                     } label: {
                         Label("Bağlantı tanısı", systemImage: "stethoscope")
                     }
                 }
             }
-            Section("Depolama") {
-                NavigationLink(value: Yol.depolama) {
-                    LabeledContent {
-                        Text(o.map { Depolama.oran($0.toplam) } ?? "").font(F.sayiAlt)
-                    } label: {
-                        Label("Telefonda", systemImage: "internaldrive")
-                    }
+            Section("Modüller") {
+                durumSatiri("Göz", durum: gozDurum, acik: depo.taban != nil && depo.yeniSayi > 0) { Image(systemName: "eye") }
+                durumSatiri("PC", durum: kumanda.bagli ? "bağlı" : "kapalı", acik: kumanda.bagli) { Image(systemName: "desktopcomputer") }
+                durumSatiri("Conch", durum: conchDurum, acik: conch == "usb") {
+                    ConchKabuk()
+                        .stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                        .frame(width: 20, height: 20)
+                }
+                durumSatiri("Wake", durum: wakeDurum, acik: !wake.sirada.isEmpty) { Image(systemName: "water.waves") }
+                durumSatiri("Ekran", durum: depo.taban != nil ? "hazır" : "PC yok", acik: false) { Image(systemName: "rectangle.on.rectangle") }
+                durumSatiri("Kamera", durum: depo.taban != nil ? "hazır" : "PC yok", acik: false) { Image(systemName: "camera") }
+            }
+            Section("Bildirimler") {
+                Toggle(isOn: $telPC) {
+                    Label("Telefon → PC", systemImage: "iphone")
+                }
+                if telPC {
+                    BildirimTuru(anahtar: "bildirim.telPC.inceleme", ad: "İnceleme", simge: "eye")
+                    BildirimTuru(anahtar: "bildirim.telPC.pil", ad: "Pil", simge: "battery.25")
+                    BildirimTuru(anahtar: "bildirim.telPC.conch", ad: "Conch", simge: "hifispeaker")
+                    BildirimTuru(anahtar: "bildirim.telPC.dosya", ad: "Dosya", simge: "water.waves")
+                    BildirimTuru(anahtar: "bildirim.telPC.pano", ad: "Pano", simge: "doc.on.clipboard")
+                }
+                Toggle(isOn: $pcTel) {
+                    Label("PC → telefon", systemImage: "desktopcomputer")
+                }
+                if pcTel {
+                    BildirimTuru(anahtar: "bildirim.pcTel.inceleme", ad: "İnceleme", simge: "eye")
+                    BildirimTuru(anahtar: "bildirim.pcTel.dosya", ad: "Dosya", simge: "water.waves")
                 }
             }
-            Section("Bu ay") {
+            Section("Sen") {
                 LabeledContent {
                     Text(maliyet).font(F.sayiAlt)
                 } label: {
-                    Label("Maliyet", systemImage: "dollarsign.circle")
+                    Label("Bu ay", systemImage: "dollarsign.circle")
                 }
                 LabeledContent {
                     Text("\(buAyInceleme)").font(F.sayiAlt)
@@ -95,20 +121,29 @@ struct AyarlarEkrani: View {
                     Label("İnceleme", systemImage: "chart.bar")
                 }
             }
+            Section("Veri ve yedek") {
+                Toggle(isOn: $model.tasarruf) {
+                    Label("Veri tasarrufu", systemImage: "leaf")
+                }
+                NavigationLink(value: Yol.depolama) {
+                    LabeledContent {
+                        Text(o.map { Depolama.oran($0.toplam) } ?? "").font(F.sayiAlt)
+                    } label: {
+                        Label("Telefonda", systemImage: "internaldrive")
+                    }
+                }
+                Button(role: .destructive) { sor = true } label: {
+                    Label("Temizle", systemImage: "trash")
+                        .foregroundStyle(T.kirmizi)
+                }
+                .disabled((o?.inceleme ?? 0) + (o?.giden ?? 0) == 0)
+            }
             Section("Hakkında") {
                 LabeledContent {
                     Text(surum).font(F.sayiAlt)
                 } label: {
-                    Label("Sürüm", systemImage: "info.circle")
+                    Label("Moorline", systemImage: "info.circle")
                 }
-            }
-            Section {
-                Button(role: .destructive) { sor = true } label: {
-                    Text("Temizle")
-                        .foregroundStyle(T.kirmizi)
-                        .frame(maxWidth: .infinity)
-                }
-                .disabled((o?.inceleme ?? 0) + (o?.giden ?? 0) == 0)
             }
         }
         .listStyle(.insetGrouped)
@@ -116,7 +151,10 @@ struct AyarlarEkrani: View {
         .navigationTitle("Ayarlar")
         .navigationBarTitleDisplayMode(.large)
         .toolbar(.hidden, for: .tabBar)
+        .animation(.snappy, value: telPC)
+        .animation(.snappy, value: pcTel)
         .task(id: temizlendi) { o = await Depolama.olc() }
+        .task { conch = Self.conchOku() }
         .confirmationDialog("Kareler ve gönderilenler silinsin mi?", isPresented: $sor, titleVisibility: .visible) {
             Button("Temizle", role: .destructive) {
                 Task {
@@ -135,23 +173,79 @@ struct AyarlarEkrani: View {
         }
     }
 
-    // Eşleşme: yoksa QR, varsa PC adı + kaldır.
-    @ViewBuilder private var eslesmeSatiri: some View {
-        if let e = esles.kayit {
-            Button(role: .destructive) { kaldirSor = true } label: {
-                LabeledContent {
-                    Text(e.onay ? e.ad : "Onay bekliyor").lineLimit(1)
-                } label: {
-                    Label("Eşleşmeyi kaldır", systemImage: "key.slash")
-                        .foregroundStyle(T.kirmizi)
-                }
+    // Eşleşme yok: ilk bakışta görülen kırmızı çağrı (QR tarayıcıyı açar).
+    private var baglaSatiri: some View {
+        Button { esles.acik = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "qrcode.viewfinder")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(T.kirmizi, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                Text("PC'ye bağla")
+                    .font(.headline)
+                    .foregroundStyle(T.kirmizi)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(T.ikincil)
             }
-            .disabled(Demo.acik)
-        } else {
-            Button { esles.acik = true } label: {
-                Label("Eşleştir", systemImage: "qrcode.viewfinder")
+            .padding(.vertical, 4)
+        }
+    }
+
+    // Modül satırı: simge + ad, sağda durum ve nokta (açık/canlı kırmızı, değilse soluk).
+    private func durumSatiri<I: View>(_ ad: String, durum: String, acik: Bool, @ViewBuilder simge: () -> I) -> some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                Text(durum).font(F.sayiAlt).foregroundStyle(T.gumus).lineLimit(1)
+                Circle().fill(acik ? T.kirmizi : T.ikincil).frame(width: 7, height: 7)
+            }
+        } label: {
+            Label { Text(ad) } icon: { simge() }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var gozDurum: String {
+        if depo.taban == nil { return "PC yok" }
+        let n = depo.yeniSayi
+        return n > 0 ? "\(n) yeni" : "hazır"
+    }
+
+    private var conchDurum: String {
+        switch conch {
+        case "usb": return "çalıyor"
+        case "bekliyor": return "bekliyor"
+        default: return "kapalı"
+        }
+    }
+
+    private var wakeDurum: String {
+        if !wake.sirada.isEmpty { return "\(wake.sirada.count) sırada" }
+        if wake.erisim == 503 { return "PC'de kapalı" }
+        return depo.taban != nil ? "hazır" : "PC yok"
+    }
+
+    // Conch uzantısının panoya yazdığı "durum|unix|seviye"; 6 sn'den eskiyse kapalı (Araclar SesKarti ile aynı kural).
+    private static func conchOku() -> String {
+        guard let s = Kopru.ses.string else { return "kapali" }
+        let p = s.split(separator: "|")
+        guard p.count >= 2, let t = Double(p[1]), Date().timeIntervalSince1970 - t < 6 else { return "kapali" }
+        return String(p[0])
+    }
+
+    // Eşleşme var: PC adı (onay bekliyorsa o) + kaldır.
+    private var eslesmeSatiri: some View {
+        Button(role: .destructive) { kaldirSor = true } label: {
+            LabeledContent {
+                Text(esles.kayit.map { $0.onay ? $0.ad : "Onay bekliyor" } ?? "").lineLimit(1)
+            } label: {
+                Label("Eşleşmeyi kaldır", systemImage: "key.slash")
+                    .foregroundStyle(T.kirmizi)
             }
         }
+        .disabled(Demo.acik)
     }
 
     // Bağlı PC: ad + adres; yokken son görülme. Canlı bağlantı tek kırmızı nokta.
@@ -232,5 +326,26 @@ struct TaniSayfasi: View {
             let b = pc.acik
             b.wrappedValue = max(0, b.wrappedValue - 1)
         }
+    }
+}
+
+// Bildirim türü anahtarı: her tür kendi UserDefaults anahtarında, varsayılan açık (yön anahtarı kapalıysa satır görünmez).
+private struct BildirimTuru: View {
+    let ad: String
+    let simge: String
+    @AppStorage private var acik: Bool
+
+    init(anahtar: String, ad: String, simge: String) {
+        self.ad = ad
+        self.simge = simge
+        _acik = AppStorage(wrappedValue: true, anahtar)
+    }
+
+    var body: some View {
+        Toggle(isOn: $acik) {
+            Label(ad, systemImage: simge)
+                .foregroundStyle(T.gumus)
+        }
+        .padding(.leading, 12)
     }
 }
