@@ -24,6 +24,7 @@ targets:
     dependencies:
       - target: GozPaylas
       - target: WakePaylas
+      - target: HelmSes
       - sdk: AppIntents.framework
     info:
       path: Goz/Info.plist
@@ -126,3 +127,27 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(MOORLINE_BUNDLE_PREFIX).goz.wake
         PRODUCT_NAME: WakePaylas
         CODE_SIGN_ENTITLEMENTS: WakePaylas/WakePaylas.entitlements
+  HelmSes:
+    type: app-extension
+    platform: iOS
+    sources:
+      - HelmSes
+      - Ortak
+    dependencies:
+      - sdk: ReplayKit.framework
+    info:
+      path: HelmSes/Info.plist
+      properties:
+        CFBundleDisplayName: "Moorline Conch"
+        MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
+        # v1: yalnız USB (127.0.0.1:5310, PC usbmux ile gelir); Wi-Fi kapalı, yerel ağ izni istenmez.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    settings:
+      base:
+        # Uygulama kimliği + ".ses": Ekran sekmesindeki seçici bunu çalışma anında böyle kurar.
+        PRODUCT_BUNDLE_IDENTIFIER: $(MOORLINE_BUNDLE_PREFIX).goz.ses
+        PRODUCT_NAME: HelmSes
+        CODE_SIGN_ENTITLEMENTS: HelmSes/HelmSes.entitlements

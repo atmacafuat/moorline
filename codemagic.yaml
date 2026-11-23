@@ -24,6 +24,7 @@ definitions:
       cp -R build/Build/Products/Release-iphoneos/Goz.app Payload/
       test -d Payload/Goz.app/PlugIns/GozPaylas.appex
       test -d Payload/Goz.app/PlugIns/WakePaylas.appex
+      test -d Payload/Goz.app/PlugIns/HelmSes.appex
       zip -qry Goz.ipa Payload
       ls -l Goz.ipa
 

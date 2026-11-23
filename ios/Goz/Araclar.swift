@@ -1,3 +1,4 @@
+import ReplayKit
 import SwiftUI
 
 // Ekran ve Kamera sekmeleri: hazırlık görünümü. Aç / Bağlan tam ekran akışı (Ana'daki kapak) başlatır;
@@ -32,6 +33,7 @@ struct EkranSekmesi: View {
                     }
                     .buttonStyle(Bas(olcek: 0.94))
                     .accessibilityLabel("İkinci ekranı aç")
+                    SesKarti()
                     if depo.taban == nil { PCYokSerit() }
                 }
                 .padding(.horizontal, 20)
@@ -47,6 +49,90 @@ struct EkranSekmesi: View {
         .modifier(DikeyYenile())
         .sensoryFeedback(.impact(weight: .medium), trigger: vurus)
     }
+}
+
+// Conch ses yayını (HelmSes uzantısı, yalnız USB): kabuk + dalga + durum + sistem seçici. Uzantı panoya
+// "durum|unix|seviye" yazar (Kopru.ses, 4/sn). Yalnız ön planda okunur: akarken 0,25 sn, değilse 1 sn aralıkla.
+private struct SesKarti: View {
+    @Environment(\.scenePhase) private var evre
+    @State private var durum = "kapali"
+    @State private var seviye: Double = 0
+
+    var body: some View {
+        let hal: ConchHal = durum == "usb" ? .bagli : (durum == "bekliyor" ? .bagliyor : .kapali)
+        HStack(spacing: 14) {
+            ConchSahne(hal: hal, boy: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    Text("Conch")
+                        .font(F.levha)
+                        .foregroundStyle(T.murekkep)
+                        .lineLimit(1)
+                    ConchDalga(seviye: hal == .bagli ? seviye : 0)
+                        .frame(height: 18)
+                }
+                SesDurumu(durum: durum)
+            }
+            Spacer(minLength: 8)
+            YayinSecici()
+                .frame(width: 52, height: 52)
+                .background(T.yuzey2, in: Circle())
+                .accessibilityLabel("Ses yayını")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .kagit(20)
+        .task(id: evre) {
+            guard evre == .active else { return }
+            while !Task.isCancelled {
+                let (yeni, sv): (String, Double) = Self.oku()
+                if yeni != durum { durum = yeni }
+                if sv != seviye { seviye = sv }
+                try? await Task.sleep(for: .milliseconds(yeni == "usb" ? 250 : 1000))
+            }
+        }
+    }
+
+    // "durum|unix saniye|seviye"; 6 sn'den eski ya da yoksa kapalı.
+    private static func oku() -> (String, Double) {
+        guard let s = Kopru.ses.string else { return ("kapali", 0) }
+        let p = s.split(separator: "|")
+        guard p.count >= 2, let t = Double(p[1]), Date().timeIntervalSince1970 - t < 6 else { return ("kapali", 0) }
+        let sv: Double = p.count >= 3 ? min(1, max(0, Double(p[2]) ?? 0)) : 0
+        return (String(p[0]), sv)
+    }
+}
+
+private struct SesDurumu: View {
+    let durum: String
+
+    var body: some View {
+        let simge: String
+        let ad: String
+        let renk: Color
+        switch durum {
+        case "usb": simge = "cable.connector"; ad = "USB"; renk = T.murekkep
+        case "bekliyor": simge = "ellipsis"; ad = "Bekliyor"; renk = T.gumus
+        default: simge = "speaker.slash"; ad = "Kapalı"; renk = T.ikincil
+        }
+        return Label(ad, systemImage: simge)
+            .font(F.kod)
+            .foregroundStyle(renk)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .contentTransition(.symbolEffect(.replace))
+    }
+}
+
+// Sistem yayın seçicisi; yalnız HelmSes görünür (kimlik: uygulama kimliği + ".ses", yeniden imzada önek değişse de tutar).
+private struct YayinSecici: UIViewRepresentable {
+    func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
+        let v = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 52, height: 52))
+        v.preferredExtension = (Bundle.main.bundleIdentifier ?? "\(Kimlik.onek).goz") + ".ses"
+        v.showsMicrophoneButton = false
+        return v
+    }
+
+    func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
 }
 
 // Masaüstü + yanında telefon (yerleşimi PC seçer; burada yalnız çizim).

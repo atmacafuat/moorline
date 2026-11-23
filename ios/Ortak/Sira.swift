@@ -134,6 +134,8 @@ enum Sira {
 // Adlandırılmış pano aynı ekip kimliğiyle imzalı uygulamalar arasında paylaşılır, izin sormaz.
 enum Kopru {
     static let sira = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.sira"), create: true)!
+    // Conch yayın uzantısının durumu: "usb|bekliyor|kapali" + "|" + unix saniye + "|" + seviye (HelmSes yazar, Ekran sekmesi okur).
+    static let ses = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.ses"), create: true)!
     // Veri tasarrufu: açıkken hiçbir şey kendiliğinden gitmez, yalnız Gönder'e basınca.
     private static let ayar = UIPasteboard(name: UIPasteboard.Name("\(Kimlik.onek).goz.ayar"), create: true)!
     static var tasarruf: Bool {
