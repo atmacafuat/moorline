@@ -6,7 +6,7 @@ GET'ler helm.kumanda_istek ile; durum kodu gereken POST'lar (/yerel/eylemler 400
 POST /yerel/eylemler dosyayı baştan yazar, yorumlar gider: ilk yazımdan önce bir kez eylemler.txt.yedek bırakılır.
 HELM_KUMANDA (deneme): helm.KUMANDA yerine açılacak exe (helm.py okur).
 """
-import ctypes, json, shutil, threading, time
+import ctypes, json, os, shutil, threading, time
 from pathlib import Path
 
 import guven, helm
@@ -39,10 +39,16 @@ def _calisan_exe() -> Path | None:
     return None
 
 
+def _eylem_dosyasi() -> Path:
+    """Moorline.exe'de çekirdek içeride, dosya %APPDATA%\\Kumanda'da (kumanda_os.rs); eski Helm'de kumanda.exe'nin yanında."""
+    if getattr(helm, "KUMANDA_ICERDE", False):
+        return Path(os.environ.get("APPDATA") or Path.home()) / "Kumanda" / "eylemler.txt"
+    return (_calisan_exe() or EXE).parent / "eylemler.txt"
+
+
 def _yedekle():
     """eylemler.txt'in yorumlu ilk hâli bir kez saklanır; sonraki yazımlar yedeğe dokunmaz."""
-    exe = _calisan_exe() or EXE
-    f = exe.parent / "eylemler.txt"
+    f = _eylem_dosyasi()
     y = f.with_name("eylemler.txt.yedek")
     if f.exists() and not y.exists():
         shutil.copy2(f, y)
@@ -76,12 +82,14 @@ class Sayfa:
             return {"hazir": False, "hal": "hata", "cikis": k["kod"]}
         if k["hal"] == "basliyor":
             return {"hazir": False, "hal": "basliyor"}
-        if not EXE.exists():
+        if not EXE.exists() and not getattr(helm, "KUMANDA_ICERDE", False):
             return {"hazir": False, "hal": "eksik", "exe": str(EXE)}
         return {"hazir": False, "hal": "kapali"}
 
     def baslat(self) -> bool:
         """Kabuğun çekirdeğini (yeniden) başlatır; köprüyü bekletmez, durum() 'basliyor' ile izlenir."""
+        if getattr(helm, "KUMANDA_ICERDE", False):
+            return helm.kumanda_baslat()  # içerideki çekirdek süreçle başlar; açık mı diye bakılır
         if not EXE.exists():
             return False
         helm.KUMANDA_D["hal"] = "basliyor"

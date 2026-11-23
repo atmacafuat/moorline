@@ -166,6 +166,80 @@ pub fn pencere_yeri_yaz(x: f64, y: f64, w: f64, h: f64, max: bool) {
     ayar_yaz(Map::from_iter([("pencere".into(), Value::Object(yeni))]));
 }
 
+/// Kayıtlı pencere yeri (helm.pencere_yeri): ekran değiştiyse ve görünür alanın dışındaysa ortaya alınır (x/y yok).
+pub fn pencere_yeri() -> Value {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetSystemMetrics(i: i32) -> i32;
+    }
+    let p = ayar_oku().get("pencere").and_then(Value::as_object).cloned().unwrap_or_default();
+    let s = |k: &str| p.get(k).and_then(Value::as_f64);
+    let (w, h) = (s("w").filter(|&v| v != 0.0).unwrap_or(1100.0).max(820.0), s("h").filter(|&v| v != 0.0).unwrap_or(720.0).max(560.0));
+    let [sx, sy, sw, sh] = [76, 77, 78, 79].map(|i| unsafe { GetSystemMetrics(i) } as f64); // sanal ekran (tüm monitörler)
+    let (x, y) = match (s("x"), s("y")) {
+        (Some(x), Some(y)) if sx - w + 120.0 <= x && x <= sx + sw - 120.0 && sy <= y && y <= sy + sh - 80.0 => (json!(x), json!(y)),
+        _ => (Value::Null, Value::Null),
+    };
+    json!({"x": x, "y": y, "w": w.min(sw), "h": h.min(sh), "max": p.get("max").and_then(Value::as_bool).unwrap_or(false)})
+}
+
+/// helm.ayarlar: Ayarlar sayfası açılınca bir kez. Araçların dış gereksinimleri yalnız okunur (kurma yok).
+pub fn ayarlar() -> Value {
+    use std::{net::TcpStream, time::Duration};
+    use windows::Win32::System::Registry::*;
+    use windows::core::{HSTRING, PWSTR};
+    let ortam = |k: &str| PathBuf::from(std::env::var_os(k).unwrap_or_default());
+    let pf = std::env::var_os("ProgramFiles").map_or_else(|| PathBuf::from(r"C:\Program Files"), PathBuf::from);
+    let net = std::fs::read_dir(pf.join(r"dotnet\shared\Microsoft.WindowsDesktop.App"))
+        .is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("10.")));
+    let ff = ortam("LOCALAPPDATA").join(r"Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe");
+    let ffmpeg = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join("ffmpeg.exe").is_file()) || ff.exists();
+    // usbmuxd (Apple Devices / iTunes) 27015'te dinler: yalnız bağlan-kapat
+    let apple = TcpStream::connect_timeout(&([127, 0, 0, 1], 27015).into(), Duration::from_millis(300)).is_ok();
+    let anahtar_var = |yol: &str| unsafe {
+        let mut h = HKEY::default();
+        let ok = RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(yol), None, KEY_READ, &mut h).is_ok();
+        if ok {
+            let _ = RegCloseKey(h);
+        }
+        ok
+    };
+    // ROOT\DISPLAY\* içinde Root\MttVDD donanım kimliği
+    let vdd = || unsafe {
+        let kok = r"SYSTEM\CurrentControlSet\Enum\ROOT\DISPLAY";
+        let mut h = HKEY::default();
+        if RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(kok), None, KEY_READ, &mut h).is_err() {
+            return false;
+        }
+        let mut bulundu = false;
+        for i in 0.. {
+            let mut ad = [0u16; 256];
+            let mut n = ad.len() as u32;
+            if RegEnumKeyExW(h, i, Some(PWSTR(ad.as_mut_ptr())), &mut n, None, None, None, None).is_err() {
+                break;
+            }
+            let alt = format!(r"{kok}\{}", String::from_utf16_lossy(&ad[..n as usize]));
+            let mut b = [0u16; 2048];
+            let mut bayt = (b.len() * 2) as u32;
+            if RegGetValueW(HKEY_LOCAL_MACHINE, &HSTRING::from(alt), &HSTRING::from("HardwareID"), RRF_RT_REG_MULTI_SZ, None, Some(b.as_mut_ptr().cast()), Some(&mut bayt)).is_ok()
+                && String::from_utf16_lossy(&b[..bayt as usize / 2]).to_lowercase().contains("mttvdd")
+            {
+                bulundu = true;
+                break;
+            }
+        }
+        let _ = RegCloseKey(h);
+        bulundu
+    };
+    json!({"surum": env!("CARGO_PKG_VERSION"), "bagimlilik": [
+        {"ad": ".NET 10", "kim": "İkinci ekran · Kamera", "var": net},
+        {"ad": "ffmpeg", "kim": "İkinci ekran · Kamera", "var": ffmpeg},
+        {"ad": "Apple Devices", "kim": "USB bağlantısı", "var": apple},
+        {"ad": "Sanal ekran sürücüsü", "kim": "İkinci ekran", "var": vdd()},
+        {"ad": "Sanal kamera", "kim": "Kamera", "var": anahtar_var(r"SOFTWARE\Classes\CLSID\{E496FA53-5A62-4F67-A155-F668356D0CD6}\InprocServer32")},
+    ]})
+}
+
 #[cfg(test)]
 mod dene {
     #[test]

@@ -2,6 +2,8 @@
 
 > **v2 (2026-11-23):** çekirdek yalnız 127.0.0.1'i dinler; telefon Kumanda'ya Göz ucu üzerinden gelir (`PROTOCOL-V2.md` §6.3). Uzak eşleşme, 6 haneli kod, `/eslestir`, imzalı uzak uçlar, `/yerel/kod`, `/yerel/kaldir` ve `_kumanda._tcp` duyurusu kalktı. Her `/yerel/*` isteği `X-Yerel: <%APPDATA%\Kumanda\yerel.jeton>` ve `Host: 127.0.0.1:8790` ister (yoksa 403 `jeton`/`host`); isteğe bağlı `X-Cihaz-Ad` kayda yazılır; `POST /yerel/ses` ayrıca `{"islem":"+"|"-"|"sessiz"}` alır.
 
+> **Moorline.exe (2026-11-23, D madde 2):** çekirdek ayrı `kumanda.exe --hub` değil, Moorline.exe'nin içinde (`masaustu/src/kumanda.rs`); uçlar, jeton dosyası ve yanıtlar aynı. Farklar: `/yerel/cik` ve `/yerel/tepsi` yalnız `{"durum":"tamam"}` der (süreç ve tepsi Moorline'ın), `eylemler.txt` artık `%APPDATA%\Kumanda\eylemler.txt` (ilk açılışta eski exe yanındaki bir kez kopyalanır). Elle açılmış eski kumanda.exe varsa (kilit `Local\KumandaCekirdek`) Moorline ona dokunmaz.
+
 Yalnız ev ağı. HTTP/1.1 + JSON (UTF-8). Port **8790**.
 
 ## Bulma
