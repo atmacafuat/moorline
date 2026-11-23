@@ -424,6 +424,7 @@ def codex_cagir(system=None, messages=(), tools=None, **_):
     if r.returncode or not metin:
         raise RuntimeError(f"Codex yedeği başarısız ({r.returncode}): {(r.stderr or r.stdout)[-300:]}")
     sifir = NS(input_tokens=0, output_tokens=0, cache_read_input_tokens=0, cache_creation_input_tokens=0, server_tool_use=None)
+    API_DURUM["hata"] = ""  # Codex çalıştı: yedeğe düşmek hata değil, pencerede engel ekranı çıkmasın
     return NS(content=[NS(type="text", text=metin, citations=None)], usage=sifir, model="codex", stop_reason="end_turn")
 
 
