@@ -98,6 +98,9 @@
     govdeIzle(kok(ad)?.querySelector('.govde'));
     kok(ad)?.querySelectorAll('.seg').forEach(s => s._yer?.());
   }
+  // görünmezken animasyonlar durur (arayuz.html [data-dinlen]); WebView gizli pencerede de 'visible' diyebiliyor
+  const dinlen = () => document.documentElement.toggleAttribute('data-dinlen', !pencere || document.hidden);
+  document.addEventListener('visibilitychange', dinlen);
   function bildir() {
     for (const ad of acik) {
       const b = pencere && etkin === ad;
@@ -238,7 +241,7 @@
     git,
     gorunur: ad => pencere && etkin === ad,
     degisti: f => dinleyen.push(f),       // her görünürlük değişiminde (sayfa, tepsi) çağrılır
-    pencere(b) { pencere = !!b; bildir(); },  // kabuk (helm.py) çağırır
+    pencere(b) { pencere = !!b; bildir(); dinlen(); },  // kabuk (helm.py) çağırır
     api,
     kapanisSor,
     bos: (ciz, metin) => `<div class="bos arac">${ciz}<b>${metin}</b></div>`,

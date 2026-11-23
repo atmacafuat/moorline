@@ -34,6 +34,8 @@
   --line:rgba(14,15,18,.08);--line2:rgba(14,15,18,.15);color-scheme:light}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+/* pencere görünmüyor (tepsi/küçük/gizli): hiçbir animasyon kare çizdirmesin (ör. QR kartındaki sonsuz cb-tara) */
+[data-dinlen] *,[data-dinlen] *::before,[data-dinlen] *::after{animation-play-state:paused!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.4 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
 img{display:block}
