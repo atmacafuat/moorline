@@ -12,12 +12,35 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "targets": ["nsis"],
     "publisher": "optifor",
     "icon": [
       "../pc/helm.ico"
     ],
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "resources": {
+      "../pc/ses/bin/Release/net10.0-windows10.0.19041.0/Microsoft.Windows.SDK.NET.dll": "pc/ses/bin/Release/net10.0-windows10.0.19041.0/Microsoft.Windows.SDK.NET.dll",
+      "../pc/ses/bin/Release/net10.0-windows10.0.19041.0/ses.deps.json": "pc/ses/bin/Release/net10.0-windows10.0.19041.0/ses.deps.json",
+      "../pc/ses/bin/Release/net10.0-windows10.0.19041.0/ses.dll": "pc/ses/bin/Release/net10.0-windows10.0.19041.0/ses.dll",
+      "../pc/ses/bin/Release/net10.0-windows10.0.19041.0/ses.exe": "pc/ses/bin/Release/net10.0-windows10.0.19041.0/ses.exe",
+      "../pc/ses/bin/Release/net10.0-windows10.0.19041.0/ses.runtimeconfig.json": "pc/ses/bin/Release/net10.0-windows10.0.19041.0/ses.runtimeconfig.json",
+      "../pc/ses/bin/Release/net10.0-windows10.0.19041.0/WinRT.Runtime.dll": "pc/ses/bin/Release/net10.0-windows10.0.19041.0/WinRT.Runtime.dll",
+      "../flux/pc/bin/Release/net10.0-windows/Flux.deps.json": "flux/pc/bin/Release/net10.0-windows/Flux.deps.json",
+      "../flux/pc/bin/Release/net10.0-windows/Flux.dll": "flux/pc/bin/Release/net10.0-windows/Flux.dll",
+      "../flux/pc/bin/Release/net10.0-windows/Flux.exe": "flux/pc/bin/Release/net10.0-windows/Flux.exe",
+      "../flux/pc/bin/Release/net10.0-windows/Flux.runtimeconfig.json": "flux/pc/bin/Release/net10.0-windows/Flux.runtimeconfig.json",
+      "../odak/panel/bin/Release/net10.0-windows/Odak.deps.json": "odak/panel/bin/Release/net10.0-windows/Odak.deps.json",
+      "../odak/panel/bin/Release/net10.0-windows/Odak.dll": "odak/panel/bin/Release/net10.0-windows/Odak.dll",
+      "../odak/panel/bin/Release/net10.0-windows/Odak.exe": "odak/panel/bin/Release/net10.0-windows/Odak.exe",
+      "../odak/panel/bin/Release/net10.0-windows/Odak.runtimeconfig.json": "odak/panel/bin/Release/net10.0-windows/Odak.runtimeconfig.json"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "nsis-hooks.nsh"
+      }
+    }
   },
   "plugins": {
     "updater": {
