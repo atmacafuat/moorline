@@ -9,6 +9,10 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")  # cp1252 konsolda "GEÇTİ" yazarken çökmesin
 
 MB = int(sys.argv[1]) if len(sys.argv) > 1 else 1024
+if os.environ.get("MOORLINE_EXE"):
+    from wake_exe_dene import run
+    run(MB)
+    sys.exit(0)
 TMP = Path(tempfile.mkdtemp(prefix="wake-dene-"))
 os.environ.update(WAKE_KLASOR=str(TMP / "Wake"), WAKE_PORT="8803", MOORLINE_VERI=str(TMP), GOZ_DENEME="1", GOZ_PORT="8801")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

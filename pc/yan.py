@@ -255,12 +255,12 @@ def main():
     okuyucu.start()
     goz.AYAR_KANAL = lambda alan: sor({"t": "ayar", "yaz": alan})
     goz.IC["sor"] = lambda d: sor(d, 10)
-    # D4/P1: Göz'ün tek işçi sahibi Rust. İç Python sunucusunda yalnız Wake/JS kaldı.
+    # D4/P2: Göz ve Wake Rust'ta; iç Python sunucusu yalnız deneme JS yolunu tutar.
     class RustDisiIsleyici(goz.Isleyici):
         def parse_request(self):
             if not super().parse_request():
                 return False
-            if not (self.path.split("?")[0].startswith("/wake/") or self.path == "/deneme/js"):
+            if self.path != "/deneme/js":
                 self.cevap(404, {"ok": False})
                 return False
             return True
@@ -288,7 +288,7 @@ def main():
     helm.kumanda_baslat = lambda: helm.kumanda_istek("/yerel/durum") is not None
     helm.kumanda_durdur = lambda: None
     P.update(ad="Moorline", baslik="Moorline", kimlik="moorline.helm")
-    helm.ARKA.update(helm.arka_uclar(helm.SAYFALAR))
+    helm.ARKA.update(helm.arka_uclar([a for a in helm.SAYFALAR if a != "wake"]))
     kayitli = ayar_oku().get("sayfa")
     P["sayfa"] = kayitli if kayitli in helm.ARKA or kayitli in helm.ARAYUZ_SAYFA else "goz"
     P["p"] = AnaPencere("ana", helm.Kopru(helm.ARKA))

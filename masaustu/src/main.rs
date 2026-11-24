@@ -14,6 +14,8 @@ mod kabuk;
 mod kumanda;
 mod kumanda_os;
 mod sunucu;
+mod wake;
+mod wake_sagtik;
 
 use serde_json::{Value, json};
 use std::{
@@ -50,6 +52,10 @@ struct Yan {
 /// "Bitince kapat": Rust kuyruğu, doğrulama ve yan işler bitince kapanır; tepside de korunur.
 static BITINCE: AtomicBool = AtomicBool::new(false);
 static CIKIYOR: AtomicBool = AtomicBool::new(false);
+static KUMANDA_BASLADI: AtomicBool = AtomicBool::new(false);
+fn kumanda_baslat() {
+    if (!kabuk::deneme() || std::env::var_os("MOORLINE_KUMANDA").is_some()) && !KUMANDA_BASLADI.swap(true,Ordering::SeqCst) {std::thread::spawn(kumanda::calis);}
+}
 
 impl Yan {
     fn yaz(&self, v: Value) {
@@ -147,10 +153,7 @@ pub fn goz_bildir(m: &str, tur: &str) {
     }
 }
 pub fn goz_ac(p: &str) {
-    let _ = Command::new("explorer.exe")
-        .arg(p)
-        .creation_flags(0x0800_0000)
-        .spawn();
+    let _ = kabuk::hedef_ac(p);
 }
 pub fn goz_pano(m: Option<&str>) -> String {
     use std::ffi::c_void;
@@ -222,7 +225,7 @@ pub fn goz_pano(m: Option<&str>) -> String {
 #[tauri::command]
 async fn kopru(w: WebviewWindow, yol: String, args: Value) -> Result<Value, String> {
     let (app, ad) = (w.app_handle().clone(), w.label().to_string());
-    tauri::async_runtime::spawn_blocking(move || if ad == "ana" { ana_kopru(&app, &yol, args) } else { py_cagir(&app, &ad, &yol, args) })
+    tauri::async_runtime::spawn_blocking(move || if ad == "ana" { ana_kopru(&app, &yol, args) } else if ad.starts_with('k') {wake::k_kopru(&app,&ad,&yol,&args)} else { py_cagir(&app, &ad, &yol, args) })
         .await
         .map_err(|e| e.to_string())?
 }
@@ -249,6 +252,8 @@ fn goz_durum(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
 
 /// Ana pencere köprüsü: Rust'ta yazılmış metot burada yanıtlanır, kalanı Python'a gider.
 fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
+    if let Some(m)=yol.strip_prefix("wake."){return wake::kopru(app,m,&args)}
+    if kabuk::deneme() {if let Some((ad,m))=yol.split_once('.') {if ad.starts_with('k')&&ad[1..].chars().all(|c|c.is_ascii_digit()){return wake::k_kopru(app,ad,m,&args)}}}
     let s = |i: usize| args[i].as_str().unwrap_or("").to_string();
     let durum = || goz_durum(app, "goz.durum", json!([]));
     match yol {
@@ -325,6 +330,7 @@ fn mesgul_ayrinti(app: &AppHandle) -> Value {
     let mut d = serde_json::Map::new();
     for ad in sayfalar.iter().filter(|a| *a != "ayarlar") {
         if ad=="goz"{d.insert(ad.clone(),json!(goz_is::mesgul()));continue}
+        if ad=="wake"{d.insert(ad.clone(),json!(wake::mesgul()));continue}
         // mesgul'ü olmayan sayfa hata döner, atlanır
         if let Ok(v) = py_cagir(app, "ana", &format!("{ad}.mesgul"), json!([])) {
             d.insert(ad.clone(), json!(v.as_i64().unwrap_or(v.as_bool().unwrap_or(false) as i64)));
@@ -354,6 +360,8 @@ fn kapanis_sor(app: &AppHandle) {
 
 /// Ana pencere (helm ana_ac): yoksa kurulur (tepsiden "Aç", ikinci örnek, eşleşme isteği), varsa öne gelir.
 fn ana_ac(app: &AppHandle) {
+    wake::tam_helm();
+    kumanda_baslat();
     static V: OnceLock<u64> = OnceLock::new(); // arayüz dosyaları exe'ye gömülü: sürüm sorgusu süreç başına bir kez
     let v = V.get_or_init(|| SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
     let yer = kabuk::pencere_yeri();
@@ -446,13 +454,14 @@ fn pencere_ac(app: &AppHandle, m: &Value) {
     let evet = |k: &str, d: bool| m[k].as_bool().unwrap_or(d);
     // MOORLINE_GIZLI: ekransız deneme/ölçüm, pencere hiç görünmez (WebView yine kurulur)
     let gizli = evet("gizli", false) || std::env::var_os("MOORLINE_GIZLI").is_some();
+    let sessiz=evet("wake_sessiz",false);
     let url = format!("moorline://localhost/{}", m["url"].as_str().unwrap_or("arayuz.html"));
     let mut b = WebviewWindowBuilder::new(app, &ad, WebviewUrl::CustomProtocol(url.parse().unwrap()))
         .title(m["baslik"].as_str().unwrap_or("Moorline"))
         .inner_size(sayi("w", 1100.0), sayi("h", 720.0))
         .min_inner_size(m["min"][0].as_f64().unwrap_or(200.0), m["min"][1].as_f64().unwrap_or(100.0))
-        .visible(!gizli)
-        .focused(!gizli && evet("odak", true))
+        .visible(!gizli && !sessiz)
+        .focused(!gizli && !sessiz && evet("odak", true))
         .decorations(!evet("cercevesiz", false))
         .resizable(evet("boyut", true))
         .always_on_top(evet("ustte", false))
@@ -461,6 +470,7 @@ fn pencere_ac(app: &AppHandle, m: &Value) {
         .initialization_script(KOPRU_JS.replace("__HARITA__", &m["harita"].to_string()))
         .on_page_load(move |w, p| {
             if p.event() == PageLoadEvent::Finished {
+                if sessiz&&!gizli {wake_sagtik::sessiz_goster(&w);}
                 olay(w.app_handle(), json!({"olay": "yuklendi", "ad": w.label()}));
                 if gizli && w.label() == "ana" {
                     // WebView gizli pencerede de "visible" der: arayüz görünmediğini bilsin (animasyonlar durur)
@@ -496,7 +506,7 @@ fn pencere_ac(app: &AppHandle, m: &Value) {
                 let a = app.clone();
                 std::thread::spawn(move || kapanis_sor(&a));
             }
-            WindowEvent::Destroyed => olay(app, json!({"olay": "kapandi", "ad": w2.label()})),
+            WindowEvent::Destroyed => {if w2.label().starts_with('k'){wake::kapandi(w2.label());}olay(app, json!({"olay": "kapandi", "ad": w2.label()}));},
             WindowEvent::Resized(_) if w2.label() == "ana" => {
                 let yeni = (w2.is_minimized().unwrap_or(false), w2.is_maximized().unwrap_or(false));
                 let mut s = son.lock().unwrap();
@@ -538,7 +548,11 @@ fn birak_bagla(w: &WebviewWindow) {
                     yollar.push(take_pwstr(p));
                 }
             }
-            olay(&app, json!({"olay": "birak", "ad": ad, "yollar": yollar, "x": m["payload"]["x"], "y": m["payload"]["y"]}));
+            if ad.starts_with('k') {wake::birak(&app,&ad,&yollar);} else {
+                let js=format!("if(document.elementFromPoint({},{})?.closest('.sayfa[data-sayfa=\"wake\"] .w-birak'))window.__TAURI_INTERNALS__.invoke('kopru',{{yol:'wake.ekle',args:[{}]}})",m["payload"]["x"],m["payload"]["y"],json!(yollar));
+                if let Some(w)=app.get_webview_window(&ad){let _=w.eval(js);}
+                olay(&app, json!({"olay": "birak", "ad": ad, "yollar": yollar, "x": m["payload"]["x"], "y": m["payload"]["y"]}));
+            }
             Ok(())
         }));
         let mut belirtec = Default::default();
@@ -577,7 +591,8 @@ fn komut(app: &AppHandle, m: Value) {
     match m["t"].as_str().unwrap_or("") {
         "hazir" => {
             goz_is::baslat();
-            let arka: Vec<String> = m["sayfalar"].as_array().into_iter().flatten().filter_map(|s| s.as_str().map(String::from)).collect();
+            let mut arka: Vec<String> = m["sayfalar"].as_array().into_iter().flatten().filter_map(|s| s.as_str().map(String::from)).collect();
+            if !arka.iter().any(|s|s=="wake"){arka.push("wake".into());}
             kabuk::hazir(&arka);
             sunucu::ad_bildir(m["ad"].as_str().unwrap_or(""));
             *yan(app).csp.lock().unwrap() = m["csp"].as_str().unwrap_or("").replace(
@@ -585,9 +600,10 @@ fn komut(app: &AppHandle, m: Value) {
                 "connect-src 'self' ipc: http://ipc.localhost",
             );
             *yan(app).harita.lock().unwrap() = m["harita"].clone();
+            yan(app).harita.lock().unwrap()["wake"]=wake::harita();
             let a = app.clone();
             let _ = app.run_on_main_thread(move || tepsi(&a));
-            ana_ac(app);
+            if !std::env::args().any(|a|a=="--wake"||a=="--wake-gonder"){ana_ac(app);}
         }
         "ac" => pencere_ac(app, &m),
         "ana_ac" => ana_ac(app), // Python (eşleşme isteği vb.) pencereyi istedi
@@ -702,7 +718,7 @@ fn cik(app: &AppHandle) {
     if CIKIYOR.swap(true, Ordering::SeqCst) { return; }
     let a = app.clone();
     std::thread::spawn(move || {
-        goz_is::kapat();sunucu::kapat();
+        wake::kapat();goz_is::kapat();sunucu::kapat();
         duyuru::dur(); // Bonjour kaydı süreçten önce silinsin
         if yan(&a).giris.lock().unwrap().is_none(){a.exit(0);return}
         olay(&a, json!({"olay": "cik"}));
@@ -725,6 +741,7 @@ fn yan_baslat() -> std::io::Result<Child> {
     });
     Command::new(py)
         .env("MOORLINE_GOZ_RUST","1")
+        .env("MOORLINE_WAKE_RUST","1")
         .arg(kok.join("yan.py"))
         .args(std::env::args().skip(1)) // --deneme vb.
         .current_dir(&kok)
@@ -736,6 +753,13 @@ fn yan_baslat() -> std::io::Result<Child> {
 }
 
 fn main() {
+    let args:Vec<String>=std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a|a=="--wake-gonder") {
+        let (cihaz,yollar)=if args.get(1).is_some_and(|a|a=="--cihaz") {
+            let Some(c)=args.get(2).filter(|s|goz::re(r"^[a-z0-9-]{1,32}$").is_match(s))else{return};(c.as_str(),&args[3..])
+        }else{("",&args[1..])};
+        if wake::spool_yaz(yollar,cihaz).is_err(){return}
+    }
     if !kabuk::tek_ornek() {
         return; // başka Moorline/Helm açık: o öne geldi
     }
@@ -757,21 +781,20 @@ fn main() {
             let app = app.handle().clone();
             let _ = APP.set(app.clone());
             // Kumanda her zaman Moorline'la başlar, Moorline'la biter (deneme kipinde yok; MOORLINE_KUMANDA denemede açar)
-            if !kabuk::deneme() || std::env::var_os("MOORLINE_KUMANDA").is_some() {
-                std::thread::spawn(kumanda::calis);
-            }
+            if !std::env::args().any(|a|a=="--wake"||a=="--wake-gonder") {kumanda_baslat();}
             let a = app.clone();
             kabuk::goster_bekle(move || ana_ac(&a));
             let a = app.clone();
-            sunucu::haber_bagla(move |v| olay(&a, v));
+            sunucu::haber_bagla(move |v| {olay(&a, v);std::thread::spawn(wake_sagtik::yenile);});
             let a = app.clone();
             sunucu::kopru_bagla(move |yol, args| ana_kopru(&a, yol, args));
             sunucu::ad_bildir(&std::env::var("COMPUTERNAME").unwrap_or_else(|_|"pc".into()));
             goz_is::baslat();goz_ag_ac();
+            wake::baslat(&app);
             if cikis.is_none(){
-                kabuk::hazir(&["goz".into()]);sunucu::ad_bildir(&std::env::var("COMPUTERNAME").unwrap_or_else(|_|"pc".into()));
-                let y=yan(&app);*y.csp.lock().unwrap()="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:*; media-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'".into();
-                *y.harita.lock().unwrap()=goz::harita();drop(y);goz_ag_ac();goz_is::baslat();tepsi(&app);ana_ac(&app);return Ok(())
+                kabuk::hazir(&["goz".into(),"wake".into()]);sunucu::ad_bildir(&std::env::var("COMPUTERNAME").unwrap_or_else(|_|"pc".into()));
+                let y=yan(&app);*y.csp.lock().unwrap()="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'".into();
+                *y.harita.lock().unwrap()=goz::harita();y.harita.lock().unwrap()["wake"]=wake::harita();drop(y);goz_ag_ac();goz_is::baslat();tepsi(&app);if !std::env::args().any(|a|a=="--wake"||a=="--wake-gonder"){ana_ac(&app);}return Ok(())
             }
             let cikis=cikis.unwrap();
             std::thread::spawn(move || {

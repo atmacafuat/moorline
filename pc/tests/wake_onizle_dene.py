@@ -15,10 +15,10 @@ OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else GOZ / "tasarim" / "h
 TMP = Path(tempfile.mkdtemp(prefix="wake-onizle-"))
 K = TMP / "Wake"
 K.mkdir(parents=True)
-os.environ.update(WAKE_KLASOR=str(K), WAKE_PORT="8807")
+os.environ.update(WAKE_KLASOR=str(K), WAKE_PORT="8807", MOORLINE_VERI=str(TMP), GOZ_DENEME="1")
 (TMP / "eslesme.txt").write_text("deneme", encoding="utf-8")
 sys.modules["goz"] = types.SimpleNamespace(DINLEYICI=types.SimpleNamespace(acik=True), ESLESME=TMP / "eslesme.txt", AD="DENEME-PC",
-                                           DENEME=True, PORT=8805, TELEFON={}, kayit=lambda *a: None)
+                                           DENEME=True, PORT=8805, TELEFON={}, WAKE={}, kayit=lambda *a: None)
 sys.path.insert(0, str(GOZ / "helm"))
 import wake  # noqa: E402
 
@@ -37,7 +37,7 @@ else:
     (K / "IMG_2231.HEIC").write_bytes(os.urandom(4096))
 KAY = TMP / "kaynak"; KAY.mkdir()
 Image.new("RGB", (1200, 800), (40, 90, 160)).save(KAY / "tasarim-v2.png")
-ff = shutil.which("ffmpeg")
+ff = os.environ.get("WAKE_FFMPEG") or shutil.which("ffmpeg")
 if ff:
     import subprocess
     subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:d=3", "-pix_fmt", "yuv420p", str(K / "klip.mp4")],
@@ -53,14 +53,29 @@ giden = [{"id": "a00000000001", "ad": "tasarim-v2.png", "yol": str(KAY / "tasari
           "zaman": simdi - 300, "durum": "gitti", "hiz": 42.0},
          {"id": "a00000000002", "ad": "silinen-klip.mov", "yol": str(KAY / "silinen-klip.mov"), "boy": 88_000_000,
           "zaman": simdi - 5000, "durum": "gitti", "hiz": 38.0}]
+for o in giden:
+    o["parti"] = "oniz-parti"
 wake.KAYIT.write_text(json.dumps({"giden": giden, "gelen": gelen, "kural": {}, "son": []}), encoding="utf-8")
 
 # taklitler: hiçbir şey açılmaz
 CAGRI = []
 wake.cop_kutusu = lambda yol: (os.remove(yol), True)[1]
-S = wake.Sayfa()
+EXE_KIP = bool(os.environ.get("MOORLINE_EXE"))
+S = None if EXE_KIP else wake.Sayfa()
+X = None
+if S:
+    _durum = S.durum
+    def fixture_durum():
+        # Yalnız UI fixture'ı; üretim Python Wake'e C5 eklenmez. Native kip bunu Rust'tan alır.
+        d = _durum()
+        l = [o for o in d["giden"] if o.get("parti") == "oniz-parti"]
+        boy = sum(o["boy"] for o in l)
+        d["partiler"] = [{"id": "oniz-parti", "toplam": len(l), "biten": len(l), "boy": boy, "giden_bayt": boy, "hata": 0}]
+        return d
+    S.durum = fixture_durum
 for m in ("ac", "goster", "kopyala", "klasor", "sec", "sagtik"):
-    setattr(S, m, (lambda ad: lambda *a: (CAGRI.append((ad, *a)), True)[1])(m))
+    if S:
+        setattr(S, m, (lambda ad: lambda *a: (CAGRI.append((ad, *a)), True)[1])(m))
 
 
 def kopru(ad, metod, args):
@@ -91,6 +106,15 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 OUT.mkdir(parents=True, exist_ok=True)
 try:
+    if EXE_KIP:
+        from wake_exe_destek import Exe
+        X = Exe(lambda x: (x.veri / "wake.json").write_text(wake.KAYIT.read_text(encoding="utf-8"), encoding="utf-8"))
+        class Native:
+            def __getattr__(self, m):
+                return lambda *a: X.kopru("wake." + m, *a)
+        S = Native()
+        for m in ("ac", "goster", "kopyala", "klasor", "sec", "sagtik"):
+            setattr(S, m, (lambda ad: lambda *a: (CAGRI.append((ad, *a)), True)[1])(m))
     with sync_playwright() as pw:
         tar = pw.chromium.launch(headless=True)
         for tema in ("dark", "light"):
@@ -106,6 +130,10 @@ try:
             p.wait_for_timeout(1200)
             t = "koyu" if tema == "dark" else "acik"
             p.screenshot(path=str(OUT / f"wake-liste-{t}.png"))
+            if t == "koyu":
+                bak("C5 parti satırı ve 30px halka (UI fixture)", p.locator('.w-parti').count() == 1
+                    and p.locator('.w-parti .mono').inner_text().startswith('2 / 2')
+                    and p.evaluate("document.querySelector('.w-parti .halka').getBoundingClientRect().width") == 30)
             for i, a in enumerate(ADLAR if t == "koyu" else ADLAR[:1]):
                 p.click(f'[data-onz][data-id="{i:012x}"] .metin')
                 p.wait_for_selector(".w-ort .w-onz")
@@ -118,7 +146,10 @@ try:
                 if tur == "yok":
                     bak("dosya yokken Aç/Klasör/Kopyala kapalı", p.evaluate("[...document.querySelectorAll('.w-oa [data-o]')].filter(b=>b.disabled).length") == 3)
                 if a.endswith(".HEIC"):
-                    bak("HEIC önizlemesi çizildi (PC'de JPEG'e çevrildi)", p.evaluate("(document.querySelector('.w-og img')?.naturalWidth||0)") > 0 if HEIC_ORNEK else True)
+                    if HEIC_ORNEK:
+                        bak("HEIC önizlemesi çizildi (PC'de JPEG'e çevrildi)", p.evaluate("(document.querySelector('.w-og img')?.naturalWidth||0)") > 0)
+                    else:
+                        print("ATLANDI HEIC codec: WAKE_HEIC_ORNEK verilmedi", flush=True)
                 p.keyboard.press("Escape")
                 p.wait_for_selector(".w-ort", state="detached", timeout=3000)
             # küçük resimler (gelen png + HEIC, giden png)
@@ -181,18 +212,23 @@ try:
             ctx.close()
         tar.close()
     # uç güvenliği: jetonsuz / yanlış jeton 403, doğru jetonla Range 206
-    u = "http://127.0.0.1:8807/wake/onizle/000000000000"
+    wd = S.durum()
+    u = wd["onizle"] + "000000000000"
     def kod(url, **h):
         try:
             return urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=5).status
         except urllib.error.HTTPError as e:
             return e.code
     bak("önizleme ucu jetonsuz 403", kod(u) == 403 and kod(u + "?j=yanlis") == 403)
-    bak("önizleme ucu Range 206", kod(f"{u}?j={wake.JETON}", Range="bytes=0-99") == 206)
+    bak("önizleme ucu Range 206", kod(f"{u}?j={wd['jeton']}", Range="bytes=0-99") == 206)
     bak("özgün HEIC değişmedi", not HEIC_ORNEK or open(HEIC_ORNEK, "rb").read() == (K / "IMG_2231.HEIC").read_bytes())
     bak("hiçbir uygulama açılmadı (yalnız taklit)", all(c[0] in ("ac", "goster", "kopyala") for c in CAGRI), len(CAGRI))
 finally:
     srv.shutdown()
-    S.kapat()
+    if X:
+        X.kapat()
+    elif S:
+        S.kapat()
     shutil.rmtree(TMP, ignore_errors=True)
 print(f"wake-onizle: {sum(SONUC)}/{len(SONUC)}  ekranlar: {OUT}")
+sys.exit(0 if all(SONUC) else 1)

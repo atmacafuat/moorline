@@ -108,6 +108,20 @@
     const cg = new Map(D.canli.filter(c => c.yon === 'giden').map(c => [c.id, c])), cl = D.canli.filter(c => c.yon === 'gelen');
     const [gk, ek] = kok.querySelectorAll('.w-liste');
     listeCiz(gk, D.giden.map(o => [o, cg.get(o.id)]), gidenSatir);
+    let partiler = gk.querySelector('.w-partiler');
+    if (!partiler) { partiler = document.createElement('div'); partiler.className = 'w-partiler'; gk.querySelector('.w-grup').before(partiler); }
+    const eskiParti = new Map([...partiler.children].map(e => [e.dataset.parti, e]));
+    for (const p of (D.partiler || []).filter(p => p.toplam > 1)) {
+      let e = eskiParti.get(p.id);
+      if (!e) { e = document.createElement('div'); e.className = 'satir ak w-parti'; e.dataset.parti = p.id;
+        e.innerHTML = `${ik('queue')}<span class="mono"></span>${HALKA}`; partiler.append(e); }
+      const oran = p.boy ? Math.min(1, p.giden_bayt / p.boy) : p.biten / p.toplam;
+      e.querySelector('.mono').textContent = `${p.biten} / ${p.toplam} · ${boyut(p.giden_bayt)} / ${boyut(p.boy)}`;
+      e.querySelector('.hp').style.strokeDashoffset = (75.4 * (1 - oran)).toFixed(1);
+      e.classList.toggle('bitti', p.biten === p.toplam); e.classList.toggle('hata', p.hata > 0);
+      e.setAttribute('aria-label', `${p.biten} / ${p.toplam}`); eskiParti.delete(p.id);
+    }
+    eskiParti.forEach(e => e.remove());
     listeCiz(ek, [...cl.map(c => [{ ...c, zaman: D.simdi }, c]), ...D.gelen.map(o => [o, null])], gelenSatir);
     const say = kok.querySelectorAll('.w-say b');
     say[0].textContent = D.gelen.length; say[1].textContent = D.giden.length;

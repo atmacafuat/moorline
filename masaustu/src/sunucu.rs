@@ -65,7 +65,7 @@ fn hex_coz(s: &str) -> Option<Vec<u8>> {
 
 /// hmac.compare_digest karşılığı: çift HMAC (rastgele anahtar), son karşılaştırma ring'in sabit zamanlı hmac::verify'ı.
 /// (ring::constant_time kullanımdan kalktı; uzunluk da sızmaz.)
-fn esit(a: &[u8], b: &[u8]) -> bool {
+pub(crate) fn esit(a: &[u8], b: &[u8]) -> bool {
     let k = hmac::Key::new(hmac::HMAC_SHA256, &rastgele(32));
     hmac::verify(&k, b, hmac::sign(&k, a).as_ref()).is_ok()
 }
@@ -644,6 +644,31 @@ fn bas_oku(r: &mut impl BufRead) -> Option<Istek> {
     Some(Istek { yontem, hedef, basliklar })
 }
 
+/// Wake önizlemesi: yalnız loopback; telefon uçları burada hiçbir zaman açılmaz.
+pub(crate) struct WakeDinleyici {dur:Arc<AtomicBool>,port:u16}
+impl WakeDinleyici {
+    pub(crate) fn kapat(&self){self.dur.store(true,Ordering::SeqCst);let _=TcpStream::connect_timeout(&SocketAddr::from(([127,0,0,1],self.port)),Duration::from_millis(500));}
+}
+pub(crate) fn wake_dinle(port:u16)->io::Result<WakeDinleyici> {
+    let l=bagla(SocketAddr::from(([127,0,0,1],port)))?;
+    let dur=Arc::new(AtomicBool::new(false));let dur2=dur.clone();
+    std::thread::spawn(move||{
+        let say=Arc::new(AtomicUsize::new(0));
+        for s in l.incoming(){
+            if dur2.load(Ordering::SeqCst){break}
+            let Ok(mut s)=s else{continue};
+            if say.fetch_add(1,Ordering::SeqCst)>=EN_COK_BAGLANTI{say.fetch_sub(1,Ordering::SeqCst);continue}
+            let say=say.clone();
+            std::thread::spawn(move||{
+                let _=(s.set_read_timeout(Some(Duration::from_secs(60))),s.set_write_timeout(Some(Duration::from_secs(60))));
+                let mut r=BufReader::new(&mut s);
+                if let Some(i)=bas_oku(&mut r){crate::wake::oniz_istek(&mut r,&i)}
+                say.fetch_sub(1,Ordering::SeqCst);
+            });
+        }
+    });Ok(WakeDinleyici{dur,port})
+}
+
 fn neden(kod: u16) -> &'static str {
     match kod {
         200 => "OK",
@@ -906,7 +931,7 @@ fn isle<S: Read + Write>(s: &mut S, tls: Option<String>, ham: Option<TcpStream>)
             return yanit(r.get_mut(), 401, &json!({"hata": "jeton"})); // jetonsuzun büyük gövdesi Python'a akmaz
         }
         let kim=if gecer { "yerel" } else { "yerel-anon" };
-        if crate::goz::http(&mut r,&i,kim){return}
+        if crate::wake::http(&mut r,&i,kim)||crate::goz::http(&mut r,&i,kim){return}
         return aktar(&mut r, &i, kim, "127.0.0.1", &a);
     };
     if yol == "/eslestir" && i.yontem == "POST" {
@@ -941,7 +966,7 @@ fn isle<S: Read + Write>(s: &mut S, tls: Option<String>, ham: Option<TcpStream>)
     } else if i.uzun().is_some_and(|n| n > govde_siniri(&i.yontem, &yol)) {
         yanit(r.get_mut(), 413, &json!({"hata": "buyuk"}));
     } else {
-        if !crate::goz::http(&mut r,&i,&format!("cihaz:{cid}")) {
+        if !crate::wake::http(&mut r,&i,&format!("cihaz:{cid}")) && !crate::goz::http(&mut r,&i,&format!("cihaz:{cid}")) {
             aktar(&mut r, &i, &format!("cihaz:{cid}"), &ip, &a);
         }
     }
@@ -1022,7 +1047,6 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
 
 /// Doğrulanmış (ya da sınıflanmış) isteği Python iç sunucusuna aktarır; yanıtı olduğu gibi geri akıtır.
 fn aktar<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, kim: &str, ip: &str, a: &Ayar) {
-    let _slot=if i.yontem=="POST"&&i.yol()=="/wake/al" {match crate::goz::yukleme_al(){Some(s)=>Some(s),None=>return yanit(r.get_mut(),503,&json!({"hata":"mesgul"}))}}else{None};
     let Ok(mut ic) = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], a.ic_port)), Duration::from_secs(5)) else {
         return yanit(r.get_mut(), 503, &json!({"hata": "arka"}));
     };

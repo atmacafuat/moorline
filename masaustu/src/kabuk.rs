@@ -108,6 +108,52 @@ fn genis(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
+/// Dış bağlantı yalnız HTTP(S); virgül Explorer seçenek ayırıcılarına dönüşemez.
+pub(crate) fn dis_url_gecerli(s:&str)->bool {
+    !s.chars().any(char::is_control)&&crate::goz::re(r#"^https?://[^\s,"<>\\]+$"#).is_match(s)
+}
+fn yerel_yol(p:&std::path::Path)->Option<String> {
+    let s=p.to_str()?;
+    if !p.is_absolute()||s.chars().any(|c|c.is_control()||c=='"'){return None}
+    let p=p.canonicalize().ok()?;
+    let s=p.to_str()?;
+    Some(if let Some(s)=s.strip_prefix(r"\\?\UNC\"){format!(r"\\{s}")}else{s.strip_prefix(r"\\?\").unwrap_or(s).to_string()})
+}
+pub(crate) fn ac_hedefi(p:&str)->Option<String> {
+    if p.chars().any(char::is_control){return None}
+    if p.starts_with("http://")||p.starts_with("https://") {
+        return dis_url_gecerli(p).then(||p.to_string())
+    }
+    yerel_yol(std::path::Path::new(p))
+}
+/// lpFile tek hedef, lpParameters NULL: hiçbir URL/yol seçenek gibi ayrıştırılmaz.
+pub(crate) fn hedef_ac(p:&str)->bool {
+    let Some(p)=ac_hedefi(p)else{return false};
+    #[link(name="shell32")]
+    unsafe extern "system" {fn ShellExecuteW(h:isize,op:*const u16,file:*const u16,args:*const u16,dir:*const u16,show:i32)->isize;}
+    unsafe{ShellExecuteW(0,genis("open").as_ptr(),genis(&p).as_ptr(),std::ptr::null(),std::ptr::null(),1)>32}
+}
+/// Explorer /select argv'si yerine PIDL: virgüllü dosya adı da tek gerçek dosyadır.
+pub(crate) fn hedef_goster(p:&std::path::Path)->bool {
+    let Some(p)=yerel_yol(p)else{return false};
+    use std::ffi::c_void;
+    #[link(name="shell32")]
+    unsafe extern "system" {
+        fn SHParseDisplayName(s:*const u16,ctx:*const c_void,id:*mut *mut c_void,attr:u32,out:*mut u32)->i32;
+        fn SHOpenFolderAndSelectItems(id:*const c_void,n:u32,children:*const *const c_void,flags:u32)->i32;
+    }
+    #[link(name="ole32")]
+    unsafe extern "system" {fn CoInitializeEx(p:*const c_void,mode:u32)->i32;fn CoUninitialize();fn CoTaskMemFree(p:*const c_void);}
+    unsafe{
+        let init=CoInitializeEx(std::ptr::null(),2); // STA; mevcut COM dairesi varsa korunur.
+        if init<0&&init!=0x80010106u32 as i32{return false}
+        let mut id=std::ptr::null_mut();
+        let r=SHParseDisplayName(genis(&p).as_ptr(),std::ptr::null(),&mut id,0,std::ptr::null_mut());
+        let ok=r>=0&&!id.is_null()&&SHOpenFolderAndSelectItems(id,0,std::ptr::null(),0)>=0;
+        if !id.is_null(){CoTaskMemFree(id)}if init>=0{CoUninitialize()}ok
+    }
+}
+
 pub fn tek_ad() -> String {
     let p = port();
     format!(r"Local\moorline.goz{}", if p == 8787 { String::new() } else { format!(".{p}") })
@@ -122,7 +168,7 @@ pub fn tek_ornek() -> bool {
         if GetLastError() != 183 {
             return true; // ERROR_ALREADY_EXISTS değil
         }
-        let olay = if std::env::args().any(|a| a == "--wake") { ".wake" } else { ".goster" };
+        let olay = if std::env::args().any(|a| a == "--wake" || a == "--wake-gonder") { ".wake" } else { ".goster" };
         let ev = OpenEventW(0x0002, 0, genis(&(ad + olay)).as_ptr());
         if ev != 0 {
             AllowSetForegroundWindow(u32::MAX); // ASFW_ANY

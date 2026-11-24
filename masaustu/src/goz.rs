@@ -1479,7 +1479,7 @@ pub fn kopru(app: &tauri::AppHandle, yol: &str, args: &Value) -> Option<Result<V
                 Value::Null
             }
             "disari" => {
-                if re(r"^https?://[^\s]+$").is_match(text(0)) {
+                if crate::kabuk::dis_url_gecerli(text(0)) {
                     crate::goz_ac(text(0))
                 }
                 Value::Null
@@ -1531,6 +1531,34 @@ struct OgeKilit(String);
 impl Drop for OgeKilit {
     fn drop(&mut self) {
         YUKLENEN.lock().unwrap().remove(&self.0);
+    }
+}
+/// POST ve HEAD tek kimlik sözleşmesi; Windows aygıt adları dizin olamaz.
+fn oge_id_gecerli(id: &str) -> bool {
+    if !re(r"^[A-Za-z0-9-]{1,64}$").is_match(id) {
+        return false;
+    }
+    let ust = id.to_ascii_uppercase();
+    !matches!(ust.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        && !(ust.len() == 4
+            && (ust.starts_with("COM") || ust.starts_with("LPT"))
+            && matches!(ust.as_bytes()[3], b'1'..=b'9'))
+}
+struct BosYarimTemizle(std::path::PathBuf);
+impl Drop for BosYarimTemizle {
+    fn drop(&mut self) {
+        let p = self.0.join("veri.yarim");
+        match fs::symlink_metadata(&p) {
+            Ok(m) if m.is_file() && m.len() == 0 => {
+                if fs::remove_file(&p).is_err() {
+                    return;
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+            _ => return,
+        }
+        // Yalnız boş dizin: devam baytları, tamamlanmış öğe ve başka kayıt silinmez.
+        let _ = fs::remove_dir(&self.0);
     }
 }
 pub fn oge_tamam(id: &str) -> bool {
@@ -1617,8 +1645,7 @@ pub(crate) fn http<S: std::io::Read + std::io::Write>(
     } else if i.yontem == "GET" {
         http_get(yol).unwrap_or_else(|| json_cevap(404, json!({"ok":false})))
     } else if i.yontem == "HEAD" {
-        if let Some(c) = re(r"^/oge/([A-Za-z0-9-]{1,64})$").captures(yol) {
-            let id = &c[1];
+        if let Some(id) = yol.strip_prefix("/oge/").filter(|id| oge_id_gecerli(id)) {
             let alinan = if oge_tamam(id) {
                 -1
             } else {
@@ -1723,17 +1750,12 @@ fn oge_al(
     eklenti: bool,
 ) -> io::Result<Cevap> {
     use std::io::{Read, Seek, SeekFrom, Write};
-    let oid: String = i
-        .b("X-Id")
-        .unwrap_or("")
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
-        .collect();
+    let oid = i.b("X-Id").unwrap_or("").to_string();
     let tur = i.b("X-Tur").unwrap_or("");
     let Some(uzun) = i.b("Content-Length").and_then(|s| s.parse::<u64>().ok()) else {
         return Ok(json_cevap(411, json!({"ok":false})));
     };
-    if oid.is_empty() || !["link", "foto", "video"].contains(&tur) {
+    if !oge_id_gecerli(&oid) || !["link", "foto", "video"].contains(&tur) {
         return Ok(json_cevap(400, json!({"ok":false})));
     }
     if uzun > 500 << 20 {
@@ -1774,6 +1796,7 @@ fn oge_al(
         });
     }
     let _rez = OgeKilit(oid.clone());
+    let _bos_temizle = BosYarimTemizle(d.clone());
     {
         let mut f = fs::OpenOptions::new()
             .write(true)
@@ -1863,6 +1886,72 @@ fn oge_al(
 #[cfg(test)]
 mod dene {
     use super::*;
+    #[test]
+    fn disari_ve_wake_acma_guvenli() {
+        let saldiri = r"https://a,/root,C:\Windows";
+        for url in [
+            saldiri,
+            "https://a,b/",
+            "https://a/\0x",
+            "https://a/\nx",
+            "file:///C:/Windows",
+            "shell:AppsFolder",
+        ] {
+            assert!(!crate::kabuk::dis_url_gecerli(url));
+            assert!(crate::kabuk::ac_hedefi(url).is_none());
+            assert!(!crate::kabuk::hedef_ac(url));
+            assert!(!crate::wake_sagtik::ac(std::path::Path::new(url), false));
+            assert!(!crate::wake_sagtik::ac(std::path::Path::new(url), true));
+        }
+        assert_eq!(
+            crate::kabuk::ac_hedefi("https://example.org/a?x=1&y=2").as_deref(),
+            Some("https://example.org/a?x=1&y=2")
+        );
+        // Virgül gerçek dosya adında geçerlidir; açma hazırlığı Shell çağırmadan sınanır.
+        let d = std::env::temp_dir().join(format!("moorline-acma-{}", crate::sunucu::yeni_id()));
+        fs::create_dir(&d).unwrap();
+        let p = d.join("a,b.txt");
+        fs::write(&p, b"x").unwrap();
+        assert!(
+            crate::kabuk::ac_hedefi(p.to_str().unwrap())
+                .unwrap()
+                .ends_with("a,b.txt")
+        );
+        fs::remove_file(p).unwrap();
+        fs::remove_dir(d).unwrap();
+    }
+    #[test]
+    fn oge_id_head_post_ayni_sinir() {
+        for id in [
+            "", "a_b", "a/b", "a,b", "é", "CON", "con", "NUL", "PRN", "aux", "COM1", "lpt9",
+        ] {
+            assert!(!oge_id_gecerli(id), "{id}");
+        }
+        assert!(oge_id_gecerli("fixture-1"));
+        assert!(oge_id_gecerli(&"a".repeat(64)));
+        assert!(!oge_id_gecerli(&"a".repeat(65)));
+        assert!(oge_id_gecerli("CON-1"));
+    }
+    #[test]
+    fn bos_kesik_yukleme_temizlenir() {
+        let d =
+            std::env::temp_dir().join(format!("moorline-bos-yarim-{}", crate::sunucu::yeni_id()));
+        fs::create_dir(&d).unwrap();
+        fs::write(d.join("veri.yarim"), []).unwrap();
+        drop(BosYarimTemizle(d.clone()));
+        assert!(!d.exists());
+        fs::create_dir(&d).unwrap();
+        fs::write(d.join("veri.yarim"), b"devam").unwrap();
+        drop(BosYarimTemizle(d.clone()));
+        assert_eq!(fs::read(d.join("veri.yarim")).unwrap(), b"devam");
+        fs::remove_file(d.join("veri.yarim")).unwrap();
+        fs::write(d.join("meta.json"), b"{}").unwrap();
+        drop(BosYarimTemizle(d.clone()));
+        assert!(d.join("meta.json").exists());
+        fs::remove_file(d.join("meta.json")).unwrap();
+        drop(BosYarimTemizle(d.clone()));
+        assert!(!d.exists());
+    }
     #[test]
     fn metin_sozlesmesi() {
         assert_eq!(
@@ -1977,6 +2066,34 @@ mod dene {
                 String::from_utf8_lossy(&r.into_inner().c).into_owned()
             };
         assert!(iste("POST", "/oge", vec![], vec![], "yerel-anon").starts_with("HTTP/1.0 401"));
+        // Gerçek yönlendirme: geçersiz kimlikler iki uçta da reddedilir, dizin açılmaz.
+        for id in ["CON".to_string(), "a".repeat(65), "bad/id".into()] {
+            let h = vec![
+                ("X-Id", id.clone()),
+                ("X-Tur", "video".into()),
+                ("Content-Length", "0".into()),
+            ];
+            assert!(iste("POST", "/oge", vec![], h, "yerel").starts_with("HTTP/1.0 400"));
+            assert!(
+                iste("HEAD", &format!("/oge/{id}"), vec![], vec![], "yerel")
+                    .starts_with("HTTP/1.0 404")
+            );
+        }
+        assert!(
+            iste(
+                "POST",
+                "/oge",
+                vec![],
+                vec![
+                    ("X-Id", "bos-kopuk".into()),
+                    ("X-Tur", "video".into()),
+                    ("Content-Length", "100".into())
+                ],
+                "yerel"
+            )
+            .starts_with("HTTP/1.0 500")
+        );
+        assert!(!VERI.join("gelen/bos-kopuk").exists());
         let h = |bas: u64, n: usize| {
             vec![
                 ("X-Id", "fixture-1".into()),
