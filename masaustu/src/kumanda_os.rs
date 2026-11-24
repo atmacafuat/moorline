@@ -66,6 +66,7 @@ pub fn eylem_dosyasi() -> PathBuf {
     if !yeni.exists() {
         // Kök bulunamazsa göç yok (boş yol cwd'ye çözülmesin).
         let eski = std::env::var_os("KUMANDA_ESKI")
+            .filter(|v| !v.is_empty())
             .map(PathBuf::from)
             .or_else(|| crate::sayfalar::kok().map(|k| k.join(r"..\kumanda\pc\target\release")));
         let _ = std::fs::create_dir_all(veri_dizini());

@@ -488,7 +488,7 @@ fn eylemleri_oku() -> Vec<Eylem> {
         .filter_map(|l| {
             let p: Vec<&str> = l.split('|').map(str::trim).collect();
             let g = |i: usize| p.get(i).copied().unwrap_or("").to_string();
-            if p.len() < 4 || p[0].is_empty() {
+            if p.len() < 4 || p[0].is_empty() || p[0] == "conch" {
                 return None;
             }
             Some(Eylem {

@@ -67,7 +67,18 @@ pub(crate) fn kok() -> Option<PathBuf> {
     if let Some(v) = std::env::var_os("MOORLINE_PC").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(v));
     }
-    kok_bul(&std::env::current_exe().ok()?)
+    kok_bul(&temiz_exe(&std::fs::canonicalize(std::env::current_exe().ok()?).ok()?)?)
+}
+/// UNC (ağ paylaşımı) reddedilir; `\?\C:\` öneki soyulur.
+fn temiz_exe(p: &Path) -> Option<PathBuf> {
+    let s = p.to_str()?;
+    if s.starts_with(r"\?\UNC\") {
+        return None;
+    }
+    match s.strip_prefix(r"\?\") {
+        Some(r) if r.as_bytes().get(1) == Some(&b':') => Some(PathBuf::from(r)),
+        _ => Some(p.to_path_buf()),
+    }
 }
 /// Yalnız iki düzen: exe yanı pc/ (kurulum) ya da <depo>/masaustu/target/[<hedef>/]<profil>/exe → <depo>/pc.
 /// Serbest yukarı tarama yok: C:\pc gibi herkesin yazabildiği bir üst klasör seçilmesin.
@@ -1164,6 +1175,13 @@ fn exe_adi(p: &std::path::Path) -> String {
 #[cfg(test)]
 mod dene {
     use super::*;
+
+    #[test]
+    fn exe_yolu_temizle() {
+        assert_eq!(temiz_exe(Path::new(r"\?\UNC\srv\p\Moorline.exe")), None);
+        assert_eq!(temiz_exe(Path::new(r"\?\C:\a\Moorline.exe")), Some(PathBuf::from(r"C:\a\Moorline.exe")));
+        assert_eq!(temiz_exe(Path::new(r"C:\a\Moorline.exe")), Some(PathBuf::from(r"C:\a\Moorline.exe")));
+    }
 
     #[test]
     fn kok_exe_yolundan() {

@@ -94,6 +94,7 @@ enum Icerik {
     Metin(String),
     Yok,
     Gizli,
+    Acilamadi,
 }
 
 /// Deneme kipinde gerçek pano yerine bu (sıra, metin, gizli); testler goz.deneme_pano ile sürer.
@@ -119,7 +120,7 @@ fn oku() -> Icerik {
     let bicim = |ad: &str| unsafe { RegisterClipboardFormatW(ad.encode_utf16().chain([0]).collect::<Vec<_>>().as_ptr()) };
     unsafe {
         if OpenClipboard(0) == 0 {
-            return Icerik::Gizli; // açılamadı: sayma
+            return Icerik::Acilamadi; // sırayı tüketme, sonraki istekte yeniden oku
         }
         let (dis, gecmis) = (bicim("ExcludeClipboardContentFromMonitorProcessing"), bicim("CanIncludeInClipboardHistory"));
         let gecmis_yok = IsClipboardFormatAvailable(gecmis) != 0 && {
@@ -170,6 +171,10 @@ fn pano_al(cid: &str) -> Value {
         p.0 = Some(s);
         let yeni = match oku() {
             Icerik::Gizli => None,
+            Icerik::Acilamadi => {
+                p.0 = None;
+                None
+            }
             Icerik::Metin(m) => Some(Some(m)),
             Icerik::Yok => Some(None),
         };
@@ -179,7 +184,14 @@ fn pano_al(cid: &str) -> Value {
             p.3.clear();
         }
     }
-    json!({"surum": p.1, "metin": p.2, "kaynak": if !p.3.is_empty() && p.3 == cid { "telefon" } else { "pc" }})
+    pano_yanit(p.1, &p.2, &p.3, cid)
+}
+
+/// Kaynak başka bir telefonsa metin verilmez (A'nın panosu B'ye geçmez).
+fn pano_yanit(surum: u64, metin: &Option<String>, kaynak: &str, cid: &str) -> Value {
+    let telefon = !kaynak.is_empty();
+    let ver = !telefon || kaynak == cid;
+    json!({"surum": surum, "metin": if ver { metin.clone() } else { None }, "kaynak": if telefon { "telefon" } else { "pc" }})
 }
 
 fn pano_ver(cid: &str, m: &str) -> Option<u64> {
@@ -272,5 +284,21 @@ pub(crate) fn http<S: Read + Write>(r: &mut BufReader<S>, i: &crate::sunucu::Ist
             yanit(r, 200, json!({"son": k.0, "ogeler": l}))
         }
         _ => yanit(r, 404, json!({"hata": "yok"})),
+    }
+}
+
+#[cfg(test)]
+mod pano_dene {
+    use super::pano_yanit;
+
+    #[test]
+    fn baska_telefonun_metni_gecmez() {
+        let m = Some("gizli".to_string());
+        assert_eq!(pano_yanit(3, &m, "a", "a")["metin"], "gizli");
+        let b = pano_yanit(3, &m, "a", "b");
+        assert!(b["metin"].is_null());
+        assert_eq!((b["surum"].as_u64(), b["kaynak"].as_str()), (Some(3), Some("telefon")));
+        let pc = pano_yanit(2, &m, "", "b");
+        assert_eq!((pc["metin"].as_str(), pc["kaynak"].as_str()), (Some("gizli"), Some("pc")));
     }
 }
