@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 use std::{
     io::{BufRead, BufReader, Write},
     os::windows::{io::AsRawHandle, process::CommandExt},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{Arc, Condvar, LazyLock, Mutex},
     time::{Duration, Instant},
@@ -61,10 +61,26 @@ pub fn harita() -> Value {
     }
     h
 }
-fn kok() -> PathBuf {
-    std::env::var_os("MOORLINE_PC")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../pc")))
+/// pc/ kökü: MOORLINE_PC (geliştirme/test) ya da çalışan exe'den türetilir; derleme-zamanı yolu yok.
+/// Bulunamazsa None: C# araçları "eksik" görünür.
+pub(crate) fn kok() -> Option<PathBuf> {
+    if let Some(v) = std::env::var_os("MOORLINE_PC").filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(v));
+    }
+    kok_bul(&std::env::current_exe().ok()?)
+}
+/// Yalnız iki düzen: exe yanı pc/ (kurulum) ya da <depo>/masaustu/target/[<hedef>/]<profil>/exe → <depo>/pc.
+/// Serbest yukarı tarama yok: C:\pc gibi herkesin yazabildiği bir üst klasör seçilmesin.
+fn kok_bul(exe: &Path) -> Option<PathBuf> {
+    let d = exe.parent()?;
+    let depo = d
+        .ancestors()
+        .take(3)
+        .find(|a| a.file_name() == Some("target".as_ref()))
+        .and_then(Path::parent)
+        .filter(|m| m.file_name() == Some("masaustu".as_ref()))
+        .and_then(Path::parent);
+    [Some(d), depo].into_iter().flatten().map(|a| a.join("pc")).find(|p| p.is_dir())
 }
 fn exe(ad: &str) -> PathBuf {
     let (env, rel) = match ad {
@@ -84,7 +100,8 @@ fn exe(ad: &str) -> PathBuf {
     std::env::var_os(env)
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| kok().join(rel))
+        .or_else(|| kok().map(|k| k.join(rel)))
+        .unwrap_or_default()
 }
 fn kamera_bos(asama: &str) -> Value {
     json!({"asama":asama,"durum":"","bagli":false,"fps":0,"mbps":0,"onizleme":"","ayar":{},"caps":null,"state":null,"setler":[],"hata":"","olay":[],"no":0})
@@ -146,7 +163,7 @@ fn baslat_alt(ad: &str, arg: &str) -> Result<(Alt, std::io::PipeReader), String>
     // Askıda başlat: ilk komutundan önce işe atanır, atama başarısızsa çalıştırılmaz.
     let mut p = Command::new(&e)
         .arg(arg)
-        .current_dir(e.parent().unwrap())
+        .current_dir(e.parent().ok_or("eksik")?)
         .creation_flags(0x08000004)
         .stdin(Stdio::piped())
         .stdout(Stdio::from(yazici))
@@ -158,7 +175,8 @@ fn baslat_alt(ad: &str, arg: &str) -> Result<(Alt, std::io::PipeReader), String>
         let j = CreateJobObjectW(std::ptr::null(), std::ptr::null());
         let bilgi = Genis {
             temel: Temel {
-                flags: 0x2800,
+                // KILL_ON_JOB_CLOSE; BREAKAWAY_OK yok: ses/Flux/Odak'ın alt süreçleri (ffmpeg) işten kaçamaz.
+                flags: 0x2000,
                 ..Default::default()
             },
             ..Default::default()
@@ -1146,6 +1164,26 @@ fn exe_adi(p: &std::path::Path) -> String {
 #[cfg(test)]
 mod dene {
     use super::*;
+
+    #[test]
+    fn kok_exe_yolundan() {
+        let t = std::env::temp_dir().join(format!("moorline-kok-{}", std::process::id()));
+        let r = t.join("depo/masaustu/target/x86_64-pc-windows-msvc/release");
+        std::fs::create_dir_all(&r).unwrap();
+        assert_eq!(kok_bul(&r.join("Moorline.exe")), None);
+        std::fs::create_dir_all(t.join(r"depo\pc")).unwrap();
+        assert_eq!(kok_bul(&r.join("Moorline.exe")), Some(t.join(r"depo\pc")));
+        // kurulum düzeni: exe yanı pc/
+        let k = t.join("kur");
+        std::fs::create_dir_all(k.join("pc")).unwrap();
+        assert_eq!(kok_bul(&k.join("Moorline.exe")), Some(k.join("pc")));
+        // masaustu altında olmayan target sayılmaz; serbest yukarı tarama yok
+        let y = t.join("x/target/release");
+        std::fs::create_dir_all(&y).unwrap();
+        std::fs::create_dir_all(t.join(r"pc")).unwrap();
+        assert_eq!(kok_bul(&y.join("Moorline.exe")), None);
+        let _ = std::fs::remove_dir_all(&t);
+    }
 
     #[test]
     fn ekran_tur_ve_sinir_sozlesmesi() {

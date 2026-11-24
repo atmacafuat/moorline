@@ -64,12 +64,13 @@ pub fn veri_dizini() -> PathBuf {
 pub fn eylem_dosyasi() -> PathBuf {
     let yeni = veri_dizini().join("eylemler.txt");
     if !yeni.exists() {
+        // Kök bulunamazsa göç yok (boş yol cwd'ye çözülmesin).
         let eski = std::env::var_os("KUMANDA_ESKI")
             .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), r"\..\kumanda\pc\target\release")));
+            .or_else(|| crate::sayfalar::kok().map(|k| k.join(r"..\kumanda\pc\target\release")));
         let _ = std::fs::create_dir_all(veri_dizini());
         for ad in ["eylemler.txt", "eylemler.txt.yedek"] {
-            if eski.join(ad).exists() {
+            if let Some(eski) = eski.as_ref().filter(|e| e.join(ad).exists()) {
                 let _ = std::fs::copy(eski.join(ad), veri_dizini().join(ad));
             }
         }

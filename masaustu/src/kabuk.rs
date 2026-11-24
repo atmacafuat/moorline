@@ -339,7 +339,6 @@ mod dene {
 
 /// Python helm.surum ile aynı: git çalıştırmadan pc/.git okunur; yoksa 1.0.
 pub fn surum()->String {
-    let g=std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"),"/../pc/.git"));
-    let oku=||->Option<String>{let mut r=std::fs::read_to_string(g.join("HEAD")).ok()?.trim().to_string();if let Some(ad)=r.strip_prefix("ref: "){r=std::fs::read_to_string(g.join(ad)).ok().or_else(||std::fs::read_to_string(g.join("packed-refs")).ok()?.lines().find(|l|l.ends_with(&format!(" {ad}"))).and_then(|l|l.split_whitespace().next()).map(String::from))?.trim().to_string();}Some(format!("1.0 · {}",r.chars().take(7).collect::<String>()))};
+    let oku=||->Option<String>{let g=crate::sayfalar::kok()?.join(".git");let mut r=std::fs::read_to_string(g.join("HEAD")).ok()?.trim().to_string();if let Some(ad)=r.strip_prefix("ref: "){r=std::fs::read_to_string(g.join(ad)).ok().or_else(||std::fs::read_to_string(g.join("packed-refs")).ok()?.lines().find(|l|l.ends_with(&format!(" {ad}"))).and_then(|l|l.split_whitespace().next()).map(String::from))?.trim().to_string();}Some(format!("1.0 · {}",r.chars().take(7).collect::<String>()))};
     oku().unwrap_or_else(||"1.0".into())
 }
