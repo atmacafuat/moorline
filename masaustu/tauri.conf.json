@@ -7,11 +7,27 @@
   "build": {},
   "app": {
     "windows": [],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": false,
     "publisher": "optifor",
-    "icon": ["../pc/helm.ico"]
+    "icon": [
+      "../pc/helm.ico"
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU4ODU1NEFDMzlBRjM1RjUKUldUMU5hODVyRlNGV0J3WVpZVGc5OHpCZ2UzS0pnalh5R3NJUzFCU3dUZWFxYktnUTdTOXRtWG8K",
+      "endpoints": [
+        "https://github.com/atmacafuat/moorline/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
