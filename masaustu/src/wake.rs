@@ -433,6 +433,12 @@ fn onizle(d: &Durum, i: &str) -> Value {
 fn onbellek(p: &Path, kucuk: bool) -> Option<PathBuf> {
     resim_onbellek(p, kucuk, false)
 }
+fn kucuk_resim_uygun(p: &Path) -> bool {
+    matches!(
+        uz(p).as_str(),
+        ".jpg" | ".jpeg" | ".png" | ".gif" | ".webp" | ".bmp" | ".heic" | ".heif"
+    )
+}
 fn resim_onbellek(p: &Path, kucuk: bool, onz: bool) -> Option<PathBuf> {
     let kaynak = if kucuk && matches!(uz(p).as_str(), ".heic" | ".heif") {
         onbellek(p, false)?
@@ -481,7 +487,7 @@ fn resim_onbellek(p: &Path, kucuk: bool, onz: bool) -> Option<PathBuf> {
     let ps = kok.join(if kucuk { "resim.ps1" } else { "heic.ps1" });
     fs::write(&ps, script).ok()?;
     let args = vec![
-        "powershell".into(),
+        kabuk::powershell(),
         "-NoProfile".into(),
         "-NonInteractive".into(),
         "-STA".into(),
@@ -689,13 +695,13 @@ fn al<S: Read + Write>(r: &mut BufReader<S>, i: &sunucu::Istek) {
     };
     gelen_basladi(&oid);
     let yarim = hedef.join(format!(".wake-{oid}.yarim"));
+    let kok = hedef
+        .ancestors()
+        .nth(alt.components().count())
+        .unwrap_or(&hedef);
     let mut neden = "Bağlantı koptu";
     let mut status = 400;
     let sonuc = (|| -> io::Result<PathBuf> {
-        let kok = hedef
-            .ancestors()
-            .nth(alt.components().count())
-            .unwrap_or(&hedef);
         alt_hedef(kok, &alt)?;
         if crate::wake_sagtik::bos_alan(&hedef)? < boy.saturating_add(64 << 20) {
             neden = "Yer yok";
@@ -748,11 +754,37 @@ fn al<S: Read + Write>(r: &mut BufReader<S>, i: &sunucu::Istek) {
         }
         Err(_) => {
             let _ = fs::remove_file(&yarim);
+            bos_altlari_sil(kok, &alt);
             let mut c = c;
             c["neden"] = json!(neden);
             d.hata.insert(oid, c);
             drop(d);
             cevap(r.get_mut(), status, &json!({"ok":false}));
+        }
+    }
+}
+
+/// Yalnız boş alt dizinleri alttan sil; köke, dolu dizine ve bağlantılara dokunma.
+fn bos_altlari_sil(kok: &Path, alt: &Path) {
+    use std::os::windows::fs::MetadataExt;
+    if alt
+        .components()
+        .any(|c| !matches!(c, std::path::Component::Normal(_)))
+    {
+        return;
+    }
+    let mut p = kok.to_path_buf();
+    let mut dizinler = Vec::new();
+    for c in alt.components() {
+        p.push(c);
+        match fs::symlink_metadata(&p) {
+            Ok(m) if m.is_dir() && m.file_attributes() & 0x400 == 0 => dizinler.push(p.clone()),
+            _ => break,
+        }
+    }
+    for p in dizinler.into_iter().rev() {
+        if fs::remove_dir(p).is_err() {
+            break;
         }
     }
 }
@@ -998,6 +1030,10 @@ fn oniz_http<S: Read + Write>(r: &mut BufReader<S>, i: &sunucu::Istek) {
     let k = q
         .as_ref()
         .is_some_and(|u| u.query_pairs().any(|(k, v)| k == "k" && v == "1"));
+    if k && !kucuk_resim_uygun(&p) {
+        cevap(r.get_mut(), 404, &json!({"ok":false}));
+        return;
+    }
     if k || matches!(uz(&p).as_str(), ".heic" | ".heif") {
         let Some(out) = onbellek(&p, k) else {
             cevap(r.get_mut(), 404, &json!({"ok":false}));
@@ -1761,6 +1797,48 @@ mod dene {
         os::windows::{fs::OpenOptionsExt, process::CommandExt},
         process::Command,
     };
+    #[test]
+    fn kucuk_resim_yalniz_foto_heic() {
+        for uz in ["jpg", "JPEG", "png", "gif", "webp", "bmp", "HEIC", "heif"] {
+            assert!(kucuk_resim_uygun(Path::new(&format!("resim.{uz}"))));
+        }
+        for ad in [
+            "resim.svg",
+            "resim.avif",
+            "resim.ico",
+            "film.mp4",
+            "belge.pdf",
+            "x.txt",
+            "x.bin",
+            "dosya",
+            "x.jpg.exe",
+        ] {
+            assert!(!kucuk_resim_uygun(Path::new(ad)), "{ad}");
+        }
+    }
+    #[test]
+    fn yarim_sonrasi_yalniz_bos_altlar_silinir() {
+        let kok = std::env::temp_dir().join(format!("wake-bos-alt-{}", sunucu::yeni_id()));
+        fs::create_dir_all(kok.join("Hata/Alt")).unwrap();
+        bos_altlari_sil(&kok, Path::new("Hata/Alt"));
+        assert!(!kok.join("Hata").exists());
+        assert!(kok.is_dir());
+        fs::create_dir_all(kok.join("Koru/Bos")).unwrap();
+        fs::write(kok.join("Koru/dosya.txt"), b"koru").unwrap();
+        bos_altlari_sil(&kok, Path::new("Koru/Bos"));
+        assert!(!kok.join("Koru/Bos").exists());
+        assert_eq!(fs::read(kok.join("Koru/dosya.txt")).unwrap(), b"koru");
+        bos_altlari_sil(&kok, Path::new("Koru/../Koru"));
+        bos_altlari_sil(&kok, &kok);
+        bos_altlari_sil(&kok, Path::new(""));
+        assert!(kok.is_dir() && kok.join("Koru/dosya.txt").is_file());
+        fs::create_dir_all(kok.join("Kismi")).unwrap();
+        bos_altlari_sil(&kok, Path::new("Kismi/Yok"));
+        assert!(!kok.join("Kismi").exists());
+        fs::remove_file(kok.join("Koru/dosya.txt")).unwrap();
+        bos_altlari_sil(&kok, Path::new("Koru"));
+        fs::remove_dir(kok).unwrap();
+    }
     struct Hat {
         g: Cursor<Vec<u8>>,
         c: Vec<u8>,
@@ -1879,11 +1957,27 @@ mod dene {
                 ("Content-Length", "999999".into()),
                 ("X-Ad", "kopuk.bin".into()),
                 ("X-Id", "kopuk".into()),
+                ("X-Klasor", "Hata/Alt".into()),
             ],
         );
         assert!(r.starts_with(b"HTTP/1.1 400"));
         assert!(!indirilenler().join(".wake-kopuk.yarim").exists());
+        assert!(!indirilenler().join("Hata/Alt/.wake-kopuk.yarim").exists());
+        assert!(!indirilenler().join("Hata").exists());
+        assert!(indirilenler().is_dir());
         assert_eq!(D.lock().unwrap().hata["kopuk"]["alinan"], 8192);
+        let r = http_al(
+            vec![],
+            vec![
+                ("Content-Length", u64::MAX.to_string()),
+                ("X-Ad", "buyuk.bin".into()),
+                ("X-Id", "yeryok".into()),
+                ("X-Klasor", "YerYok/Alt".into()),
+            ],
+        );
+        assert!(r.starts_with(b"HTTP/1.1 507"));
+        assert!(!indirilenler().join("YerYok").exists());
+        assert!(indirilenler().is_dir());
         let r = http_al(vec![], vec![("X-Ad", "x".into())]);
         assert!(r.starts_with(b"HTTP/1.1 411"));
         let slot: Vec<_> = (0..4).map(|_| goz::yukleme_al().unwrap()).collect();
@@ -2003,6 +2097,18 @@ mod dene {
         let out = r.into_inner().c;
         assert!(out.starts_with(b"HTTP/1.1 206"));
         assert_eq!(govde(&out), &[0; 5]);
+        let kucuk = sunucu::Istek {
+            yontem: "GET".into(),
+            hedef: format!("/wake/onizle/{oid}?j={}&k=1", *JETON),
+            basliklar: vec![],
+        };
+        let mut r = BufReader::new(Hat {
+            g: Cursor::new(vec![]),
+            c: vec![],
+        });
+        oniz_istek(&mut r, &kucuk);
+        assert!(r.into_inner().c.starts_with(b"HTTP/1.1 404"));
+        assert!(!kabuk::VERI.join("wake-onbellek").exists());
         let req = sunucu::Istek {
             hedef: format!("/wake/onizle/{oid}"),
             ..req

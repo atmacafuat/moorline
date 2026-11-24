@@ -5,7 +5,7 @@
   const kur = (h, on) => Object.fromEntries(Object.entries(h).map(([k, v]) =>
     [k, v === 0 ? (...a) => cagir(on + k, a) : kur(v, on + k + '.')]));
   window.pywebview = { api: kur(__HARITA__, ''), platform: 'tauri' };
-  // Bırakılan dosyaların tam yolu (pywebview'deki gibi WebView2 ek nesneleriyle): Rust okur, Python seçiciye bakar.
+  // Bırakılan dosyaların tam yolu (pywebview'deki gibi WebView2 ek nesneleriyle): Rust okur, yerel Wake seçicisine iletir.
   // Geçersiz çağrı anahtarı: Tauri sessizce yok sayar, yalnız bizim dinleyicimiz alır.
   addEventListener('drop', e => {
     const f = e.dataTransfer?.files;

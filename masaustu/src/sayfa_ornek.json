@@ -1,0 +1,150 @@
+{
+  "ORNEK_CAPS": {
+    "type": "caps",
+    "camera": "arka-genis",
+    "codecs": [
+      "h264",
+      "hevc"
+    ],
+    "cameras": [
+      {
+        "id": "arka-genis",
+        "position": "back",
+        "device_type": "AVCaptureDeviceTypeBuiltInWideAngleCamera",
+        "name": "Back Camera"
+      },
+      {
+        "id": "arka-ultra",
+        "position": "back",
+        "device_type": "AVCaptureDeviceTypeBuiltInUltraWideCamera",
+        "name": "Back Ultra Wide Camera"
+      },
+      {
+        "id": "arka-tele",
+        "position": "back",
+        "device_type": "AVCaptureDeviceTypeBuiltInTelephotoCamera",
+        "name": "Back Telephoto Camera"
+      },
+      {
+        "id": "on",
+        "position": "front",
+        "device_type": "AVCaptureDeviceTypeBuiltInWideAngleCamera",
+        "name": "Front Camera"
+      }
+    ],
+    "formats": [
+      {
+        "w": 3840,
+        "h": 2160,
+        "max_fps": 60
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "max_fps": 60
+      },
+      {
+        "w": 1280,
+        "h": 720,
+        "max_fps": 60
+      }
+    ],
+    "iso_min": 32,
+    "iso_max": 3072,
+    "exp_min_ns": 14000,
+    "exp_max_ns": 33333333,
+    "max_wb_gain": 4.0,
+    "zoom_min": 1.0,
+    "zoom_max": 10.0,
+    "ev_min": -8.0,
+    "ev_max": 8.0,
+    "af_lock": true,
+    "af_lens_position": true,
+    "ae_custom": true,
+    "wb_gains": true,
+    "focus_point": true,
+    "torch": true,
+    "portrait_blur": true,
+    "auto_frame": true,
+    "wifi": {
+      "enabled": false,
+      "ip": "192.168.1.38",
+      "port_video": 5000,
+      "port_control": 5001
+    }
+  },
+  "ORNEK_STATE": {
+    "type": "state",
+    "w": 1920,
+    "h": 1080,
+    "fps": 30,
+    "bitrate": 12000000,
+    "thermal": "nominal",
+    "streaming": true,
+    "camera": "arka-genis",
+    "ae": "auto",
+    "iso": 125,
+    "exposure_ns": 16666666,
+    "ev": 0.0,
+    "af": "auto",
+    "lens_position": 0.62,
+    "awb": "auto",
+    "kelvin": 5200,
+    "tint": 4,
+    "zoom": 1.0,
+    "torch": false,
+    "codec": "h264",
+    "portrait_blur": false,
+    "blur_strength": 0.5,
+    "auto_frame": false,
+    "wifi_enabled": false,
+    "ip": "192.168.1.38",
+    "effects_reduced": false
+  },
+  "SAHTE": {
+    "canli": {
+      "asama": "canli",
+      "metin": "Canlı",
+      "telefon": "iPhone 15 Pro",
+      "ms": 7,
+      "fps": 60,
+      "mbps": 42,
+      "guvenli": true,
+      "cozunurluk": "2532x1170",
+      "surec": true
+    },
+    "usb": {
+      "asama": "bekliyor",
+      "metin": "iPhone bekleniyor",
+      "link": "usb",
+      "surec": true
+    },
+    "wifi": {
+      "asama": "bekliyor",
+      "metin": "Wi-Fi: telefon aranıyor",
+      "link": "wifi",
+      "surec": true
+    },
+    "basliyor": {
+      "asama": "basliyor",
+      "metin": "",
+      "surec": true
+    },
+    "hata": {
+      "asama": "hata",
+      "metin": "Bağlantı hatası: Uzak ana bilgisayar bağlantıyı kapattı",
+      "surec": true
+    },
+    "zaten": {
+      "asama": "zaten",
+      "metin": "zaten acik"
+    },
+    "eksik": {
+      "asama": "eksik",
+      "eksik": [
+        ".NET 10",
+        "ffmpeg"
+      ]
+    }
+  }
+}

@@ -2,13 +2,9 @@
 //! Sözleşme docs/PROTOCOL-V2.md, kararlar docs/SECURITY-DECISIONS.md; iOS tarafı (ios/Ortak/Guven.swift, Esles.swift,
 //! KumandaAg.swift) değişmez. Veri guven.py ile aynı yerde ve biçimde: <VERI>/guven/{pc.crt,pc.key,cihazlar.json,yerel.jeton,surum}.
 //!
-//! Dinleyici Python'dan bağımsız başlar; Python "sunucu" komutu Wake iç sunucusunun adresini bağlar.
-//!  - TLS 0.0.0.0:PORT (deneme kipinde 127.0.0.1): öz imzalı EC P-256, telefon DER'in SHA-256'sını sabitler.
-//!    Burada yanıtlanır: POST /eslestir, /kumanda/* (Bearer + onay + HMAC imza + izin, sonra 127.0.0.1:8790 çekirdeği).
-//!  - Yerel 127.0.0.1:YEREL_PORT (düz HTTP): X-Yerel-Jeton + Host denetimi burada.
-//! Kalan istekler, kimin olduğu burada belirlenip (X-Ic-Kim: cihaz:<id> | onaysiz:<id> | "" | yerel | yerel-anon)
-//! Göz iş uçları goz.rs'te yanıtlanır. /wake/* ve bilinmeyen uçlar Python iç sunucusuna
-//! (127.0.0.1:<rastgele>, X-Ic-Jeton) aktarılır. Kimlik/onay kararı her zaman burada kalır.
+//! TLS 0.0.0.0:PORT (deneme kipinde loopback), yerel 127.0.0.1:YEREL_PORT.
+//! Kimlik/onay/HMAC burada; Göz ve Wake iş uçları doğrudan Rust modüllerinde.
+//! Bilinmeyen uç 404 döner; başka arka uca aktarım yok.
 
 use base64::Engine;
 use ring::{
@@ -285,7 +281,7 @@ static IPTAL: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
 
 static HABER: OnceLock<Box<dyn Fn(Value) + Send + Sync>> = OnceLock::new();
 
-/// Python'a olay (cihaz listesi değişti / yeni eşleşme isteği): Wake sağ tık menüsü, onay kartı, bildirim orada.
+/// Cihaz listesi değişti / yeni eşleşme: native onay kartı ve Wake menüsüne haber.
 pub fn haber_bagla(f: impl Fn(Value) + Send + Sync + 'static) {
     let _ = HABER.set(Box::new(f));
 }
@@ -735,8 +731,6 @@ pub struct Ayar {
     pub port: u16,
     pub yerel_port: u16,
     pub deneme: bool,
-    pub ic_port: u16,
-    pub ic_jeton: String,
 }
 
 struct Acik {
@@ -749,7 +743,7 @@ static AYAR: Mutex<Option<Ayar>> = Mutex::new(None);
 static AD: Mutex<String> = Mutex::new(String::new());
 static KOPRU: OnceLock<Box<dyn Fn(&str, Value) -> Result<Value, String> + Send + Sync>> = OnceLock::new();
 
-/// PC'nin ağ adı (goz.AD = platform.node()); Python "hazir"da bildirir.
+/// PC'nin ağ adı (goz.AD = platform.node()); native başlangıç Windows DNS adını bildirir.
 pub fn ad_bildir(ad: &str) {
     *AD.lock().unwrap() = ad.into();
 }
@@ -844,6 +838,7 @@ fn dinle(l: TcpListener, dur: Arc<AtomicBool>, tls: Option<Arc<rustls::ServerCon
                     let _ = (s.set_read_timeout(Some(Duration::from_secs(60))), s.set_write_timeout(Some(Duration::from_secs(60))));
                     let k = s.try_clone().ok();
                     isle(&mut &s, None, k);
+                    yavas_kapat(&s);
                 }
             }
             yer.fetch_sub(1, Ordering::SeqCst);
@@ -902,6 +897,23 @@ fn tls_baglanti(tcp: TcpStream, cfg: Arc<rustls::ServerConfig>) {
     isle(&mut s, Some(ip), k);
     s.conn.send_close_notify();
     let _ = s.flush();
+    yavas_kapat(&s.sock);
+}
+
+/// Erken yanıtta (503 meşgul, 4xx) gövde okunmamış kalır; soket öyle kapanırsa Windows RST yollar ve
+/// istemci zaten gelmiş yanıtı da kaybeder (10054). Yazma yönü kapatılır, gelen kısa süre okunup atılır
+/// (en çok 1 sn / 1 MiB; büyük gövdeyi sonuna kadar beklemez).
+fn yavas_kapat(tcp: &TcpStream) {
+    let _ = tcp.shutdown(Shutdown::Write);
+    let _ = tcp.set_read_timeout(Some(Duration::from_millis(250)));
+    let son = Instant::now() + Duration::from_secs(1);
+    let (mut b, mut top) = ([0u8; 16384], 0);
+    while top < 1 << 20 && Instant::now() < son {
+        match (&*tcp).read(&mut b) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => top += n,
+        }
+    }
 }
 
 /// Bağlantı başına bir istek (HTTP/1.0 gibi); yanıttan sonra kapanır. tls: telefonun IP'si (yerel uçta None).
@@ -918,6 +930,12 @@ fn isle<S: Read + Write>(s: &mut S, tls: Option<String>, ham: Option<TcpStream>)
         let gecer = [format!("127.0.0.1:{}", a.yerel_port), format!("localhost:{}", a.yerel_port)].iter().any(|h| h == host)
             && !jeton.is_empty()
             && esit(jeton.as_bytes(), yerel_jeton().as_bytes());
+        if gecer && a.deneme && yol=="/deneme/js" && i.yontem=="POST" {
+            let mut b=Vec::new();
+            if let Some(n @ 1..=20000)=i.uzun() {let _=r.by_ref().take(n).read_to_end(&mut b);}
+            let kod=String::from_utf8(b).unwrap_or_default();
+            return yanit(r.get_mut(),200,&json!({"sonuc":if kod.is_empty(){Value::Null}else{crate::deneme_js(&kod)}}));
+        }
         if gecer && a.deneme && yol == "/deneme/kopru" && i.yontem == "POST" {
             let g = json_oku(&mut r, &i, 1 << 20);
             let y = match KOPRU.get().map(|f| f(g.get("yol").and_then(Value::as_str).unwrap_or(""), g.get("args").cloned().unwrap_or(json!([])))) {
@@ -1045,30 +1063,9 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
     if s == 0 { yanit(r.get_mut(), 503, &kapali) } else { yanit(r.get_mut(), s, &cevap) }
 }
 
-/// Doğrulanmış (ya da sınıflanmış) isteği Python iç sunucusuna aktarır; yanıtı olduğu gibi geri akıtır.
-fn aktar<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, kim: &str, ip: &str, a: &Ayar) {
-    let Ok(mut ic) = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], a.ic_port)), Duration::from_secs(5)) else {
-        return yanit(r.get_mut(), 503, &json!({"hata": "arka"}));
-    };
-    let _ = (ic.set_read_timeout(Some(Duration::from_secs(300))), ic.set_write_timeout(Some(Duration::from_secs(60))));
-    let mut bas: Vec<u8> = format!("{} {} HTTP/1.1\r\n", i.yontem, i.hedef).chars().map(|c| c as u8).collect(); // latin-1 geri
-    for (k, v) in &i.basliklar {
-        let kl = k.to_ascii_lowercase();
-        if matches!(kl.as_str(), "authorization" | "connection" | "keep-alive" | "proxy-connection" | "x-yerel-jeton") || kl.starts_with("x-ic-") {
-            continue;
-        }
-        bas.extend(k.chars().chain(": ".chars()).chain(v.chars()).chain("\r\n".chars()).map(|c| c as u8)); // latin-1 geri
-    }
-    bas.extend(format!("X-Ic-Jeton: {}\r\nX-Ic-Kim: {kim}\r\nX-Ic-Ip: {ip}\r\nConnection: close\r\n\r\n", a.ic_jeton).bytes());
-    if ic.write_all(&bas).is_err() {
-        return yanit(r.get_mut(), 503, &json!({"hata": "arka"}));
-    }
-    // gövde (büyük yüklemeler dahil) akarak; arka uç erken yanıtlayıp kapatırsa yazma biter, yanıt yine okunur
-    if let Some(n @ 1..) = i.uzun() {
-        let _ = io::copy(&mut r.by_ref().take(n), &mut ic);
-    }
-    let _ = io::copy(&mut ic, r.get_mut());
-    let _ = r.get_mut().flush();
+/// Tüm iş uçları native; bilinmeyen uç başka sürece aktarılmaz.
+fn aktar<S: Read + Write>(r: &mut BufReader<S>, _i: &Istek, _kim: &str, _ip: &str, _a: &Ayar) {
+    yanit(r.get_mut(), 404, &json!({"hata":"yok"}));
 }
 
 // ---------- IP'ler (goz.yerel_ipler) ----------
@@ -1093,6 +1090,21 @@ pub fn yerel_ipler() -> Vec<String> {
 #[cfg(test)]
 mod dene {
     use super::*;
+
+    #[test]
+    fn native_ag_adi_python_node_ile_ayni() {
+        let Some(py) = std::env::var_os("MOORLINE_TEST_PY") else {
+            eprintln!("ATLANDI: ad karşılaştırması için MOORLINE_TEST_PY verilmeli");
+            return;
+        };
+        let out = std::process::Command::new(py)
+            .args(["-c", "import platform,sys;sys.stdout.buffer.write((platform.node() or 'pc').encode('utf-8'))"])
+            .creation_flags(0x08000000)
+            .output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        crate::ag_adini_bildir();
+        assert_eq!(ad(), String::from_utf8(out.stdout).unwrap());
+    }
 
     #[test]
     fn x509_zamani() {

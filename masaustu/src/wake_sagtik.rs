@@ -439,7 +439,7 @@ pub fn ac(p: &Path, sec: bool) -> bool {
     }
 }
 pub fn kopyala(p: &Path) -> bool {
-    Command::new("powershell")
+    Command::new(crate::kabuk::powershell())
         .args([
             "-NoProfile",
             "-NonInteractive",

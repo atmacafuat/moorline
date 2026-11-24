@@ -1,0 +1,70 @@
+"""Şef dış kapısı: Python'suz açılış, eksik araçlar, native Kumanda, süreç ağacı.
+MOORLINE_EXE=<mutlak hedef> python pc/tests/d4_p3_dene.py
+Gerçek AppData/HKCU, ekran, ses, sürücü, dış URL kullanılmaz.
+"""
+import json
+from pathlib import Path
+from d4_exe_destek import Exe, processes, ses_fixture
+
+
+def fixture(x):
+    actions = x.tmp / 'appdata/Kumanda'
+    actions.mkdir(parents=True)
+    (actions / 'eylemler.txt').write_text('# yorum korunmalı\n', encoding='utf-8')
+    flux = x.tmp / 'appdata/Flux'
+    flux.mkdir()
+    (flux / 'settings.json').write_text('\ufeff' + json.dumps({'Mode': 'wifi', 'WifiMbps': 37, 'Res': 'dengeli'}), encoding='utf-8')
+    for key in ('FLUX_EXE', 'ODAK_EXE', 'SES_EXE'):
+        x.env[key] = str(x.tmp / (key + '-yok.exe'))
+
+
+with Exe(fixture=fixture) as x:
+    assert x.call('helm.sayfalar')['sayfalar'] == ['goz', 'kumanda', 'ekran', 'kamera', 'wake', 'ses', 'ayarlar']
+    assert x.call('ekran.durum')['ayar']['mbps'] == 37
+    for _ in range(2):
+        e, k = x.call('ekran.ac'), x.call('kamera.ac')
+        # Python sözleşmesinin adı "eksik"; uydurma "yok" enum'u eklenmez.
+        assert e['asama'] == 'eksik' and 'Flux.exe' in e['eksik'] and not e['surec'], e
+        assert k['asama'] == 'eksik' and k['eksik'], k
+    assert x.call('ekran.ayar', {'mode': 'usb', 'mbps': 999, 'rot': True})['ayar']['mbps'] == 150
+    assert x.call('ekran.ayar', {'foo': 1})['ok'] is False
+    assert x.call('kamera.komut', {'komut': 'cik'}) is False
+    assert x.call('kamera.lut_sec') == ''  # ekransız kipte diyalog açılmaz
+    assert x.call('ses.durum')['eksik'] is True
+    assert not x.call('ses.yol', 'bt')['surec']
+    d = x.call('ses.ayar', {'seviye': 4, 'denge': -4, 'tampon': 9, 'oto': False, 'kisayol_mod': 'alt+shift'})
+    assert (d['ayar']['seviye'], d['ayar']['denge'], d['ayar']['tampon']) == (1., -1., 10)
+    assert x.call('ses.kapat')['surec'] is False
+    assert x.wait(lambda: x.call('kumanda.durum')['hazir'])
+    assert x.call('kumanda.exe_sec') is None
+    assert x.call('kumanda.eylemler_yaz', [{'id':'a','ad':'A','simge':'x','exe':str(Path(x.exe))}])['durum'] == 'tamam'
+    saved = x.tmp / 'appdata/Kumanda/eylemler.txt.yedek'
+    assert saved.read_text(encoding='utf-8') == '# yorum korunmalı\n'
+    assert x.call('kumanda.eylemler_yaz', [{'id':'kapat','ad':'X','exe':'x'}])['hata'] == 'gecersiz'
+    big = x.call('kumanda.eylemler_yaz', [{'id':'a','ad':'a','exe':'x' * 9000}])
+    assert big['hata'] == 'buyuk' and big['sinir'] == 8192 and big['bayt'] > 8192, big
+    assert x.call('kumanda.calistir', 'a', True)['durum'] == 'kuru'
+    assert all(v == 0 for v in x.call('helm.mesgul_ayrinti').values())
+    assert len(x.call('helm.ayarlar')['bagimlilik']) == 5
+    isler = x.call('goz.isler')  # Conch UI fixture'ındaki null'dan bağımsız gerçek köprü.
+    assert isinstance(isler, dict) and isinstance(isler['projeler'], list) and isinstance(isler['isler'], list), isler
+    x.check_tree()
+print('D4-P3: bütün native açılış/eksik araç/Kumanda kontrolleri geçti', flush=True)
+
+
+def child_fixture(x):
+    x.env['SES_EXE']=str(ses_fixture(x.tmp))
+    x.env['D4_KOMUT_LOG']=str(x.tmp/'stdin.log')
+
+
+with Exe(fixture=child_fixture) as x:
+    log=x.tmp/'stdin.log'
+    x.call('ses.yol','bt')
+    assert x.wait(lambda:log.exists() and '"komut":"yol"' in log.read_text(encoding='utf-8'))
+    x.check_tree()
+    children={r['ProcessId'] for r in processes() if r['ParentProcessId']==x.p.pid and r['Name'].lower()=='ses-fixture.exe'}
+    assert children,'C# fixture alt süreci görülmedi'
+    # Yalnız bu testin exe'si: ani bitişte Windows Job Object çocuğu götürmeli.
+    x.p.kill();x.p.wait(5)
+    assert x.wait(lambda:not any(r['ProcessId'] in children for r in processes()),5),'Job Object alt süreci kapatmadı'
+print('D4-P3: C# JSON borusu ve ani bitişte Job Object temizliği geçti (fixture)',flush=True)

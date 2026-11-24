@@ -1,5 +1,4 @@
-//! D madde 2: kabuk işleri Rust'ta — veri klasörü, ayar.json (tek sahibi burası; Python yan süreci boru üzerinden
-//! okur/yazar), tek örnek kilidi, helm.* köprü metotları (sayfalar, sayfa, tema, kapat). Biçim helm.py/goz.py ile aynı:
+//! Kabuk işleri Rust'ta — veri klasörü, ayar.json (tek sahibi burası), tek örnek kilidi, helm.* köprü metotları (sayfalar, sayfa, tema, kapat). Biçim helm.py/goz.py ile aynı:
 //! %APPDATA%\Moorline\ayar.json (indent 1, anahtar sırası korunur), kilit adı `Local\moorline.goz[.<port>]`.
 
 use serde_json::{Map, Value, json};
@@ -34,7 +33,7 @@ pub fn windows_bildirim(metin: &str, baslik: &str) {
     std::thread::spawn(move || {
         let _ = crate::goz_is::calistir(
             &[
-                "powershell".into(),
+                powershell(),
                 "-NoProfile".into(),
                 "-NonInteractive".into(),
                 "-EncodedCommand".into(),
@@ -43,6 +42,15 @@ pub fn windows_bildirim(metin: &str, baslik: &str) {
             30,
         );
     });
+}
+
+/// PATH'e bakmadan sistem PowerShell'i (PATH yalnız System32 iken ya da PATH'e konan sahte powershell.exe'ye karşı).
+pub fn powershell() -> String {
+    let kok = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+    std::path::Path::new(&kok)
+        .join(r"System32\WindowsPowerShell\v1.0\powershell.exe")
+        .to_string_lossy()
+        .into_owned()
 }
 
 pub fn port() -> u16 {
@@ -192,13 +200,13 @@ pub fn goster_bekle(f: impl Fn() + Send + 'static) {
 // ---------- helm.* köprüsü ----------
 
 pub struct Kabuk {
-    pub sayfalar: Vec<String>, // arka ucu yüklenen sayfalar (Python bildirir) + "ayarlar"
+    pub sayfalar: Vec<String>, // yerel arka uç sayfaları + "ayarlar"
     pub sayfa: String,
 }
 
 pub static K: Mutex<Kabuk> = Mutex::new(Kabuk { sayfalar: Vec::new(), sayfa: String::new() });
 
-/// Python "hazir" dedi: yüklenen sayfalar belli; kayıtlı sayfa geçerliyse o, değilse goz (helm.main ile aynı).
+/// Yerel sayfalar hazır; kayıtlı sayfa geçerliyse o, değilse goz (helm.main ile aynı).
 pub fn hazir(arka: &[String]) {
     let mut k = K.lock().unwrap();
     k.sayfalar = arka.iter().cloned().chain(["ayarlar".to_string()]).collect();
@@ -213,7 +221,7 @@ pub fn sayfalar() -> Value {
            "tema_zorla": std::env::var("GOZ_TEMA").unwrap_or_default()})
 }
 
-/// Arayüz sayfa değiştirdi. true ise Python'a da bildirilir (Göz "önde mi" kararını P["sayfa"]'dan verir).
+/// Arayüz sayfa değiştirdi; Göz önde mi kararı bu durumdan verilir.
 pub fn sayfa(ad: &str) -> bool {
     let mut k = K.lock().unwrap();
     if !k.sayfalar.iter().any(|s| s == ad) {
@@ -309,7 +317,7 @@ pub fn ayarlar() -> Value {
         let _ = RegCloseKey(h);
         bulundu
     };
-    json!({"surum": env!("CARGO_PKG_VERSION"), "bagimlilik": [
+    json!({"surum": surum(), "bagimlilik": [
         {"ad": ".NET 10", "kim": "İkinci ekran · Kamera", "var": net},
         {"ad": "ffmpeg", "kim": "İkinci ekran · Kamera", "var": ffmpeg},
         {"ad": "Apple Devices", "kim": "USB bağlantısı", "var": apple},
@@ -329,4 +337,11 @@ mod dene {
         serde::Serialize::serialize(&v, &mut s).unwrap();
         assert_eq!(String::from_utf8(b).unwrap(), "{\n \"z\": 1,\n \"a\": {\n  \"b\": \"ğ\"\n },\n \"l\": [\n  1,\n  2\n ]\n}");
     }
+}
+
+/// Python helm.surum ile aynı: git çalıştırmadan pc/.git okunur; yoksa 1.0.
+pub fn surum()->String {
+    let g=std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"),"/../pc/.git"));
+    let oku=||->Option<String>{let mut r=std::fs::read_to_string(g.join("HEAD")).ok()?.trim().to_string();if let Some(ad)=r.strip_prefix("ref: "){r=std::fs::read_to_string(g.join(ad)).ok().or_else(||std::fs::read_to_string(g.join("packed-refs")).ok()?.lines().find(|l|l.ends_with(&format!(" {ad}"))).and_then(|l|l.split_whitespace().next()).map(String::from))?.trim().to_string();}Some(format!("1.0 · {}",r.chars().take(7).collect::<String>()))};
+    oku().unwrap_or_else(||"1.0".into())
 }

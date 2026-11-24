@@ -1348,7 +1348,7 @@ pub fn incele_api(
 }
 
 fn python() -> Command {
-    if let Some(p) = std::env::var_os("MOORLINE_PY") {
+    if let Some(p) = std::env::var_os("MOORLINE_WHISPER_PY") {
         let p = PathBuf::from(p);
         let normal = p.with_file_name("python.exe");
         Command::new(if normal.exists() { normal } else { p })

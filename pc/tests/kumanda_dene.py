@@ -84,7 +84,8 @@ try:
     bak("Kumanda sayfası (Python) içerideki çekirdeği görür", d and d.get("hal") == "canli", d and d.get("hal"))
     a = kopru("helm.ayarlar")
     bak("helm.ayarlar Rust'ta (5 bağımlılık + sürüm)", a and len(a["bagimlilik"]) == 5 and a["surum"], a and a["surum"])
-    cocuk = subprocess.run(["powershell", "-NoProfile", "-Command",
+    ps = Path(os.environ.get("SystemRoot", r"C:\Windows")) / r"System32\WindowsPowerShell\v1.0\powershell.exe"  # PATH yalnız System32 olabilir
+    cocuk = subprocess.run([str(ps), "-NoProfile", "-Command",
                             f"(Get-CimInstance Win32_Process -Filter 'ParentProcessId={exe.pid}').Name"], capture_output=True, text=True).stdout
     bak("kumanda.exe başlatılmadı", "kumanda" not in cocuk.lower(), cocuk.split())
     kopru("helm.kapat", "bitince")  # Göz'de iş yok: hemen kapanır

@@ -27,6 +27,7 @@ sealed class Oynatici
     double okPoz;                           // kesirli okuma konumu (yalnız tüketici)
     double ort;                             // doluluk ortalaması (kare)
     bool doluyor = true;
+    long kirpKare = -1;                     // dolumdan sonra başlangıç fazlasına bakılacak Kare (-1: yok)
     public volatile int HedefMs = 40;
     public long Dusen, Bosalma, Kare;
     public double Oran = 1;
@@ -83,9 +84,20 @@ sealed class Oynatici
             if (doluyor)
             {
                 if (dolu < HedefF) { new Span<float>(o, m * 2).Clear(); return; }
-                doluyor = false; ort = dolu;
+                doluyor = false; ort = dolu; kirpKare = Kare + SR / 2;
             }
             int h = HedefF;
+            // Grafik geç başlarsa (AudioGraph açılışı 40-200 ms, makineye göre) tampon hedefi aşar; fazlası
+            // ±%0,5 hız düzeltmesiyle ancak dakikalar içinde erir. Dolumdan 0,5 sn sonra (başlangıç çekişi
+            // geçmiş, ortalama oturmuş) bir kez bakılır: ortalama hedef+10 ms üstündeyse ortalamanın fazlası
+            // atılır (anlık doluluk değil: titreşimde paylı ortalama hedefte kalır). Tek sefer: sürekli akışta
+            // titreşim davranışı değişmez.
+            if (kirpKare >= 0 && Kare >= kirpKare)
+            {
+                kirpKare = -1;
+                double at = Math.Min(ort - h, dolu - h / 2);
+                if (ort > h + SR / 100 && at > 0) { okPoz += at; Volatile.Write(ref okF, (long)okPoz); ort -= at; }
+            }
             Oran = 1 + Math.Clamp((ort - h) / SR * 0.5, -0.005, 0.005);  // 10 ms sapma → %0,5 (tavan, ~8 sent)
             double r = okPoz;
             for (int i = 0; i < m; i++)

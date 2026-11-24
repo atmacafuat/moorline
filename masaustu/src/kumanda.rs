@@ -4,13 +4,30 @@
 //! Tek bloklayan istek döngüsü, timer yok. tiny_http yerine std: yalnız yerel, tek istek/bağlantı (Connection: close).
 //! Fark: /yerel/cik ve /yerel/tepsi yalnız "tamam" der (süreç Moorline'ın; tepsi Moorline'ın), eylemler.txt %APPDATA%\Kumanda'da.
 use crate::kumanda_os as os;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+static DURUM: Mutex<Option<Durum>> = Mutex::new(None);
+pub fn hazir() -> bool {
+    DURUM.lock().unwrap().is_some()
+}
+/// HTTP işleyicisi ve sayfa aynı çekirdek durumunu kullanır.
+pub fn dogrudan(y: &str, g: Option<&Value>) -> (u16, Value) {
+    let ham = g.map(Value::to_string).unwrap_or_default();
+    if ham.len() > SINIR {
+        return (413, json!({"hata":"buyuk","sinir":SINIR}));
+    }
+    let mut d = DURUM.lock().unwrap();
+    match d.as_mut() {
+        Some(d) => d.yerel(None, if g.is_some() { "POST" } else { "GET" }, y, &ham),
+        None => (0, Value::Null),
+    }
+}
 
 const ONAY_SN: u64 = 5;
 const SINIR: usize = 8192;
@@ -34,7 +51,10 @@ struct Durum {
 }
 
 pub fn port() -> u16 {
-    std::env::var("KUMANDA_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8790)
+    std::env::var("KUMANDA_PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(8790)
 }
 
 /// Ayrı iş parçacığında başlatılır. Elle açılmış eski kumanda.exe varsa (kilit/port onda) sessizce dönülür.
@@ -51,13 +71,13 @@ pub fn calis() {
     let jeton = jeton_hazirla(); // bağlandıktan sonra: çalışan örneğin jetonu ezilmesin
     eylem_dosyasi_hazirla();
     crate::kayit("kumanda: başlatıldı");
-    let mut d = Durum {
+    *DURUM.lock().unwrap() = Some(Durum {
         uyanma: Vec::new(),
         cpu_son: (os::bellek_cpu().1, Instant::now()),
         bekleyen: Arc::new(Mutex::new(None)),
         sira: 0,
         kuru: std::env::var("KUMANDA_KURU").as_deref() == Ok("1"),
-    };
+    });
     let host_ok = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
     for s in dinle.incoming().flatten() {
         if !s.peer_addr().is_ok_and(|a| a.ip().is_loopback()) {
@@ -65,10 +85,21 @@ pub fn calis() {
         }
         let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
         let _ = s.set_write_timeout(Some(Duration::from_secs(2)));
-        let Some((m, yol, bas, mut r)) = istek_oku(s) else { continue };
-        let b = |ad: &str| bas.iter().find(|(k, _)| k.eq_ignore_ascii_case(ad)).map(|(_, v)| v.clone()).unwrap_or_default();
+        let Some((m, yol, bas, mut r)) = istek_oku(s) else {
+            continue;
+        };
+        let b = |ad: &str| {
+            bas.iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(ad))
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default()
+        };
         let (host, tok, ad) = (b("Host"), b("X-Yerel"), b("X-Cihaz-Ad"));
-        let kim: String = ad.chars().filter(|c| !c.is_control() && *c != '|').take(40).collect();
+        let kim: String = ad
+            .chars()
+            .filter(|c| !c.is_control() && *c != '|')
+            .take(40)
+            .collect();
         let kim = (!kim.is_empty()).then_some(kim);
         let (kod, cevap) = if !host_ok.contains(&host) {
             (403, json!({"hata":"host"})) // DNS rebinding
@@ -80,12 +111,20 @@ pub fn calis() {
             let mut ham = Vec::new();
             if n > SINIR {
                 // okunmamış gövdeyle kapatılan soket RST gönderir, istemci yanıtı göremez: 64 KB'a kadar boşa oku
-                let _ = std::io::copy(&mut r.by_ref().take(n.min(1 << 16) as u64), &mut std::io::sink());
+                let _ = std::io::copy(
+                    &mut r.by_ref().take(n.min(1 << 16) as u64),
+                    &mut std::io::sink(),
+                );
                 (413, json!({"hata":"buyuk","sinir":SINIR}))
             } else if r.by_ref().take(n as u64).read_to_end(&mut ham).is_err() || ham.len() < n {
                 (400, json!({"hata":"govde"}))
             } else {
-                d.yerel(kim.as_deref(), &m, y, &String::from_utf8(ham).unwrap_or_default())
+                DURUM.lock().unwrap().as_mut().unwrap().yerel(
+                    kim.as_deref(),
+                    &m,
+                    y,
+                    &String::from_utf8(ham).unwrap_or_default(),
+                )
             }
         } else {
             (404, json!({"hata":"yok"}))
@@ -95,7 +134,13 @@ pub fn calis() {
         let _ = write!(
             s,
             "HTTP/1.1 {kod} {}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{g}",
-            match kod { 200 => "OK", 400 => "Bad Request", 403 => "Forbidden", 404 => "Not Found", _ => "Payload Too Large" },
+            match kod {
+                200 => "OK",
+                400 => "Bad Request",
+                403 => "Forbidden",
+                404 => "Not Found",
+                _ => "Payload Too Large",
+            },
             g.len()
         );
         let _ = s.flush();
@@ -104,7 +149,9 @@ pub fn calis() {
 }
 
 /// İstek satırı + başlıklar (toplam en çok 16 KB). (yöntem, yol, başlıklar, okuyucu — gövde içinde kalır)
-fn istek_oku(s: TcpStream) -> Option<(String, String, Vec<(String, String)>, BufReader<TcpStream>)> {
+fn istek_oku(
+    s: TcpStream,
+) -> Option<(String, String, Vec<(String, String)>, BufReader<TcpStream>)> {
     let mut r = BufReader::new(s);
     let mut satir = String::new();
     let mut kalan = 16384usize;
@@ -116,7 +163,10 @@ fn istek_oku(s: TcpStream) -> Option<(String, String, Vec<(String, String)>, Buf
     };
     oku(&mut r, &mut satir)?;
     let mut p = satir.split_whitespace();
-    let (m, yol) = (p.next()?.to_string(), p.next()?.split('?').next()?.to_string());
+    let (m, yol) = (
+        p.next()?.to_string(),
+        p.next()?.split('?').next()?.to_string(),
+    );
     let mut bas = Vec::new();
     loop {
         oku(&mut r, &mut satir)?;
@@ -145,8 +195,16 @@ fn jeton_hazirla() -> String {
     let _ = std::fs::remove_file(d.join("cihazlar")); // eski uzak eşleşmeler: herkes yeniden eşleşir
     let f = d.join("yerel.jeton");
     let _ = std::fs::write(&f, &jeton);
-    let kul = format!(r"{}\{}:F",std::env::var("USERDOMAIN").unwrap_or_default(), std::env::var("USERNAME").unwrap_or_default());
-    let _ = std::process::Command::new("icacls").arg(&f).args(["/inheritance:r", "/grant:r", &kul]).creation_flags(0x0800_0000).status();
+    let kul = format!(
+        r"{}\{}:F",
+        std::env::var("USERDOMAIN").unwrap_or_default(),
+        std::env::var("USERNAME").unwrap_or_default()
+    );
+    let _ = std::process::Command::new("icacls")
+        .arg(&f)
+        .args(["/inheritance:r", "/grant:r", &kul])
+        .creation_flags(0x0800_0000)
+        .status();
     jeton
 }
 
@@ -211,7 +269,10 @@ impl Durum {
                     if g.as_ref().is_some_and(|(_, j)| *j == jeton) {
                         *g = None;
                         drop(g);
-                        kayit_yaz(&format!("{} | uygulandı", if yeniden { "yeniden" } else { "kapat" }), kuru);
+                        kayit_yaz(
+                            &format!("{} | uygulandı", if yeniden { "yeniden" } else { "kapat" }),
+                            kuru,
+                        );
                         if !kuru {
                             os::kapat(yeniden);
                         }
@@ -261,11 +322,14 @@ impl Durum {
                 let (c0, t0) = std::mem::replace(&mut self.cpu_son, (cpu, simdi));
                 let gecen = (simdi - t0).as_secs_f64().max(0.001) * 1e7;
                 let yuzde = (cpu - c0) as f64 / gecen * 100.0;
-                (200, json!({
-                    "kod": "", "kalan": 0, "cihazlar": [], "ad": os::pc_adi(), "ip": os::lan_ip(),
-                    "cpu": (yuzde * 10.0).round() / 10.0, "ram_mb": (mb * 10.0).round() / 10.0,
-                    "uyanma_dk": self.uyanma.len(), "ses": ses_json()
-                }))
+                (
+                    200,
+                    json!({
+                        "kod": "", "kalan": 0, "cihazlar": [], "ad": os::pc_adi(), "ip": os::lan_ip(),
+                        "cpu": (yuzde * 10.0).round() / 10.0, "ram_mb": (mb * 10.0).round() / 10.0,
+                        "uyanma_dk": self.uyanma.len(), "ses": ses_json()
+                    }),
+                )
             }
             ("GET", "eylemler") => (200, json!({"eylemler": self.eylem_listesi(true)})),
             ("POST", "eylemler") => match eylemleri_yaz(&j) {
@@ -281,7 +345,8 @@ impl Durum {
                 }
             }
             ("GET", "kayit") => {
-                let s = std::fs::read_to_string(os::veri_dizini().join("kayit.txt")).unwrap_or_default();
+                let s = std::fs::read_to_string(os::veri_dizini().join("kayit.txt"))
+                    .unwrap_or_default();
                 let v: Vec<&str> = s.lines().collect();
                 (200, json!({"satirlar": &v[v.len().saturating_sub(200)..]}))
             }
@@ -315,15 +380,33 @@ impl Durum {
                 if seviye.is_none() && sessiz.is_none() {
                     return (400, json!({"hata":"alan"}));
                 }
-                self.kaydet(kim, &format!("ses {}", seviye.map_or_else(|| if sessiz == Some(true) { "sessiz".into() } else { "sesli".into() }, |s| s.to_string())));
+                self.kaydet(
+                    kim,
+                    &format!(
+                        "ses {}",
+                        seviye.map_or_else(
+                            || if sessiz == Some(true) {
+                                "sessiz".into()
+                            } else {
+                                "sesli".into()
+                            },
+                            |s| s.to_string()
+                        )
+                    ),
+                );
                 if !self.kuru && !os::ses_ayarla(seviye, sessiz) {
-                    return (200, json!({"seviye": null, "sessiz": false, "neden": "yok"}));
+                    return (
+                        200,
+                        json!({"seviye": null, "sessiz": false, "neden": "yok"}),
+                    );
                 }
                 (200, ses_json())
             }
             ("GET", "parlaklik") => (200, parlaklik_json()),
             ("POST", "parlaklik") => {
-                let Some(p) = j["seviye"].as_u64() else { return (400, json!({"hata":"alan"})) };
+                let Some(p) = j["seviye"].as_u64() else {
+                    return (400, json!({"hata":"alan"}));
+                };
                 let p = p.min(100) as u32;
                 if self.kuru {
                     self.kaydet(kim, &format!("parlaklık {p}"));
@@ -335,10 +418,15 @@ impl Durum {
                 self.kaydet(kim, &format!("parlaklık {p}"));
                 (200, json!({"seviye": p}))
             }
-            ("GET", "medya") => (200, match os::medya_oku() {
-                Some((b, s, o, u)) if !b.is_empty() => json!({"baslik": b, "sanatci": s, "oynuyor": o, "uygulama": u}),
-                _ => json!({"baslik": null, "oynuyor": false}),
-            }),
+            ("GET", "medya") => (
+                200,
+                match os::medya_oku() {
+                    Some((b, s, o, u)) if !b.is_empty() => {
+                        json!({"baslik": b, "sanatci": s, "oynuyor": o, "uygulama": u})
+                    }
+                    _ => json!({"baslik": null, "oynuyor": false}),
+                },
+            ),
             ("POST", "medya") => {
                 let islem = j["islem"].as_str().unwrap_or("");
                 if !matches!(islem, "oynat" | "ileri" | "geri") {
@@ -372,8 +460,17 @@ fn parlaklik_json() -> Value {
 fn kayit_yaz(satir: &str, kuru: bool) {
     let d = os::veri_dizini();
     let _ = std::fs::create_dir_all(&d);
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(d.join("kayit.txt")) {
-        let _ = writeln!(f, "{} | {satir}{}", os::yerel_zaman(), if kuru { " | kuru" } else { "" });
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(d.join("kayit.txt"))
+    {
+        let _ = writeln!(
+            f,
+            "{} | {satir}{}",
+            os::yerel_zaman(),
+            if kuru { " | kuru" } else { "" }
+        );
     }
 }
 
@@ -390,7 +487,15 @@ fn eylemleri_oku() -> Vec<Eylem> {
             if p.len() < 4 || p[0].is_empty() {
                 return None;
             }
-            Some(Eylem { id: g(0), ad: g(1), simge: g(2), exe: g(3), arg: g(4), surec: g(5), one: g(6) == "1" })
+            Some(Eylem {
+                id: g(0),
+                ad: g(1),
+                simge: g(2),
+                exe: g(3),
+                arg: g(4),
+                surec: g(5),
+                one: g(6) == "1",
+            })
         })
         .collect()
 }
@@ -405,14 +510,27 @@ fn eylemleri_yaz(j: &Value) -> Result<usize, usize> {
     for (i, e) in liste.iter().enumerate() {
         let a = |k: &str| e[k].as_str().unwrap_or("").trim();
         let alanlar = [a("id"), a("ad"), a("simge"), a("exe"), a("arg"), a("surec")];
-        let bozuk = alanlar.iter().any(|f| f.contains('|') || f.chars().any(char::is_control));
+        let bozuk = alanlar
+            .iter()
+            .any(|f| f.contains('|') || f.chars().any(char::is_control));
         let id = alanlar[0];
-        if bozuk || id.is_empty() || id.starts_with('#') || alanlar[1].is_empty() || alanlar[3].is_empty() || GUC.contains(&id) || idler.contains(&id) {
+        if bozuk
+            || id.is_empty()
+            || id.starts_with('#')
+            || alanlar[1].is_empty()
+            || alanlar[3].is_empty()
+            || GUC.contains(&id)
+            || idler.contains(&id)
+        {
             return Err(i);
         }
         idler.push(id);
         s += &alanlar.join("|");
-        s += if e["one"].as_bool() == Some(true) { "|1\n" } else { "|\n" };
+        s += if e["one"].as_bool() == Some(true) {
+            "|1\n"
+        } else {
+            "|\n"
+        };
     }
     std::fs::write(os::eylem_dosyasi(), s).map_err(|_| liste.len())?;
     Ok(liste.len())
@@ -449,7 +567,9 @@ fn eylem_dosyasi_hazirla() {
     for a in adaylar {
         let exe = os::ortam_ac(a.split('|').nth(3).unwrap_or(""));
         let var = PathBuf::from(&exe).exists()
-            && a.split('|').nth(4).is_none_or(|g| !g.ends_with(".py\"") || PathBuf::from(g.trim_matches('"')).exists());
+            && a.split('|').nth(4).is_none_or(|g| {
+                !g.ends_with(".py\"") || PathBuf::from(g.trim_matches('"')).exists()
+            });
         s += if var { "" } else { "# " };
         s += a;
         s += "\n";
@@ -468,9 +588,18 @@ mod test {
     #[test]
     fn kodlama() {
         assert_eq!(super::hex(&[10, 255]), "0aff");
-        assert!(super::esit(b"abc", b"abc") && !super::esit(b"abc", b"abd") && !super::esit(b"ab", b"abc"));
+        assert!(
+            super::esit(b"abc", b"abc")
+                && !super::esit(b"abc", b"abd")
+                && !super::esit(b"ab", b"abc")
+        );
         assert_eq!(crate::kumanda_os::uygulama_adi("Spotify.exe"), "Spotify");
-        assert_eq!(crate::kumanda_os::uygulama_adi("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"), "ZuneMusic");
+        assert_eq!(
+            crate::kumanda_os::uygulama_adi(
+                "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"
+            ),
+            "ZuneMusic"
+        );
         assert_eq!(crate::kumanda_os::uygulama_adi("Chrome"), "Chrome");
     }
 }

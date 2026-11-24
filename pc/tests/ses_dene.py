@@ -13,6 +13,11 @@ yalnız 127.0.0.1): 8787/8790/8792'ye ve gerçek usbmux'a dokunmaz.
 import ctypes, json, math, os, random, socket, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
+if os.environ.get("MOORLINE_EXE"):
+    from ses_exe_dene import main
+    main()
+    # Native köprü kapısından sonra mevcut doğrudan C# kabulü de aynen çalışır.
+
 sys.stdout.reconfigure(encoding="utf-8")
 KOK = Path(__file__).resolve().parents[1]
 EXE = Path(os.environ.get("SES_EXE") or KOK / r"ses\bin\Release\net10.0-windows10.0.19041.0\ses.exe")
