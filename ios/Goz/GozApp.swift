@@ -138,6 +138,7 @@ struct Ana: View {
                 if !model.akisAcik { bulucu.yeniden() }
             }
             .task {
+                Telefon.ortak.basla()
                 if !model.akisAcik { bulucu.basla() }
                 model.yukle()
                 // Ekran görüntüsü kapısı: kapak açılıp kapanıyor mu (-kapat).
@@ -152,6 +153,9 @@ struct Ana: View {
                     bulucu.yeniden(); model.yukle()
                     Task { await model.otomatik(bulucu.taban) }
                     Task { await depo.yenile() }
+                    if let t = bulucu.taban {
+                        Task { await Telefon.ortak.pil(taban: t, zorla: true); await Telefon.ortak.pano(taban: t) }
+                    }
                 }
             }
             .onChange(of: bulucu.taban) { _, t in
@@ -174,6 +178,11 @@ struct Ana: View {
                 model.yukle()
                 if model.bekleyen, let t = bulucu.taban { Task { await model.otomatik(t) } }
                 sayac += 1
+                if let t = bulucu.taban {   // telefon uçları (C-PROTOKOL): kendi sınırlarını Telefon tutar
+                    Task { await Telefon.ortak.pil(taban: t) }
+                    if sayac % 2 == 0 { Task { await Telefon.ortak.pano(taban: t) } }
+                    if sayac % 10 == 0 { Task { await Telefon.ortak.bildirimleriYokla(taban: t) } }
+                }
                 if sayac % 2 == 0, bulucu.taban != nil { Task { await depo.canliYenile() } }   // v10: yalnız öndeyken
                 if sayac % 10 == 0, bulucu.taban != nil { Task { await depo.yenile() } }
                 if sayac % 3 == 0, let t = bulucu.taban { Task { await WakeAlici.ortak.yokla(t) } }   // Wake: PC'den gelenler

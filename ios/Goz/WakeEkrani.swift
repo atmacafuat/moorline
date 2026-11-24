@@ -63,6 +63,7 @@ final class WakeGunluk: ObservableObject {
         if let d = try? Data(contentsOf: Self.yer), let l = try? JSONDecoder().decode([WakeKayit].self, from: d) { kayitlar = l }
         WakeSira.gitti = { [weak self] id, ad, boy, sure in
             self?.ekle(WakeKayit(id: id, ad: ad, boy: boy, zaman: Date(), yon: .giden, sure: sure))
+            Telefon.ortak.bildir(tur: "dosya", baslik: "Telefondan dosya", metin: ad)
         }
         siraYenile()
     }

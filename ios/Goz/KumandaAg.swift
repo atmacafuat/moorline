@@ -89,17 +89,37 @@ final class Kumanda: ObservableObject {
     // İmzalı istek (§6.3); 200 değilse nil. İmza/saat/nonce reddi bir kez yeni nonce'la yeniden denenir.
     // 401 jeton → Kasa.denetle kaydı siler (yeniden eşleştir); 403 izin / 503 kapalı → kapsül.
     private func istek<C: Decodable>(_ yontem: String, _ yol: String, _ govde: [String: String]? = nil) async -> C? {
-        guard let taban, let e = Kasa.kayit, e.onay, let anahtar = Data(base64Encoded: e.kumanda) else { return nil }
+        guard let taban, let e = Kasa.kayit, e.onay, Data(base64Encoded: e.kumanda) != nil else { return nil }
+        let t0 = Date()
+        let tani: @Sendable (String) -> Void = { [weak self] s in Task { @MainActor in self?.sonIstek = s } }
+        guard let (d, h) = await Self.imzaliIstek(yontem: yontem, yol: "/kumanda/\(yol)", govde: govde, taban: taban, tani: tani) else {
+            bagli = false; kopma += 1; return nil
+        }
+        gecikme = Int(Date().timeIntervalSince(t0) * 1000)
+        bagli = true
+        let hata = (try? JSONDecoder().decode(HataYaniti.self, from: d))?.hata
+        if h.statusCode == 403, hata == "izin" { goster("İzin yok", ok: false) }
+        if h.statusCode == 503, hata == "kapali" { goster("Kapalı", ok: false) }
+        guard h.statusCode == 200 else { return nil }
+        return try? JSONDecoder().decode(C.self, from: d)
+    }
+
+    // İmzalı istek çekirdeği (Siri niyetleri de kullanır). `yol` tam yol ("/kumanda/calistir").
+    // Yanıt hangi kodla olursa dönür (401 zaman/nonce/imza/tekrar bir kez yeniden denenir); ağ hatası ve
+    // eşleşme/anahtar yoksa nil. `tani`: "GET /kumanda/durum · HTTP 401 zaman · 23 ms" satırı.
+    nonisolated static func imzaliIstek(yontem: String, yol: String, govde: [String: String]? = nil, taban: URL,
+                                        tani: (@Sendable (String) -> Void)? = nil) async -> (Data, HTTPURLResponse)? {
+        guard let e = Kasa.kayit, e.onay, let anahtar = Data(base64Encoded: e.kumanda) else { return nil }
         let veri = govde.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
-        let tamYol = "/kumanda/\(yol)"
+        let ne = "\(yontem) \(yol)"
         for deneme in 0..<2 {
             let zaman = String(Int(Date().timeIntervalSince1970))
             let nonce = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()   // sistem CSPRNG
-            var imzali = Data("\(yontem)\n\(tamYol)\n\(zaman)\n\(nonce)\n".utf8)
+            var imzali = Data("\(yontem)\n\(yol)\n\(zaman)\n\(nonce)\n".utf8)
             imzali.append(veri)
             let imza = HMAC<SHA256>.authenticationCode(for: imzali, using: SymmetricKey(data: anahtar))
 
-            var r = Gonderici.istek("kumanda/\(yol)", taban)
+            var r = Gonderici.istek(String(yol.drop(while: { $0 == "/" })), taban)
             r.httpMethod = yontem
             r.timeoutInterval = 5
             r.setValue(zaman, forHTTPHeaderField: "X-Zaman")
@@ -111,35 +131,20 @@ final class Kumanda: ObservableObject {
             }
 
             let t0 = Date()
-            guard let (d, h) = await yolla(r, "\(yontem) \(tamYol)") else {
-                bagli = false; kopma += 1; return nil
+            let ms = { Int(Date().timeIntervalSince(t0) * 1000) }
+            do {
+                let (d, y) = try await Gonderici.oturum.data(for: r)
+                guard let h = y as? HTTPURLResponse else { tani?("\(ne) · yanıt yok · \(ms()) ms"); return nil }
+                let hata = ((try? JSONSerialization.jsonObject(with: d)) as? [String: Any])?["hata"] as? String
+                tani?("\(ne) · HTTP \(h.statusCode)\(h.statusCode == 200 || hata == nil ? "" : " \(hata!)") · \(ms()) ms")
+                if h.statusCode == 401, deneme == 0, ["zaman", "nonce", "imza", "tekrar"].contains(hata ?? "") { continue }
+                return (d, h)
+            } catch let e as URLError {
+                tani?("\(ne) · URLError \(e.code.rawValue) · \(ms()) ms")
+            } catch {
+                tani?("\(ne) · hata · \(ms()) ms")
             }
-            gecikme = Int(Date().timeIntervalSince(t0) * 1000)
-            bagli = true
-            let hata = (try? JSONDecoder().decode(HataYaniti.self, from: d))?.hata
-            if h.statusCode == 401, deneme == 0, ["zaman", "nonce", "imza", "tekrar"].contains(hata ?? "") { continue }
-            if h.statusCode == 403, hata == "izin" { goster("İzin yok", ok: false) }
-            if h.statusCode == 503, hata == "kapali" { goster("Kapalı", ok: false) }
-            guard h.statusCode == 200 else { return nil }
-            return try? JSONDecoder().decode(C.self, from: d)
-        }
-        return nil
-    }
-
-    // İstek + tanı satırı ("GET /durum · HTTP 401 zaman · 23 ms"); ağ hatasında nil.
-    private func yolla(_ r: URLRequest, _ ne: String) async -> (Data, HTTPURLResponse)? {
-        let t0 = Date()
-        let ms = { Int(Date().timeIntervalSince(t0) * 1000) }
-        do {
-            let (d, y) = try await Gonderici.oturum.data(for: r)
-            guard let h = y as? HTTPURLResponse else { sonIstek = "\(ne) · yanıt yok · \(ms()) ms"; return nil }
-            let neden = h.statusCode == 200 ? "" : ((try? JSONDecoder().decode(HataYaniti.self, from: d)).map { " \($0.hata)" } ?? "")
-            sonIstek = "\(ne) · HTTP \(h.statusCode)\(neden) · \(ms()) ms"
-            return (d, h)
-        } catch let e as URLError {
-            sonIstek = "\(ne) · URLError \(e.code.rawValue) · \(ms()) ms"
-        } catch {
-            sonIstek = "\(ne) · hata · \(ms()) ms"
+            return nil
         }
         return nil
     }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 // Ayarlar sekme değil: her sekmenin sağ üstündeki dişliden itilen sayfa. Mevcut değer satırda görünür;
 // ok yalnız yeni sayfa açan satırda. Temizle en altta, kırmızı, oksuz, onaylı.
@@ -49,7 +50,7 @@ extension View {
 
 // Gruplar (PC Ayarlar ile aynı sıra): Cihazlar · Modüller · Bildirimler · Sen · Veri ve yedek · Hakkında.
 // Her satır: simge + kısa ad + durum. Eşleşme yoksa ilk satır kırmızı "PC'ye bağla".
-// Bildirim tercihleri yalnız saklanır (UserDefaults "bildirim.*"); gönderme davranışı C paketinde bağlanacak.
+// Bildirim tercihleri UserDefaults "bildirim.*"; gönderme/yoklama Telefon.swift'te (C-PROTOKOL).
 struct AyarlarEkrani: View {
     @EnvironmentObject private var depo: Depo
     @EnvironmentObject private var model: Model
@@ -58,6 +59,7 @@ struct AyarlarEkrani: View {
     @ObservedObject private var wake = WakeGunluk.ortak
     @AppStorage("bildirim.telPC") private var telPC = true
     @AppStorage("bildirim.pcTel") private var pcTel = false   // Fuat istemiyor: varsayılan kapalı
+    @AppStorage("pano.esitle") private var panoEsitle = false
     @State private var o: Yer.Olcum?
     @State private var sor = false
     @State private var kaldirSor = false
@@ -89,6 +91,9 @@ struct AyarlarEkrani: View {
                 durumSatiri("Wake", durum: wakeDurum, acik: !wake.sirada.isEmpty) { Image(systemName: "water.waves") }
                 durumSatiri("Ekran", durum: depo.taban != nil ? "hazır" : "PC yok", acik: false) { Image(systemName: "rectangle.on.rectangle") }
                 durumSatiri("Kamera", durum: depo.taban != nil ? "hazır" : "PC yok", acik: false) { Image(systemName: "camera") }
+                Toggle(isOn: $panoEsitle) {
+                    Label("Pano eşitleme", systemImage: "doc.on.clipboard")
+                }
             }
             Section("Bildirimler") {
                 Toggle(isOn: $telPC) {
@@ -153,6 +158,9 @@ struct AyarlarEkrani: View {
         .toolbar(.hidden, for: .tabBar)
         .animation(.snappy, value: telPC)
         .animation(.snappy, value: pcTel)
+        .onChange(of: pcTel) { _, y in
+            if y { Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) } }
+        }
         .task(id: temizlendi) { o = await Depolama.olc() }
         .task { conch = Self.conchOku() }
         .confirmationDialog("Kareler ve gönderilenler silinsin mi?", isPresented: $sor, titleVisibility: .visible) {
