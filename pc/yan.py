@@ -208,6 +208,8 @@ def olay(m: dict):
         kayit("tepsiye küçültüldü (WebView kapandı)")
     elif o == "sayfa":
         P["sayfa"] = m.get("s")
+    elif o == "goz_ag":
+        goz.DINLEYICI.ag_acik = bool(m.get("acik"))
     elif o == "cihaz":  # Rust'taki cihaz kaydı değişti / yeni eşleşme isteği (Wake menüsü, onay kartı, bildirim)
         guven._haber()
         for f in guven.ISTEK if m.get("istek") else ():
@@ -253,7 +255,33 @@ def main():
     okuyucu.start()
     goz.AYAR_KANAL = lambda alan: sor({"t": "ayar", "yaz": alan})
     goz.IC["sor"] = lambda d: sor(d, 10)
-    goz.denetim()
+    # D4/P1: Göz'ün tek işçi sahibi Rust. İç Python sunucusunda yalnız Wake/JS kaldı.
+    class RustDisiIsleyici(goz.Isleyici):
+        def parse_request(self):
+            if not super().parse_request():
+                return False
+            if not (self.path.split("?")[0].startswith("/wake/") or self.path == "/deneme/js"):
+                self.cevap(404, {"ok": False})
+                return False
+            return True
+
+    class RustDisiSunucu(goz.TekSunucu):
+        ic = True
+
+        def __init__(self):
+            self.jeton = goz.secrets.token_hex(32)
+            super().__init__(("127.0.0.1", 0), RustDisiIsleyici)
+
+    goz.IcSunucu = RustDisiSunucu
+    class RustDisiDinleyici(goz.Dinleyici):
+        ag_acik = True
+
+        @property
+        def acik(self):
+            return self.sunucu is not None and self.ag_acik
+
+    goz.DINLEYICI = RustDisiDinleyici()
+    goz.baslat = lambda: goz.DINLEYICI.ac()
     helm.tepsiye_al, helm.geri_getir = tepsiye_al, geri_getir  # helm.kapat bunları çağırır
     # Kumanda çekirdeği Moorline.exe'nin içinde (masaustu/src/kumanda.rs): kumanda.exe başlatılmaz, süreçle biter
     helm.KUMANDA_ICERDE = True

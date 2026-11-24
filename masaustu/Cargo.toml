@@ -17,6 +17,12 @@ tauri = { version = "2.12.5", features = ["tray-icon"] }
 tauri-plugin-dialog = "2.8.3"
 serde = "1" # ağaçta zaten var (ayar.json yazıcısı)
 serde_json = { version = "1.0", features = ["preserve_order"] } # ayar.json anahtar sırası Python'daki gibi kalsın
+regex = "1.13.2" # ağaçta var: Python Göz metin/dosya sözleşmeleri
+chrono = "0.4.45" # ağaçta var: yerel tarih ve inceleme kimliği
+url = "2.5.9" # ağaçta var: link anahtarı ve sayfa adresleri
+encoding_rs = "0.8.42" # yerel önbellekte var: Python sayfa okuyucusunun UTF-8 dışındaki charset desteği
+zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2-zlib-rs"] } # ağaçta var: kareler hariç profil yedeği
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls-no-provider"] } # ağaçta var: yalnız iş sırasında HTTP, rustls+ring
 # D madde 3, telefon sunucusu (gerekçe: docs/PAKET-PLANI.md D): TLS rustls + ring (ağaçta zaten var; aws-lc yok),
 # ring ayrıca HMAC/SHA-256/rastgele/ECDSA (sertifika üretimi elle DER, rcgen yok); base64 ağaçta zaten var;
 # qrcodegen: eşleşme QR'ı (bağımlılıksız tek dosya; guven.py'deki elle yazılmış QR'ın karşılığı).

@@ -13,6 +13,38 @@ pub fn deneme() -> bool {
     std::env::var_os("GOZ_DENEME").is_some_and(|v| !v.is_empty()) || std::env::args().any(|a| a == "--deneme")
 }
 
+/// Göz ve diğer sayfaların ortak sessiz Windows bildirimi. Yalnız bildirim sırasında alt süreç.
+pub fn windows_bildirim(metin: &str, baslik: &str) {
+    if deneme() || std::env::var_os("MOORLINE_PENCERESIZ").is_some() {
+        return;
+    }
+    use base64::Engine;
+    let xml = |s: &str| {
+        s.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('\'', "&apos;")
+    };
+    let ps = format!(
+        "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]>$null;$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual></toast>');[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))",
+        xml(baslik),
+        xml(metin)
+    );
+    let b: Vec<u8> = ps.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let encoded = base64::engine::general_purpose::STANDARD.encode(b);
+    std::thread::spawn(move || {
+        let _ = crate::goz_is::calistir(
+            &[
+                "powershell".into(),
+                "-NoProfile".into(),
+                "-NonInteractive".into(),
+                "-EncodedCommand".into(),
+                encoded,
+            ],
+            30,
+        );
+    });
+}
+
 pub fn port() -> u16 {
     std::env::var("GOZ_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8787)
 }

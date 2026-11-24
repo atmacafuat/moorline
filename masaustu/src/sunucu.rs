@@ -2,13 +2,13 @@
 //! Sözleşme docs/PROTOCOL-V2.md, kararlar docs/SECURITY-DECISIONS.md; iOS tarafı (ios/Ortak/Guven.swift, Esles.swift,
 //! KumandaAg.swift) değişmez. Veri guven.py ile aynı yerde ve biçimde: <VERI>/guven/{pc.crt,pc.key,cihazlar.json,yerel.jeton,surum}.
 //!
-//! Dinlenen uçlar (yalnız Python iç sunucusunu açınca, "sunucu" komutuyla):
+//! Dinleyici Python'dan bağımsız başlar; Python "sunucu" komutu Wake iç sunucusunun adresini bağlar.
 //!  - TLS 0.0.0.0:PORT (deneme kipinde 127.0.0.1): öz imzalı EC P-256, telefon DER'in SHA-256'sını sabitler.
 //!    Burada yanıtlanır: POST /eslestir, /kumanda/* (Bearer + onay + HMAC imza + izin, sonra 127.0.0.1:8790 çekirdeği).
 //!  - Yerel 127.0.0.1:YEREL_PORT (düz HTTP): X-Yerel-Jeton + Host denetimi burada.
 //! Kalan istekler, kimin olduğu burada belirlenip (X-Ic-Kim: cihaz:<id> | onaysiz:<id> | "" | yerel | yerel-anon)
-//! Python'un iç sunucusuna (127.0.0.1:<rastgele>, X-Ic-Jeton) aynen aktarılır; Göz/Wake iş uçları taşınana dek orada,
-//! red yanıtını da (401/403, gövde boşaltma) aynı kodla o yazar.
+//! Göz iş uçları goz.rs'te yanıtlanır. /wake/* ve bilinmeyen uçlar Python iç sunucusuna
+//! (127.0.0.1:<rastgele>, X-Ic-Jeton) aktarılır. Kimlik/onay kararı her zaman burada kalır.
 
 use base64::Engine;
 use ring::{
@@ -47,6 +47,11 @@ fn rastgele(n: usize) -> Vec<u8> {
     let mut b = vec![0; n];
     SystemRandom::new().fill(&mut b).expect("rastgele");
     b
+}
+
+pub fn yeni_id() -> String {
+    let mut b = rastgele(16); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    let h = hex(&b); format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
 }
 
 fn hex(b: &[u8]) -> String {
@@ -589,21 +594,21 @@ fn kumanda_istek(yol: &str, govde: Option<&Value>, sn: f64, cihaz_ad: &str) -> (
 
 // ---------- HTTP ----------
 
-struct Istek {
-    yontem: String,
-    hedef: String,
-    basliklar: Vec<(String, String)>,
+pub(crate) struct Istek {
+    pub(crate) yontem: String,
+    pub(crate) hedef: String,
+    pub(crate) basliklar: Vec<(String, String)>,
 }
 
 impl Istek {
-    fn b(&self, ad: &str) -> Option<&str> {
+    pub(crate) fn b(&self, ad: &str) -> Option<&str> {
         self.basliklar.iter().find(|(k, _)| k.eq_ignore_ascii_case(ad)).map(|(_, v)| v.as_str())
     }
-    fn yol(&self) -> &str {
+    pub(crate) fn yol(&self) -> &str {
         self.hedef.split('?').next().unwrap_or("")
     }
     /// Content-Length: yoksa 0, bozuksa None.
-    fn uzun(&self) -> Option<u64> {
+    pub(crate) fn uzun(&self) -> Option<u64> {
         self.b("Content-Length").map_or(Some(0), |v| v.trim().parse().ok())
     }
 }
@@ -811,7 +816,7 @@ fn dinle(l: TcpListener, dur: Arc<AtomicBool>, tls: Option<Arc<rustls::ServerCon
             match tls {
                 Some(cfg) => tls_baglanti(s, cfg),
                 None => {
-                    let _ = s.set_read_timeout(Some(Duration::from_secs(60)));
+                    let _ = (s.set_read_timeout(Some(Duration::from_secs(60))), s.set_write_timeout(Some(Duration::from_secs(60))));
                     let k = s.try_clone().ok();
                     isle(&mut &s, None, k);
                 }
@@ -900,7 +905,9 @@ fn isle<S: Read + Write>(s: &mut S, tls: Option<String>, ham: Option<TcpStream>)
         if !gecer && i.uzun().is_none_or(|n| n > 1 << 16) {
             return yanit(r.get_mut(), 401, &json!({"hata": "jeton"})); // jetonsuzun büyük gövdesi Python'a akmaz
         }
-        return aktar(&mut r, &i, if gecer { "yerel" } else { "yerel-anon" }, "127.0.0.1", &a);
+        let kim=if gecer { "yerel" } else { "yerel-anon" };
+        if crate::goz::http(&mut r,&i,kim){return}
+        return aktar(&mut r, &i, kim, "127.0.0.1", &a);
     };
     if yol == "/eslestir" && i.yontem == "POST" {
         let g = json_oku(&mut r, &i, 2000);
@@ -934,7 +941,9 @@ fn isle<S: Read + Write>(s: &mut S, tls: Option<String>, ham: Option<TcpStream>)
     } else if i.uzun().is_some_and(|n| n > govde_siniri(&i.yontem, &yol)) {
         yanit(r.get_mut(), 413, &json!({"hata": "buyuk"}));
     } else {
-        aktar(&mut r, &i, &format!("cihaz:{cid}"), &ip, &a);
+        if !crate::goz::http(&mut r,&i,&format!("cihaz:{cid}")) {
+            aktar(&mut r, &i, &format!("cihaz:{cid}"), &ip, &a);
+        }
     }
     if let Some(no) = oturum {
         let mut o = OTURUM.lock().unwrap();
@@ -1013,6 +1022,7 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
 
 /// Doğrulanmış (ya da sınıflanmış) isteği Python iç sunucusuna aktarır; yanıtı olduğu gibi geri akıtır.
 fn aktar<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, kim: &str, ip: &str, a: &Ayar) {
+    let _slot=if i.yontem=="POST"&&i.yol()=="/wake/al" {match crate::goz::yukleme_al(){Some(s)=>Some(s),None=>return yanit(r.get_mut(),503,&json!({"hata":"mesgul"}))}}else{None};
     let Ok(mut ic) = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], a.ic_port)), Duration::from_secs(5)) else {
         return yanit(r.get_mut(), 503, &json!({"hata": "arka"}));
     };

@@ -2,11 +2,14 @@
 //! Arka uç: Rust'ta yazılan köprü metotlarını Rust yanıtlar (ana_kopru), kalanı Python yan sürecine (pc/yan.py) gider:
 //! satır başına JSON, stdin/stdout, sözleşme yan.py başında. Taşıma sayfa sayfa sürer, her adımda uygulama çalışır.
 //! Rust'ta: kabuk (kabuk.rs: ayar.json, tek örnek, helm.*, ana pencere, kapanış), telefon sunucusu + eşleşme (sunucu.rs),
-//! Bonjour duyurusu (duyuru.rs), Kumanda çekirdeği (kumanda.rs; ayrı kumanda.exe yok).
+//! Bonjour duyurusu (duyuru.rs), Kumanda çekirdeği (kumanda.rs; ayrı kumanda.exe yok), Göz (goz.rs, goz_is.rs, ai.rs).
 //! Pencere kapanınca (tepsi) WebView tamamen yok edilir; tepsiden açınca yeniden kurulur.
 #![windows_subsystem = "windows"]
 
 mod duyuru;
+pub mod ai;
+pub mod goz;
+pub mod goz_is;
 mod kabuk;
 mod kumanda;
 mod kumanda_os;
@@ -36,21 +39,22 @@ include!(concat!(env!("OUT_DIR"), "/varlik.rs"));
 const KOPRU_JS: &str = include_str!("kopru.js");
 
 struct Yan {
-    giris: Mutex<ChildStdin>,
-    surec: Mutex<Child>,
+    giris: Mutex<Option<ChildStdin>>,
+    surec: Mutex<Option<Child>>,
     bekleyen: Mutex<HashMap<u64, mpsc::Sender<Result<Value, String>>>>,
     sayac: AtomicU64,
     csp: Mutex<String>, // helm.CSP + Tauri IPC
     harita: Mutex<Value>, // ana pencerenin köprü metotları (Python "hazir"da bildirir)
 }
 
-/// "Bitince kapat" seçildi: Göz işi bitince (Python "bosta" der) uygulama kapanır; tepsiye alınsa da korunur.
+/// "Bitince kapat": Rust kuyruğu, doğrulama ve yan işler bitince kapanır; tepside de korunur.
 static BITINCE: AtomicBool = AtomicBool::new(false);
+static CIKIYOR: AtomicBool = AtomicBool::new(false);
 
 impl Yan {
     fn yaz(&self, v: Value) {
         let mut g = self.giris.lock().unwrap();
-        let _ = writeln!(g, "{v}").and_then(|_| g.flush());
+        if let Some(g) = g.as_mut() { let _ = writeln!(g, "{v}").and_then(|_| g.flush()); }
     }
 }
 
@@ -62,8 +66,155 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 
 /// Göz günlüğüne (goz.kayit: sunucu.log + arayüzdeki olaylar) yazar.
 pub fn kayit(s: &str) {
-    if let Some(a) = APP.get() {
-        olay(a, json!({"olay": "kayit", "s": s}));
+    goz::olay_kaydet(s);
+}
+
+pub fn goz_bosta() {
+    if let Some(app) = APP.get() {
+        bitince_kontrol(app)
+    }
+}
+pub fn goz_ag_ac() {
+    let a = sunucu::ayar().unwrap_or(sunucu::Ayar {
+        port: kabuk::port(),
+        yerel_port: goz::yerel_port(),
+        deneme: kabuk::deneme(),
+        ic_port: 0,
+        ic_jeton: String::new(),
+    });
+    let port = a.port;
+    match sunucu::ac(a) {
+        Ok(()) => {
+            goz::DINLEME_HATA.lock().unwrap().clear();
+            if port == 8787 && !kabuk::deneme() {
+                duyuru::baslat(port, sunucu::ad());
+            }
+        }
+        Err(e) => *goz::DINLEME_HATA.lock().unwrap() = e,
+    }
+    goz_ag_bildir();
+}
+pub fn goz_ag_bildir(){if let Some(app)=APP.get(){olay(app,json!({"olay":"goz_ag","acik":sunucu::acik()}));}}
+pub fn goz_baslik(p: Option<&Value>) {
+    if let Some(w) = APP.get().and_then(|a| a.get_webview_window("ana")) {
+        let ek = if let Some(p) =
+            p.filter(|p| p["bitti"] != true && p["toplam"].as_u64().unwrap_or(0) > 1)
+        {
+            format!(
+                " · {}/{}",
+                ["hazir", "tekrar", "hata"]
+                    .iter()
+                    .map(|k| p["say"][*k].as_u64().unwrap_or(0))
+                    .sum::<u64>(),
+                p["toplam"]
+            )
+        } else {
+            String::new()
+        };
+        let _ = w.set_title(&format!("Moorline{ek}"));
+    }
+}
+pub fn goz_bildir(m: &str, tur: &str) {
+    if kabuk::deneme() || std::env::var_os("MOORLINE_PENCERESIZ").is_some() {
+        kayit(&format!("bildirim: {m}"));
+        return;
+    }
+    let Some(w) = APP.get().and_then(|a| a.get_webview_window("ana")) else {
+        kabuk::windows_bildirim(m, "Göz");
+        return;
+    };
+    if w.is_focused().unwrap_or(false) && kabuk::K.lock().unwrap().sayfa == "goz" {
+        let mut l = goz::BILDIRIMLER.lock().unwrap();
+        l.push(json!({"id":sunucu::yeni_id().replace('-',"")[..8].to_string(),"metin":m,"tur":tur,"zaman":goz_is::simdi()}));
+        if l.len() > 20 {
+            l.remove(0);
+        }
+    } else {
+        kabuk::windows_bildirim(m, "Göz");
+        if let Ok(h) = w.hwnd() {
+            unsafe {
+                use windows::Win32::UI::WindowsAndMessaging::*;
+                let f = FLASHWINFO {
+                    cbSize: std::mem::size_of::<FLASHWINFO>() as u32,
+                    hwnd: windows::Win32::Foundation::HWND(h.0),
+                    dwFlags: FLASHW_TRAY,
+                    uCount: 3,
+                    dwTimeout: 0,
+                };
+                let _ = FlashWindowEx(&f);
+            }
+        }
+    }
+}
+pub fn goz_ac(p: &str) {
+    let _ = Command::new("explorer.exe")
+        .arg(p)
+        .creation_flags(0x0800_0000)
+        .spawn();
+}
+pub fn goz_pano(m: Option<&str>) -> String {
+    use std::ffi::c_void;
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn OpenClipboard(h: isize) -> i32;
+        fn CloseClipboard() -> i32;
+        fn EmptyClipboard() -> i32;
+        fn SetClipboardData(t: u32, h: isize) -> isize;
+        fn GetClipboardData(t: u32) -> isize;
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GlobalAlloc(f: u32, n: usize) -> isize;
+        fn GlobalLock(h: isize) -> *mut c_void;
+        fn GlobalUnlock(h: isize) -> i32;
+        fn GlobalFree(h: isize) -> isize;
+        fn GlobalSize(h: isize) -> usize;
+    }
+    unsafe {
+        if OpenClipboard(0) == 0 {
+            return String::new();
+        }
+        let r = if let Some(m) = m {
+            let b = m.encode_utf16().chain([0]).collect::<Vec<_>>();
+            let h = GlobalAlloc(2, b.len() * 2);
+            if h == 0 {
+                String::new()
+            } else {
+                let p = GlobalLock(h);
+                if p.is_null() {
+                    GlobalFree(h);
+                    String::new()
+                } else {
+                    std::ptr::copy_nonoverlapping(b.as_ptr(), p.cast::<u16>(), b.len());
+                    GlobalUnlock(h);
+                    EmptyClipboard();
+                    if SetClipboardData(13, h) == 0 {
+                        GlobalFree(h);
+                        String::new()
+                    } else {
+                        "ok".into()
+                    }
+                }
+            }
+        } else {
+            let h = GetClipboardData(13);
+            if h == 0 {
+                String::new()
+            } else {
+                let p = GlobalLock(h);
+                if p.is_null() {
+                    String::new()
+                } else {
+                    let b = std::slice::from_raw_parts(p.cast::<u16>(), GlobalSize(h) / 2);
+                    let n = b.iter().position(|x| *x == 0).unwrap_or(b.len());
+                    let t = String::from_utf16_lossy(&b[..n]);
+                    GlobalUnlock(h);
+                    t.trim().into()
+                }
+            }
+        };
+        CloseClipboard();
+        r
     }
 }
 
@@ -79,6 +230,7 @@ async fn kopru(w: WebviewWindow, yol: String, args: Value) -> Result<Value, Stri
 /// Python arka ucunda metot (bloklar; yanıtı okuyucu iş parçacığı getirir).
 fn py_cagir(app: &AppHandle, ad: &str, yol: &str, args: Value) -> Result<Value, String> {
     let y = yan(app);
+    if y.giris.lock().unwrap().is_none(){return Err("Python arka ucu kullanılamıyor".into())}
     let id = y.sayac.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = mpsc::channel();
     y.bekleyen.lock().unwrap().insert(id, tx);
@@ -86,9 +238,9 @@ fn py_cagir(app: &AppHandle, ad: &str, yol: &str, args: Value) -> Result<Value, 
     rx.recv().unwrap_or(Err("arka uç kapandı".into()))
 }
 
-/// Göz durumu Python'dan; eşleşme penceresi (QR sırrı) artık burada, üstüne yazılır.
+/// Göz durumu Rust'tan; eşleşme penceresi üstüne birleştirilir. Bilinmeyen yol Python'a kalır.
 fn goz_durum(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
-    let mut r = py_cagir(app, "ana", yol, args)?;
+    let mut r = goz::kopru(app,yol,&args).unwrap_or_else(||py_cagir(app,"ana",yol,args))?;
     if let Some(o) = r.as_object_mut() {
         o.insert("eslestirme".into(), sunucu::eslestirme_durum());
     }
@@ -131,10 +283,12 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
             Ok(json!(true))
         }
         "helm.ayarlar" => Ok(kabuk::ayarlar()),
+        "helm.mesgul_ayrinti" => Ok(mesgul_ayrinti(app)),
+        "helm.mesgul" => Ok(json!(goz_is::mesgul())),
         "goz.cihaz_durum" => Ok(sunucu::cihaz_durum()),
         "goz.eslestirme_ac" => {
             if !sunucu::acik() {
-                py_cagir(app, "ana", "goz.anahtar", json!([true]))?; // ağ kapalıysa açılır (telefon bağlanabilsin)
+                goz_ag_ac(); // ağ kapalıysa açılır (telefon bağlanabilsin)
             }
             let port = sunucu::ayar().map_or_else(kabuk::port, |a| a.port);
             sunucu::eslestirme_ac(port, &sunucu::yerel_ipler(), &sunucu::ad()).map_err(|e| e.to_string())
@@ -160,15 +314,17 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
             Ok(json!(true))
         }
         "goz.durum" | "goz.anahtar" => goz_durum(app, yol, args),
+        _ if yol.starts_with("goz.") => goz::kopru(app,yol,&args).unwrap_or_else(||py_cagir(app,"ana",yol,args)),
         _ => py_cagir(app, "ana", yol, args),
     }
 }
 
-/// Sayfa başına süren iş (helm.mesgul_ayrinti; kapanış kutusu): {"goz": işlenen gönderi, "ekran": 1, ...}. Python'a sorulur.
+/// Kapanış kutusu: Göz Rust kuyruğundan, kalan sayfalar Python'dan.
 fn mesgul_ayrinti(app: &AppHandle) -> Value {
     let sayfalar = kabuk::K.lock().unwrap().sayfalar.clone();
     let mut d = serde_json::Map::new();
     for ad in sayfalar.iter().filter(|a| *a != "ayarlar") {
+        if ad=="goz"{d.insert(ad.clone(),json!(goz_is::mesgul()));continue}
         // mesgul'ü olmayan sayfa hata döner, atlanır
         if let Ok(v) = py_cagir(app, "ana", &format!("{ad}.mesgul"), json!([])) {
             d.insert(ad.clone(), json!(v.as_i64().unwrap_or(v.as_bool().unwrap_or(false) as i64)));
@@ -179,7 +335,7 @@ fn mesgul_ayrinti(app: &AppHandle) -> Value {
 
 /// "Bitince kapat" yalnız Göz işini bekler (Kamera ve İkinci ekran kendiliğinden bitmez).
 fn bitince_kontrol(app: &AppHandle) {
-    if BITINCE.load(Ordering::SeqCst) && py_cagir(app, "ana", "goz.mesgul", json!([])).is_ok_and(|v| v.as_i64() == Some(0)) {
+    if BITINCE.load(Ordering::SeqCst) && goz_is::mesgul()==0 {
         BITINCE.store(false, Ordering::SeqCst);
         cik(app);
     }
@@ -420,6 +576,7 @@ fn komut(app: &AppHandle, m: Value) {
     let ad = m["ad"].as_str().unwrap_or("ana");
     match m["t"].as_str().unwrap_or("") {
         "hazir" => {
+            goz_is::baslat();
             let arka: Vec<String> = m["sayfalar"].as_array().into_iter().flatten().filter_map(|s| s.as_str().map(String::from)).collect();
             kabuk::hazir(&arka);
             sunucu::ad_bildir(m["ad"].as_str().unwrap_or(""));
@@ -542,12 +699,15 @@ fn tepsi(app: &AppHandle) {
 
 /// Tamamen kapat: Python kapanışı yapar (sayfalar, Kumanda) ve çıkar; okuyucu EOF görünce uygulama biter.
 fn cik(app: &AppHandle) {
+    if CIKIYOR.swap(true, Ordering::SeqCst) { return; }
     let a = app.clone();
     std::thread::spawn(move || {
+        goz_is::kapat();sunucu::kapat();
         duyuru::dur(); // Bonjour kaydı süreçten önce silinsin
+        if yan(&a).giris.lock().unwrap().is_none(){a.exit(0);return}
         olay(&a, json!({"olay": "cik"}));
         std::thread::sleep(Duration::from_secs(6)); // takılırsa
-        let _ = yan(&a).surec.lock().unwrap().kill();
+        if let Some(p)=yan(&a).surec.lock().unwrap().as_mut(){let _=p.kill();}
         a.exit(0);
     });
 }
@@ -564,6 +724,7 @@ fn yan_baslat() -> std::io::Result<Child> {
             .join(r"Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\pythonw.exe")
     });
     Command::new(py)
+        .env("MOORLINE_GOZ_RUST","1")
         .arg(kok.join("yan.py"))
         .args(std::env::args().skip(1)) // --deneme vb.
         .current_dir(&kok)
@@ -578,11 +739,8 @@ fn main() {
     if !kabuk::tek_ornek() {
         return; // başka Moorline/Helm açık: o öne geldi
     }
-    let mut surec = match yan_baslat() {
-        Ok(s) => s,
-        Err(_) => std::process::exit(1),
-    };
-    let (giris, cikis) = (surec.stdin.take().unwrap(), surec.stdout.take().unwrap());
+    let mut surec = yan_baslat().ok();
+    let giris=surec.as_mut().and_then(|s|s.stdin.take());let cikis=surec.as_mut().and_then(|s|s.stdout.take());
     let b = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Yan {
@@ -608,6 +766,14 @@ fn main() {
             sunucu::haber_bagla(move |v| olay(&a, v));
             let a = app.clone();
             sunucu::kopru_bagla(move |yol, args| ana_kopru(&a, yol, args));
+            sunucu::ad_bildir(&std::env::var("COMPUTERNAME").unwrap_or_else(|_|"pc".into()));
+            goz_is::baslat();goz_ag_ac();
+            if cikis.is_none(){
+                kabuk::hazir(&["goz".into()]);sunucu::ad_bildir(&std::env::var("COMPUTERNAME").unwrap_or_else(|_|"pc".into()));
+                let y=yan(&app);*y.csp.lock().unwrap()="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:*; media-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'".into();
+                *y.harita.lock().unwrap()=goz::harita();drop(y);goz_ag_ac();goz_is::baslat();tepsi(&app);ana_ac(&app);return Ok(())
+            }
+            let cikis=cikis.unwrap();
             std::thread::spawn(move || {
                 for satir in BufReader::new(cikis).lines() {
                     let Ok(m) = satir.map(|s| serde_json::from_str::<Value>(&s).unwrap_or_default()) else { break };
@@ -623,7 +789,11 @@ fn main() {
                         komut(&app, m);
                     }
                 }
-                app.exit(0); // Python bitti (tek örnek ikincisi, Tamamen kapat ya da çöktü)
+                *yan(&app).giris.lock().unwrap()=None;
+                yan(&app).bekleyen.lock().unwrap().clear();
+                if CIKIYOR.load(Ordering::SeqCst){app.exit(0);return}
+                goz_ag_ac();
+                kayit("Python arka ucu kapandı; Rust Göz çalışmaya devam ediyor");
             });
             Ok(())
         });

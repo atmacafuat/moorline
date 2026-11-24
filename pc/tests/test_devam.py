@@ -1,19 +1,39 @@
 """Kaldığı yerden yükleme (TRANSFER-PLAN 3. madde) uçtan uca: geçici klasörde gerçek Isleyici, yerel (düz HTTP) sunucu
 127.0.0.1:8799, yerel jetonla. Gerçek veriye dokunmaz. Çalıştır: py -3.13 pc/tests/test_devam.py"""
-import http.client, os, pathlib, socket, sys, tempfile, threading, time
+import http.client, json, os, pathlib, socket, subprocess, sys, tempfile, threading, time
 os.environ["MOORLINE_VERI"] = tempfile.mkdtemp(prefix="devam-")
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import goz, guven
 
-t = pathlib.Path(tempfile.mkdtemp())
+EXE = os.environ.get("MOORLINE_EXE")
+t = pathlib.Path(os.environ["MOORLINE_VERI"]) if EXE else pathlib.Path(tempfile.mkdtemp())
 goz.GELEN, goz.ISLENEN, goz.KOK = t / "gelen", t / "islenen.txt", t
-goz.GELEN.mkdir()
-goz.parti_kaydet = lambda *a, **k: None           # parti kaydı bu testin konusu değil
+goz.GELEN.mkdir(exist_ok=True)
+goz.parti_kaydet = lambda *a, **k: None
 goz.SIRA = __import__("queue").Queue()
 goz.YEREL_PORT = 8799
 J = {"X-Yerel-Jeton": guven.yerel_jeton()}
-srv = goz.YerelSunucu(("127.0.0.1", 8799), goz.Isleyici)
-threading.Thread(target=srv.serve_forever, daemon=True).start()
+srv = exe = None
+if EXE:
+    env = os.environ | dict(GOZ_DENEME="1", GOZ_PORT="8798", GOZ_YEREL_PORT="8799",
+                            MOORLINE_PENCERESIZ="1", MOORLINE_PY=str(t / "python-yok.exe"))
+    exe = subprocess.Popen([str(pathlib.Path(EXE).resolve())], env=env)
+    for _ in range(150):
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", 8799, timeout=.2)
+            c.request("POST", "/deneme/kopru", json.dumps({"yol": "goz.sira_eylem", "args": ["duraklat"]}), J)
+            assert json.loads(c.getresponse().read())["r"] is True
+            c.close()
+            break
+        except (OSError, ValueError):
+            time.sleep(.1)
+    else:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(exe.pid)], capture_output=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+        raise RuntimeError("exe ba?lamad?")
+else:
+    srv = goz.YerelSunucu(("127.0.0.1", 8799), goz.Isleyici)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
 VERI = bytes(range(256)) * 40  # 10240 bayt
 OID = "a1b2c3d4-0000-4000-8000-000000000001"
 
@@ -43,4 +63,17 @@ try:
     assert goz.kuyruga_al() == 1
     print("devam testi: tamam")
 finally:
-    srv.shutdown()
+    if srv:
+        srv.shutdown()
+        srv.server_close()
+    if exe:
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", 8799, timeout=2)
+            c.request("POST", "/deneme/kopru", json.dumps({"yol": "helm.kapat", "args": ["simdi"]}), J)
+            c.getresponse().read()
+            c.close()
+            exe.wait(10)
+        except (OSError, subprocess.TimeoutExpired):
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(exe.pid)], capture_output=True,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+            exe.wait(5)
