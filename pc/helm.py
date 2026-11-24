@@ -5,7 +5,7 @@ yanıp sönmesi, başlık, görünürlük bildirimi, Kumanda çekirdeğinin yaş
 Sayfalar: Göz = goz.py (Kopru); diğerleri helm/<ad>.py içinde `class Sayfa` (ada göre yüklenir). Arayüz: arayuz.html
 + helm/kabuk.js|css + helm/<ad>.js|css. Köprü: window.pywebview.api.<sayfa>.<metot>(), kabuğun kendisi api.helm.*.
 Alt süreçler surec.alt_surec ile tek Job Object'te: Helm nasıl biterse bitsin hiçbir alt süreç kalmaz.
-Kullanım: helm.bat (ya da `pythonw helm.py [--deneme]`). `pyw goz.py` aynı kabukla yalnız Göz'ü açar.
+Kullanım: `pythonw helm.py [--deneme]` (eski Python kabuğu; Moorline.exe artık bunu çalıştırmaz). `pyw goz.py` aynı kabukla yalnız Göz'ü açar.
 """
 import ctypes, hmac, importlib.util, json, os, secrets, socket, subprocess, sys, threading, time
 from pathlib import Path
