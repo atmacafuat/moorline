@@ -56,7 +56,7 @@ pub fn harita() -> Value {
                 .collect::<Map<_, _>>()
         );
     }
-    for k in ["mesgul", "mesgul_ayrinti", "bagimliliklar", "surum"] {
+    for k in ["mesgul", "mesgul_ayrinti", "bagimliliklar", "surum", "bildirim"] {
         h["helm"][k] = json!(0);
     }
     h
@@ -644,6 +644,31 @@ pub fn kapat() {
             break;
         }
     }
+}
+/// Kumanda `conch` eylemi: Conch'u (ses aracı) Bluetooth alıcı yolunda açar; kopru "ses.yol" "bt" ile aynı yol.
+/// Kuru kipte süreç açılmaz, yalnız ayar yazılır (basladi/zaten yine anlamlı).
+pub fn conch(kuru: bool) -> Value {
+    let s = sayfa("ses").unwrap();
+    let _islem = s.islem.lock().unwrap();
+    let acik = Sayfa::acik(&mut s.d.lock().unwrap());
+    if ses_ayar()["yol"] == "bt" && (acik || kuru) {
+        return json!({"durum":"zaten"});
+    }
+    if !kuru && !exe("ses").exists() {
+        return json!({"durum":"hata","neden":"bulunamadi"});
+    }
+    ses_kaydet(json!({"yol":"bt"}));
+    if !kuru {
+        let mut d = s.d.lock().unwrap();
+        d.kesildi = false;
+        if Sayfa::acik(&mut d) {
+            Sayfa::yaz(&mut d, json!({"komut":"yol","yol":"bt"}));
+        } else {
+            drop(d);
+            s.ac();
+        }
+    }
+    json!({"durum":"basladi"})
 }
 fn ses_ayar() -> Value {
     let mut a = json!({"yol":"kapali","bt_id":"","oto":true,"seviye":1.0,"sessiz":false,"denge":0.0,"tampon":40,"kisayol":true,"kisayol_mod":"ctrl+alt","medya_tus":true});

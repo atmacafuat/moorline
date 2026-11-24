@@ -2,7 +2,7 @@
    Her satır: simge + kısa ad + durum. Sen/Veri satırlarını goz.js bağlar (kisiCiz, durumCiz); bu dosya Cihazlar durumu, Modüller, Bildirimler, Hakkında.
    Göz yoklaması yok: sayfa görünür olunca goz.durum/canli, helm.ayarlar, modül durumları bir kez; görünürken yalnız Kumanda durumu 2 sn'de bir.
    Telefon durumu kabuktaki 'helm-telefon' olayından.
-   Bildirim tercihleri şimdilik yalnız saklanır (localStorage 'moorline-bildirim'); gönderme davranışı C paketinde arka uca bağlanacak. */
+   Bildirim tercihleri ayar.json "bildirim"de (helm.bildirim): Telefon → PC toast'u ve PC → telefon kuyruğu buna bakar (masaustu/src/telefon.rs). */
 (() => {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,10 +19,7 @@
     tel_pc: { ad: 'Telefon → PC', ik: 'phone', acik: true, tur: [['inceleme', 'goz', 'İnceleme'], ['pil', '#pil', 'Pil'], ['conch', 'ses', 'Conch'], ['dosya', 'wake', 'Dosya'], ['pano', '#pano', 'Pano']] },
     pc_tel: { ad: 'PC → telefon', ik: 'pc', acik: false, tur: [['inceleme', 'goz', 'İnceleme'], ['dosya', 'wake', 'Dosya']] },
   };
-  const BK = 'moorline-bildirim';
-  function bilOku() {
-    let s = {};
-    try { s = JSON.parse(localStorage.getItem(BK)) || {}; } catch {}
+  function bilOku(s = {}) {
     const o = {};
     for (const [y, t] of Object.entries(YON)) {
       const v = s[y] || {};
@@ -31,7 +28,8 @@
     return o;
   }
   let BIL = bilOku();
-  const bilYaz = () => { try { localStorage.setItem(BK, JSON.stringify(BIL)); } catch {} };
+  const bilYaz = () => Helm.api('helm')?.bildirim?.(BIL)?.catch(console.error);
+  const bilAl = async () => { try { const s = await Helm.api('helm')?.bildirim?.(); if (s) { BIL = bilOku(s); bilCiz(); } } catch (e) { console.error(e); } };
   const sw = (on, a) => `<button class="anh${on ? ' on' : ''}" role="switch" aria-checked="${on}" ${a}></button>`;
   const simge = i => i[0] === '#' ? ic(i.slice(1)) : Helm.sim(i);
   function bilCiz() {
@@ -130,7 +128,7 @@
     baslat() { Helm.seg($('#temasec')); Helm.temaYenile(); bilCiz(); },
     gorunur(acik) {
       if (!acik) { clearTimeout(zam); return; }
-      modKur(); kisayol(); telefon(Helm.tel);
+      modKur(); kisayol(); telefon(Helm.tel); bilAl();
       bir_kez().then(kumanda);
     },
   });

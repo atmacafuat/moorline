@@ -79,7 +79,7 @@
   }
   const ROZET = '<span class="rozet" data-d="yok"><svg class="rs" viewBox="0 0 16 16"><circle class="hl" cx="8" cy="8" r="6"/><path class="cz" d="M3.8 12.2l8.4-8.4"/><circle class="ny" cx="8" cy="8" r="3.4"/></svg><span class="rt"></span></span>';
   $$('.sayfa>.ust').forEach(u => { if (!u.querySelector('.rozet')) u.insertAdjacentHTML('beforeend', ROZET); });
-  function rozetCiz() { $$('.rozet').forEach(r => { r.dataset.d = TEL.d; r.querySelector('.rt').textContent = TEL.t; }); }
+  function rozetCiz() { $$('.rozet').forEach(r => { r.dataset.d = TEL.d; r.dataset.pil = TEL.p || ''; r.querySelector('.rt').textContent = TEL.t; }); }
   rozetCiz();
 
   // ---- alt solma: gövde aşağıda içerik saklıyorsa ----
@@ -248,7 +248,7 @@
     seg,
     sim,
     rz(ad, n) { const r = $(`.rd[data-s="${ad}"] .rz`); if (!r) return; r.classList.toggle('var', !!n); if (n) r.textContent = n > 99 ? '99+' : n; },
-    telefon(t) { if (t && (t.d !== TEL.d || t.t !== TEL.t)) { TEL = { d: t.d || 'yok', t: t.t || '' }; rozetCiz(); document.dispatchEvent(new CustomEvent('helm-telefon', { detail: TEL })); } },
+    telefon(t) { if (t && (t.d !== TEL.d || t.t !== TEL.t || (t.p || '') !== (TEL.p || ''))) { TEL = { d: t.d || 'yok', t: t.t || '', p: t.p || '' }; rozetCiz(); document.dispatchEvent(new CustomEvent('helm-telefon', { detail: TEL })); } },
     get tel() { return { ...TEL }; },  // son telefon durumu (Göz yoklaması günceller; 'helm-telefon' olayı)
     temaYenile: tema,
     tasarla: () => tasarla(kok(etkin)?.querySelector('.govde')),

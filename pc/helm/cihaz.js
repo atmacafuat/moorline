@@ -20,6 +20,8 @@
     kapali: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><path d="M12 14.5v2"/>',
     cop: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>',
     arti: '<path d="M12 5v14M5 12h14"/>',
+    pano: '<rect x="5.5" y="4.5" width="13" height="16" rx="2.5"/><path d="M9.5 4.5V3.5h5v1M9 10h6M9 14h4"/>',
+    conch: '<rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14.5" r="3"/><path d="M12 7.5h.01"/>',
   };
   // 3 adım: telefonda Moorline · tara · burada onayla (çizim, yazı yok denecek kadar az)
   const ADIM = [
@@ -28,7 +30,7 @@
     ['Onayla', `<rect x="6" y="10" width="44" height="30" rx="4"/><path d="M20 48h16M28 40v8"/><rect x="16" y="17" width="24" height="16" rx="3"/><rect class="cb-kirf" x="22" y="26" width="12" height="4" rx="2"/>`],
   ];
   const adimHTML = () => `<ol class="cb-adim">${ADIM.map(([t, d], i) => `<li style="--i:${i}"><svg viewBox="0 0 56 56" aria-hidden="true">${d}</svg><span class="mono">${i + 1}</span><b>${t}</b></li>`).join('<li class="cb-ok" aria-hidden="true"></li>')}</ol>`;
-  const IZIN = [['ses', 'Ses', 'ses'], ['kilitle', 'Kilitle', 'kilitle'], ['uyku', 'Uyku', 'uyku'], ['guc', 'Güç', 'guc']];
+  const IZIN = [['ses', 'Ses', 'ses'], ['kilitle', 'Kilitle', 'kilitle'], ['uyku', 'Uyku', 'uyku'], ['guc', 'Güç', 'guc'], ['conch', 'Conch', 'conch'], ['pano', 'Pano', 'pano']];
   const once = t => { const s = Date.now() / 1000 - t; return s < 60 ? 'şimdi' : s < 3600 ? Math.floor(s / 60) + ' dk' : s < 86400 ? Math.floor(s / 3600) + ' sa' : Math.floor(s / 86400) + ' g'; };
 
   let D = null, sonBes = 0, zam = 0, surdu = false, UYG = [], parlat = '', yeniAcik = false;
@@ -72,8 +74,10 @@
     const e = D?.eslesme || {}, bek = e.bekleyen || [];
     const ad = (e.kimlik || 'iPhone').split(', ')[0];
     const k = ad.length > 18 ? ad.slice(0, 17) + '…' : ad;
+    const p = e.pil && Date.now() / 1000 - e.pil.zaman < 600 ? e.pil : null;  // 10 dk'dan eski pil: gösterilmez
+    const pt = p ? ` · %${p.seviye}` : '', pd = p ? (p.seviye <= 20 && !p.sarj ? 'dusuk' : 'var') : '';
     Helm.telefon(bek.length ? { d: 'bekliyor', t: 'Onay bekliyor' } : !e.var ? { d: 'yok', t: 'Telefon yok' }
-      : e.zaman && Date.now() / 1000 - e.zaman < 600 ? { d: 'bagli', t: `${k} · ${once(e.zaman)}` } : { d: 'uzak', t: k });
+      : e.zaman && Date.now() / 1000 - e.zaman < 600 ? { d: 'bagli', t: `${k} · ${once(e.zaman)}${pt}`, p: pd } : { d: 'uzak', t: k + pt, p: pd });
   }
   function isle(d) {
     if (!d || !d.eslesme) return;

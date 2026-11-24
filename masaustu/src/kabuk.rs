@@ -13,34 +13,32 @@ pub fn deneme() -> bool {
 }
 
 /// Göz ve diğer sayfaların ortak sessiz Windows bildirimi. Yalnız bildirim sırasında alt süreç.
+/// Metin betiğe gömülmez: başlık/metin ortam değişkeniyle gider, metin düğümü olarak eklenir (PowerShell ve XML kaçışı gerekmez).
+const TOAST_PS: &str = "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]>$null;$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text/><text/></binding></visual></toast>');$t=$x.GetElementsByTagName('text');$t.Item(0).AppendChild($x.CreateTextNode($env:MOORLINE_TOAST_BASLIK))>$null;$t.Item(1).AppendChild($x.CreateTextNode($env:MOORLINE_TOAST_METIN))>$null;[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))";
+
+/// Deneme kipinde gösterilmeyen toast'lar: (sayı, son komut + ortam) — testler goz.deneme_toast ile okur.
+pub static SON_TOAST: Mutex<(u64, Value)> = Mutex::new((0, Value::Null));
+
 pub fn windows_bildirim(metin: &str, baslik: &str) {
+    use base64::Engine;
+    let b: Vec<u8> = TOAST_PS.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let args = vec![
+        powershell(),
+        "-NoProfile".into(),
+        "-NonInteractive".into(),
+        "-EncodedCommand".into(),
+        base64::engine::general_purpose::STANDARD.encode(b),
+    ];
+    let ortam = [("MOORLINE_TOAST_BASLIK", baslik.to_string()), ("MOORLINE_TOAST_METIN", metin.to_string())];
     if deneme() || std::env::var_os("MOORLINE_PENCERESIZ").is_some() {
+        let mut s = SON_TOAST.lock().unwrap();
+        *s = (s.0 + 1, json!({"args": args, "ortam": {ortam[0].0: ortam[0].1, ortam[1].0: ortam[1].1}}));
         return;
     }
-    use base64::Engine;
-    let xml = |s: &str| {
-        s.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('\'', "&apos;")
-    };
-    let ps = format!(
-        "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]>$null;$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual></toast>');[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))",
-        xml(baslik),
-        xml(metin)
-    );
-    let b: Vec<u8> = ps.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    let encoded = base64::engine::general_purpose::STANDARD.encode(b);
     std::thread::spawn(move || {
-        let _ = crate::goz_is::calistir(
-            &[
-                powershell(),
-                "-NoProfile".into(),
-                "-NonInteractive".into(),
-                "-EncodedCommand".into(),
-                encoded,
-            ],
-            30,
-        );
+        let mut c = std::process::Command::new(&args[0]);
+        c.args(&args[1..]).envs(ortam);
+        let _ = crate::goz_is::komut(&mut c, None, 30);
     });
 }
 

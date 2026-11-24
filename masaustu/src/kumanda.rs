@@ -280,6 +280,10 @@ impl Durum {
                 });
                 json!({"durum":"bekliyor","sure":ONAY_SN})
             }
+            "conch" => {
+                self.kaydet(kim, id);
+                crate::sayfalar::conch(self.kuru)
+            }
             _ => {
                 let Some(e) = eylemleri_oku().into_iter().find(|e| e.id == id) else {
                     return json!({"durum":"hata","neden":"bulunamadi"});
@@ -520,6 +524,7 @@ fn eylemleri_yaz(j: &Value) -> Result<usize, usize> {
             || alanlar[1].is_empty()
             || alanlar[3].is_empty()
             || GUC.contains(&id)
+            || id == "conch"
             || idler.contains(&id)
         {
             return Err(i);
@@ -540,6 +545,9 @@ fn eylemleri_yaz(j: &Value) -> Result<usize, usize> {
 fn kuru_calistir(id: &str) -> Value {
     if GUC.contains(&id) {
         return json!({"durum":"kuru","tur":"guc","id":id,"onay": matches!(id, "yeniden" | "kapat")});
+    }
+    if id == "conch" {
+        return json!({"durum":"kuru","tur":"uygulama","id":id});
     }
     let Some(e) = eylemleri_oku().into_iter().find(|e| e.id == id) else {
         return json!({"durum":"hata","neden":"bulunamadi"});

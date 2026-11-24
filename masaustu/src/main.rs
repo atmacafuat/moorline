@@ -11,6 +11,7 @@ mod kumanda;
 mod kumanda_os;
 mod sayfalar;
 mod sunucu;
+mod telefon;
 mod wake;
 mod wake_sagtik;
 
@@ -343,6 +344,12 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
             sunucu::izin(&s(0), &s(1), args[2].as_bool().unwrap_or(false))
                 .map_err(|e| e.to_string())?;
             durum()
+        }
+        "helm.bildirim" => Ok(telefon::bildirim_ayar(args.get(0).filter(|a| a.is_object()))),
+        "goz.deneme_pano" if kabuk::deneme() => Ok(telefon::deneme_pano(args[0].as_str().map(String::from), args[1] == true)),
+        "goz.deneme_toast" if kabuk::deneme() => {
+            let t = kabuk::SON_TOAST.lock().unwrap();
+            Ok(json!({"sayi": t.0, "son": t.1}))
         }
         "goz.deneme_sir_bitir" if kabuk::deneme() => {
             sunucu::eslestirme_bitir();

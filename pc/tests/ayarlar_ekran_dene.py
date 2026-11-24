@@ -14,6 +14,7 @@ OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else PC / "tests" / "ayar
 PORT = 8829
 SONUC = []
 TEL = {"var": True}
+BIL = {}
 SAYFALAR = ["goz", "kumanda", "ekran", "kamera", "wake", "ses", "ayarlar"]
 
 
@@ -34,6 +35,10 @@ def kopru(ad, metod, args):
     if ad == "helm":
         if metod == "sayfalar":
             return {"sayfalar": SAYFALAR, "tema": "", "ad": "Moorline", "sayfa": "ayarlar"}
+        if metod == "bildirim":  # ayar.json yerine bellek
+            if args:
+                BIL["son"] = args[0]
+            return BIL.get("son")
         if metod == "ayarlar":
             return {"surum": "1.4.0", "bagimlilik": [{"ad": "ffmpeg", "kim": "Göz", "var": True}, {"ad": "VDD", "kim": "Ekran", "var": False}]}
         return None
@@ -110,6 +115,7 @@ with sync_playwright() as pw:
     for tema in ("dark", "light"):
         t = "koyu" if tema == "dark" else "acik"
         TEL["var"] = True
+        BIL.clear()
         ctx, p, hatalar = ac(tar, tema, 1280, 1180)
         gor = p.evaluate("[...document.querySelectorAll('.sayfa[data-sayfa=ayarlar] .grup-bas')].filter(e=>e.getClientRects().length).map(e=>e.textContent)")
         bak(f"6 grup görünür ({t})", gor == GRUPLAR, gor)
@@ -130,8 +136,8 @@ with sync_playwright() as pw:
         p.screenshot(path=str(OUT / f"1-ayarlar-{t}.png"))
         # tür anahtarı saklanır
         p.click("#a-bil .anh[data-y=tel_pc][data-t=pil]"); p.wait_for_timeout(150)
-        s = p.evaluate("JSON.parse(localStorage.getItem('moorline-bildirim'))")
-        bak(f"tür anahtarı saklandı ({t})", s["tel_pc"]["tur"]["pil"] is False and s["pc_tel"]["acik"] is False, s)
+        s = BIL.get("son") or {}
+        bak(f"tür anahtarı saklandı ({t})", s.get("tel_pc", {}).get("tur", {}).get("pil") is False and s.get("pc_tel", {}).get("acik") is False, s)
         p.click("#a-bil .anh[data-y=pc_tel]:not([data-t])"); p.wait_for_timeout(250)
         bak(f"PC → telefon açılınca türler görünür ({t})", p.evaluate("[...document.querySelectorAll('[data-yon=pc_tel] .a-tur')].every(r=>r.getClientRects().length)"))
         p.screenshot(path=str(OUT / f"2-bildirim-acik-{t}.png"))

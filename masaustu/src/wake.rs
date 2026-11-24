@@ -297,6 +297,10 @@ fn ekle(d: &mut Durum, yollar: &[Value]) -> Vec<String> {
         }
     }
     d.giden.truncate(SON);
+    if let Some(o) = d.giden.first().filter(|_| !ids.is_empty()) {
+        let m = if ids.len() == 1 { s(&o["ad"]).to_string() } else { format!("{} dosya", ids.len()) };
+        crate::telefon::kuyruga("dosya", "Telefona dosya", &m);
+    }
     ids
 }
 fn bul<'a>(d: &'a Durum, i: &str) -> Option<(&'a Value, &'static str)> {

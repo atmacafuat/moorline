@@ -613,6 +613,9 @@ pub fn parti_islem(f: impl FnOnce(&mut Vec<Value>, f64)) -> Vec<Value> {
                 m.push(format!("{n} {etiket}"));
             }
         }
+        if !m.is_empty() && p["ogeler"].as_array().is_some_and(|o| o.iter().any(|x| x["kaynak"] == "telefon")) {
+            crate::telefon::kuyruga("inceleme", "İnceleme bitti", &m.join(" · "));
+        }
         if !m.is_empty() {
             crate::goz_bildir(
                 &m.join(" · "),

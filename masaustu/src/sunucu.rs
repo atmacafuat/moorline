@@ -32,7 +32,7 @@ use crate::kabuk::VERI;
 const SIR_SN: f64 = 120.0;
 pub const YANLIS_EN_COK: u32 = 5;
 const PENCERE_SN: f64 = 30.0;
-const IZINLER: [&str; 4] = ["ses", "kilitle", "uyku", "guc"];
+const IZINLER: [&str; 6] = ["ses", "kilitle", "uyku", "guc", "pano", "conch"];
 const EN_COK_BAGLANTI: usize = 64;
 
 fn simdi() -> f64 {
@@ -383,7 +383,14 @@ pub fn eslestirme_durum() -> Value {
 }
 
 pub fn cihaz_durum() -> Value {
-    json!({"eslesme": eslesme_ozet(), "cihazlar": cihazlar(), "eslestirme": eslestirme_durum()})
+    let mut l = cihazlar();
+    for c in &mut l {
+        c["pil"] = crate::telefon::pil(c["id"].as_str().unwrap_or(""));
+    }
+    let mut e = eslesme_ozet();
+    // çip en son görülen onaylı cihazın pilini gösterir
+    e["pil"] = l.iter().filter(|c| c["onayli"] == true).max_by_key(|c| c["son"].as_i64().unwrap_or(0)).map_or(Value::Null, |c| c["pil"].clone());
+    json!({"eslesme": e, "cihazlar": l, "eslestirme": eslestirme_durum()})
 }
 
 /// POST /eslestir: doğru sır → onaysız yeni cihaz + jeton + Kumanda anahtarı (yalnız bu yanıtta ağa çıkar).
@@ -519,6 +526,7 @@ fn izin_adi(eylem: &str) -> String {
     match eylem {
         "kilitle" => "kilitle".into(),
         "uyku" => "uyku".into(),
+        "conch" => "conch".into(),
         "yeniden" | "kapat" => "guc".into(),
         e => format!("uygulama:{e}"),
     }
@@ -673,12 +681,13 @@ fn neden(kod: u16) -> &'static str {
         403 => "Forbidden",
         404 => "Not Found",
         413 => "Request Entity Too Large",
+        429 => "Too Many Requests",
         503 => "Service Unavailable",
         _ => "",
     }
 }
 
-fn yanit(w: &mut impl Write, kod: u16, g: &Value) {
+pub(crate) fn yanit(w: &mut impl Write, kod: u16, g: &Value) {
     let b = g.to_string();
     let _ = write!(
         w,
@@ -981,6 +990,8 @@ fn isle<S: Read + Write>(s: &mut S, tls: Option<String>, ham: Option<TcpStream>)
     gorundu(&cid, &ip);
     if yol.starts_with("/kumanda/") {
         kumanda(&mut r, &i, &c, &yol);
+    } else if yol.starts_with("/telefon/") {
+        crate::telefon::http(&mut r, &i, &yol, &c);
     } else if i.uzun().is_some_and(|n| n > govde_siniri(&i.yontem, &yol)) {
         yanit(r.get_mut(), 413, &json!({"hata": "buyuk"}));
     } else {
@@ -1035,6 +1046,11 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
         } else {
             None
         };
+        let mut l = l;
+        if iz.contains("conch") {
+            let yer = l.iter().position(|x| x["tur"] == "guc").unwrap_or(l.len());
+            l.insert(yer, json!({"id": "conch", "ad": "Conch", "simge": "hifispeaker", "tur": "uygulama"}));
+        }
         let mut izl: Vec<&String> = iz.iter().collect();
         izl.sort();
         return yanit(r.get_mut(), 200, &json!({"ad": ad(), "eylemler": l, "ses": ses, "izinler": izl}));

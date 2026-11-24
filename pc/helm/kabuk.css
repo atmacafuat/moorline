@@ -94,6 +94,7 @@
 .rozet[data-d=bagli] .cz,.rozet[data-d=uzak] .cz{opacity:0}
 .rozet[data-d=yok] .ny,.rozet[data-d=uzak] .ny{transform:scale(0)}
 .rozet[data-d=yok] .rt,.rozet[data-d=uzak] .rt{color:var(--gumus)}
+.rozet[data-pil=dusuk] .rt{color:var(--kir)}
 
 /* ---------- ortak bileşenler ---------- */
 .serif{font-family:var(--serif);font-weight:400}
