@@ -46,11 +46,11 @@ pub fn hazir(ad: &str) -> Result<PathBuf, String> {
     if let Some(p) = yol(ad) {
         return Ok(p);
     }
-    let k = klasor().ok_or("ffmpeg yok: Moorline klasörü bulunamadı")?;
+    let k = klasor().ok_or(crate::kabuk::m("ffmpeg yok: Moorline klasörü bulunamadı", "ffmpeg missing: Moorline folder not found"))?;
     INDIRIYOR.store(true, Ordering::Relaxed);
     let r = kur(&k);
     INDIRIYOR.store(false, Ordering::Relaxed);
-    r.map_err(|e| format!("ffmpeg indirilemedi ({e}); internet bağlantısı gelince yeniden denenir"))?;
+    r.map_err(|e| if crate::kabuk::dil() == "en" { format!("Couldn't download ffmpeg ({e}); will retry when online") } else { format!("ffmpeg indirilemedi ({e}); internet bağlantısı gelince yeniden denenir") })?;
     yol(ad).ok_or_else(|| "ffmpeg yok".into())
 }
 fn kur(k: &Path) -> Result<(), String> {

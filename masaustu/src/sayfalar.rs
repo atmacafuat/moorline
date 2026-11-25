@@ -747,7 +747,7 @@ fn ekran_eksik() -> Vec<String> {
         e.push(".NET 10".into());
     }
     if crate::ffmpeg::indiriliyor() {
-        e.push("ffmpeg (indiriliyor)".into());
+        e.push(kabuk::m("ffmpeg (indiriliyor)", "ffmpeg (downloading)").into());
     } else if crate::ffmpeg::yol("ffmpeg").is_none() {
         e.push("ffmpeg".into());
     }

@@ -342,11 +342,11 @@ pub fn ayarlar() -> Value {
         bulundu
     };
     json!({"surum": surum(), "bagimlilik": [
-        {"ad": ".NET 10", "kim": "İkinci ekran · Kamera", "var": net},
-        {"ad": if crate::ffmpeg::indiriliyor() {"ffmpeg (indiriliyor)"} else {"ffmpeg"}, "kim": "Göz · İkinci ekran · Kamera (ilk kullanımda iner)", "var": ffmpeg},
-        {"ad": "Apple Devices", "kim": "USB bağlantısı", "var": apple},
-        {"ad": "Sanal ekran sürücüsü", "kim": "İkinci ekran", "var": vdd()},
-        {"ad": "Sanal kamera", "kim": "Kamera", "var": anahtar_var(r"SOFTWARE\Classes\CLSID\{E496FA53-5A62-4F67-A155-F668356D0CD6}\InprocServer32")},
+        {"ad": ".NET 10", "kim": m("İkinci ekran · Kamera", "Ekran · Kamera"), "var": net},
+        {"ad": if crate::ffmpeg::indiriliyor() {m("ffmpeg (indiriliyor)", "ffmpeg (downloading)")} else {"ffmpeg"}, "kim": m("Göz · İkinci ekran · Kamera (ilk kullanımda iner)", "Göz · Ekran · Kamera (downloads on first use)"), "var": ffmpeg},
+        {"ad": "Apple Devices", "kim": m("USB bağlantısı", "USB connection"), "var": apple},
+        {"ad": m("Sanal ekran sürücüsü", "Virtual display driver"), "kim": m("İkinci ekran", "Ekran"), "var": vdd()},
+        {"ad": m("Sanal kamera", "Virtual camera"), "kim": "Kamera", "var": anahtar_var(r"SOFTWARE\Classes\CLSID\{E496FA53-5A62-4F67-A155-F668356D0CD6}\InprocServer32")},
     ]})
 }
 
