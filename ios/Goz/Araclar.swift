@@ -42,7 +42,7 @@ struct EkranSekmesi: View {
             }
             .zeminli()
             .navigationTitle("Ekran")
-            .navigationSubtitle(depo.taban == nil ? "PC yok" : (depo.pcAd ?? "Bağlı"))
+            .navigationSubtitle(depo.taban == nil ? L("PC yok") : (depo.pcAd ?? L("Bağlı")))
             .toolbar { AyarlarDugmesi() }
             .ayarlarYolu()
         }
@@ -115,7 +115,7 @@ private struct SesDurumu: View {
         case "bekliyor": simge = "ellipsis"; ad = "Bekliyor"; renk = T.gumus
         default: simge = "speaker.slash"; ad = "Kapalı"; renk = T.ikincil
         }
-        return Label(ad, systemImage: simge)
+        return Label(L(ad), systemImage: simge)
             .font(F.kod)
             .foregroundStyle(renk)
             .lineLimit(1).minimumScaleFactor(0.7)
@@ -199,7 +199,7 @@ struct KameraSekmesi: View {
             }
             .zeminli()
             .navigationTitle("Kamera")
-            .navigationSubtitle(depo.taban == nil ? "PC yok" : (depo.pcAd ?? "Bağlı"))
+            .navigationSubtitle(depo.taban == nil ? L("PC yok") : (depo.pcAd ?? L("Bağlı")))
             .toolbar { AyarlarDugmesi() }
             .ayarlarYolu()
         }

@@ -8,16 +8,16 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ic = i => `<svg class="ic"><use href="#${i}"/></svg>`;
   let zam = 0;
-  const HAL = { canli: 'dinliyor', basliyor: 'başlıyor', kapali: 'kapalı', eksik: 'bulunamadı', hata: 'başlamadı' };
-  const ASAMA = { canli: 'canlı', bekliyor: 'bekliyor', basliyor: 'başlıyor', kapali: 'kapalı', eksik: 'eksik', hata: 'hata', zaten: 'açık', acik: 'açık' };
-  const AD = { goz: 'Göz', ses: 'Conch', wake: 'Wake', ekran: 'Ekran', kamera: 'Kamera', kumanda: 'PC' };
+  const HAL = { canli: t('ayar.d_dinliyor'), basliyor: t('ayar.d_basliyor'), kapali: t('ayar.d_kapali'), eksik: t('ayar.d_bulunamadi'), hata: t('ayar.d_baslamadi') };
+  const ASAMA = { canli: t('ayar.d_canli'), bekliyor: t('ayar.d_bekliyor'), basliyor: t('ayar.d_basliyor'), kapali: t('ayar.d_kapali'), eksik: t('ayar.d_eksik'), hata: t('ayar.d_hata'), zaten: t('ayar.d_acik'), acik: t('ayar.d_acik') };
+  const AD = { goz: 'Göz', ses: 'Conch', wake: 'Wake', ekran: 'Ekran', kamera: 'Kamera', kumanda: t('kabuk.pc') };
   const MODLAR = ['goz', 'ses', 'wake', 'ekran', 'kamera', 'kumanda'];
   const MOD = {};  // ad → {d: 'on'|'bekle'|'', t}
 
   // ---- Bildirimler: telefon → PC açık (tür tür), PC → telefon varsayılan kapalı ----
   const YON = {
-    tel_pc: { ad: 'Telefon → PC', ik: 'phone', acik: true, tur: [['inceleme', 'goz', 'İnceleme'], ['pil', '#pil', 'Pil'], ['conch', 'ses', 'Conch'], ['dosya', 'wake', 'Dosya'], ['pano', '#pano', 'Pano']] },
-    pc_tel: { ad: 'PC → telefon', ik: 'pc', acik: false, tur: [['inceleme', 'goz', 'İnceleme'], ['dosya', 'wake', 'Dosya']] },
+    tel_pc: { ad: t('ayar.y_tel_pc'), ik: 'phone', acik: true, tur: [['inceleme', 'goz', t('ayar.t_inceleme')], ['pil', '#pil', t('ayar.t_pil')], ['conch', 'ses', 'Conch'], ['dosya', 'wake', t('ayar.t_dosya')], ['pano', '#pano', t('ayar.t_pano')]] },
+    pc_tel: { ad: t('ayar.y_pc_tel'), ik: 'pc', acik: false, tur: [['inceleme', 'goz', t('ayar.t_inceleme')], ['dosya', 'wake', t('ayar.t_dosya')]] },
   };
   function bilOku(s = {}) {
     const o = {};
@@ -33,11 +33,11 @@
   const sw = (on, a) => `<button class="anh${on ? ' on' : ''}" role="switch" aria-checked="${on}" ${a}></button>`;
   const simge = i => i[0] === '#' ? ic(i.slice(1)) : Helm.sim(i);
   function bilCiz() {
-    $('#a-bil').innerHTML = Object.entries(YON).map(([y, t]) => {
-      const b = BIL[y], n = t.tur.filter(([k]) => b.tur[k]).length;
+    $('#a-bil').innerHTML = Object.entries(YON).map(([y, yo]) => {
+      const b = BIL[y], n = yo.tur.filter(([k]) => b.tur[k]).length;
       return `<div class="grup a-yon${b.acik ? '' : ' kapali'}" data-yon="${y}">
-        <div class="satir"><span class="ikon">${ic(t.ik)}</span><div class="metin"><div class="m1">${t.ad}</div><div class="m2 mono">${b.acik ? `${n}/${t.tur.length}` : 'kapalı'}</div></div>${sw(b.acik, `data-y="${y}" aria-label="${t.ad}"`)}</div>
-        ${t.tur.map(([k, i, a]) => `<div class="satir a-tur"${b.acik ? '' : ' hidden'}><span class="ikon">${simge(i)}</span><div class="metin"><div class="m1">${a}</div></div>${sw(b.tur[k], `data-y="${y}" data-t="${k}" aria-label="${t.ad} · ${a}"`)}</div>`).join('')}
+        <div class="satir"><span class="ikon">${ic(yo.ik)}</span><div class="metin"><div class="m1">${yo.ad}</div><div class="m2 mono">${b.acik ? `${n}/${yo.tur.length}` : t('ayar.d_kapali')}</div></div>${sw(b.acik, `data-y="${y}" aria-label="${yo.ad}"`)}</div>
+        ${yo.tur.map(([k, i, a]) => `<div class="satir a-tur"${b.acik ? '' : ' hidden'}><span class="ikon">${simge(i)}</span><div class="metin"><div class="m1">${a}</div></div>${sw(b.tur[k], `data-y="${y}" data-t="${k}" aria-label="${yo.ad} · ${a}"`)}</div>`).join('')}
       </div>`;
     }).join('');
   }
@@ -68,11 +68,11 @@
   document.addEventListener('click', e => { const b = e.target.closest('#a-mod .a-m'); if (b) Helm.git(b.dataset.m); });
 
   // ---- Cihazlar: telefon satırı (eşleşme yoksa "Telefonu bağla") ----
-  function telefon(t) {
-    const r = $('#a-cihaz'); r.dataset.d = t.d;
-    $('#a-tel').textContent = t.d === 'yok' ? 'Telefonu bağla' : t.d === 'bekliyor' ? 'Onay bekliyor' : (t.t || 'iPhone').split('·')[0].trim();
-    r.querySelector('.dur').dataset.d = t.d === 'bagli' ? 'var' : t.d === 'bekliyor' ? 'nabiz' : t.d === 'uzak' ? 'bekle' : '';
-    r.querySelector('.ikon').innerHTML = ic(t.d === 'yok' ? 'arti' : 'phone');
+  function telefon(tl) {
+    const r = $('#a-cihaz'); r.dataset.d = tl.d;
+    $('#a-tel').textContent = tl.d === 'yok' ? t('ayar.telefonu_bagla') : tl.d === 'bekliyor' ? t('ayar.onay_bekliyor') : (tl.t || 'iPhone').split('·')[0].trim();
+    r.querySelector('.dur').dataset.d = tl.d === 'bagli' ? 'var' : tl.d === 'bekliyor' ? 'nabiz' : tl.d === 'uzak' ? 'bekle' : '';
+    r.querySelector('.ikon').innerHTML = ic(tl.d === 'yok' ? 'arti' : 'phone');
   }
   document.addEventListener('helm-telefon', e => { if (Helm.gorunur('ayarlar')) telefon(e.detail); });
 
@@ -81,7 +81,7 @@
     if (!Helm.gorunur('ayarlar') || !Helm.api('kumanda') || !acikMod().includes('kumanda')) return;
     try {
       const d = await Helm.api('kumanda').durum(), n = (d.cihazlar || []).length;
-      koy('kumanda', d.hazir || (d.hal === 'basliyor' ? 'bekle' : ''), [HAL[d.hal] || d.hal, d.hazir && d.ip, d.hazir && (n ? `${n} cihaz` : 'cihaz yok')].filter(Boolean).join(' · '));
+      koy('kumanda', d.hazir || (d.hal === 'basliyor' ? 'bekle' : ''), [HAL[d.hal] || d.hal, d.hazir && d.ip, d.hazir && (n ? t(n === 1 ? 'ayar.cihaz_1' : 'ayar.cihaz_n', { n }) : t('ayar.cihaz_yok'))].filter(Boolean).join(' · '));
       modCiz();
     } catch (e) { console.error(e); }
     if (Helm.gorunur('ayarlar')) zam = setTimeout(kumanda, 2000);
@@ -90,15 +90,15 @@
   const DURUM = {  // modül → durum() yorumu [durum, metin]
     ekran: d => [d.asama === 'canli' || (d.asama === 'bekliyor' && 'bekle'), ASAMA[d.asama] || d.asama],
     kamera: d => { const a = d.eksik && d.asama !== 'acik' ? 'eksik' : d.asama === 'acik' ? (d.bagli ? 'canli' : 'bekliyor') : d.asama; return [a === 'canli' || (a === 'bekliyor' && 'bekle'), ASAMA[a] || a]; },
-    ses: d => { const s = d.s || {}, cal = s.bt?.asama === 'bagli' || !!s.yayin?.link; return [cal || (d.surec && 'bekle'), d.eksik ? 'eksik' : cal ? 'çalıyor' : d.surec ? 'açık' : 'kapalı']; },
-    wake: d => [d.acik && ((d.canli || []).length ? true : 'bekle'), !d.acik ? 'kapalı' : (d.canli || []).length ? `${d.canli.length} aktarım` : 'hazır'],
+    ses: d => { const s = d.s || {}, cal = s.bt?.asama === 'bagli' || !!s.yayin?.link; return [cal || (d.surec && 'bekle'), d.eksik ? t('ayar.d_eksik') : cal ? t('ayar.d_caliyor') : d.surec ? t('ayar.d_acik') : t('ayar.d_kapali')]; },
+    wake: d => [d.acik && ((d.canli || []).length ? true : 'bekle'), !d.acik ? t('ayar.d_kapali') : (d.canli || []).length ? t(d.canli.length === 1 ? 'ayar.d_aktarim_1' : 'ayar.d_aktarim', { n: d.canli.length }) : t('ayar.d_hazir')],
   };
   async function bir_kez() {
     try {
       const g = Helm.api('goz');
       if (typeof durumCiz === 'function') durumCiz(await g.durum());
       const c = g.canli ? await g.canli() : {}, d = typeof durum === 'object' ? durum : {};
-      koy('goz', d.acik && !d.api, !d.acik ? 'kapalı' : d.api ? 'API hatası' : c.yeni ? `${c.yeni} yeni` : 'dinliyor');
+      koy('goz', d.acik && !d.api, !d.acik ? t('ayar.d_kapali') : d.api ? t('ayar.d_api_hatasi') : c.yeni ? t('ayar.d_yeni', { n: c.yeni }) : t('ayar.d_dinliyor'));
     } catch (e) { console.error(e); }
     telefon(Helm.tel); modCiz();
     await Promise.all(Object.entries(DURUM).filter(([m]) => acikMod().includes(m) && Helm.api(m)).map(async ([m, f]) => {
@@ -118,8 +118,8 @@
 
   function kisayol() {
     const l = [...$$('.rd[data-s]')].filter(b => !b.hidden).map(b => b.dataset.s);
-    const s = l.map((a, i) => [Helm.sim(a), AD[a] || 'Ayarlar', a === 'ayarlar' ? ['Ctrl', ','] : ['Ctrl', String(i + 1)]]);
-    if (l.includes('goz')) s.splice(l.indexOf('goz') + 1, 0, [ic('link'), 'Link', ['Ctrl', 'V']], [ic('eye2'), 'Ara', ['Ctrl', 'F']]);
+    const s = l.map((a, i) => [Helm.sim(a), AD[a] || t('kabuk.ayarlar'), a === 'ayarlar' ? ['Ctrl', ','] : ['Ctrl', String(i + 1)]]);
+    if (l.includes('goz')) s.splice(l.indexOf('goz') + 1, 0, [ic('link'), 'Link', ['Ctrl', 'V']], [ic('eye2'), t('ayar.ara'), ['Ctrl', 'F']]);
     $('#a-kisa').style.gridTemplateRows = `repeat(${Math.ceil(s.length / 2)},auto)`;  // iki sütun, yukarıdan aşağı okunur
     $('#a-kisa').innerHTML = s.map(([i, a, t]) => `<div class="ks">${i}${a}<span class="tus">${t.map(x => `<kbd>${x}</kbd>`).join('')}</span></div>`).join('');
   }

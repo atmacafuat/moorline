@@ -29,7 +29,7 @@ struct KumandaEkrani: View {
             }
             .zeminli()
             .navigationTitle(bulucu.taban == nil ? "PC" : (k.durum?.ad ?? esles.kayit?.ad ?? bulucu.ad ?? "PC"))
-            .navigationSubtitle(bulucu.taban == nil ? "Bağlı değil" : (k.gecikme.map { "Wi-Fi · \($0) ms" } ?? "Wi-Fi"))
+            .navigationSubtitle(bulucu.taban == nil ? L("Bağlı değil") : (k.gecikme.map { "Wi-Fi · \($0) ms" } ?? "Wi-Fi"))
             .refreshable {
                 if bulucu.taban == nil {
                     bulucu.yeniden()
@@ -80,7 +80,7 @@ struct KumandaEkrani: View {
     @ViewBuilder private var ana: some View {
         if let o = one { kahraman(o).padding(.top, 10) }
         if !uygulamalar.isEmpty {
-            Etiket(metin: "Aç", sag: "\(acikSayi) açık")
+            Etiket(metin: "Aç", sag: String(localized: "\(acikSayi) açık"))
                 .padding(.horizontal, 4).padding(.top, 18).padding(.bottom, 8)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(uygulamalar) { kutu($0) }
@@ -117,7 +117,7 @@ struct KumandaEkrani: View {
                     .background(T.kartYazi.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(o.ad).font(F.levha).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(o.acik == true ? "Açık · telefondan yaz" : "Telefondan yaz")
+                    Text(o.acik == true ? L("Açık · telefondan yaz") : L("Telefondan yaz"))
                         .font(F.dip)
                         .opacity(0.6)
                 }
@@ -140,7 +140,7 @@ struct KumandaEkrani: View {
         .buttonStyle(Bas(olcek: 0.98))
         .disabled(mesgul)
         .accessibilityLabel(o.ad)
-        .accessibilityValue(o.acik == true ? "Açık" : "")
+        .accessibilityValue(o.acik == true ? L("Açık") : "")
     }
 
     private func kutu(_ e: Eylem) -> some View {
@@ -175,7 +175,7 @@ struct KumandaEkrani: View {
         .buttonStyle(Bas())
         .disabled(mesgul)
         .accessibilityLabel(e.ad)
-        .accessibilityValue(mesgul ? "Açılıyor" : (e.acik == true ? "Açık" : ""))
+        .accessibilityValue(mesgul ? L("Açılıyor") : (e.acik == true ? L("Açık") : ""))
     }
 
     private func sesSatiri(_ s: Ses) -> some View {
@@ -209,7 +209,7 @@ struct KumandaEkrani: View {
             .buttonStyle(.plain)
             .animation(az ? nil : .smooth(duration: 0.25), value: s)
             .accessibilityLabel("Sessiz")
-            .accessibilityValue(s.sessiz ? "Açık" : (s.seviye.map { "Ses \($0)" } ?? ""))
+            .accessibilityValue(s.sessiz ? L("Açık") : (s.seviye.map { String(localized: "Ses \($0)") } ?? ""))
             sesDugme("plus", "+", "Sesi artır")
         }
         .padding(6)
@@ -228,7 +228,7 @@ struct KumandaEkrani: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(Bas(olcek: 0.9))
-        .accessibilityLabel(etiket)
+        .accessibilityLabel(L(etiket))
     }
 
     private func kapsul(_ c: Kumanda.Kapsul) -> some View {

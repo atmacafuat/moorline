@@ -14,9 +14,13 @@ import ctypes, functools, http.server, json, os, re, subprocess, sys, tempfile, 
 from ctypes import wintypes
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dil_yardim import DIL, T, dil_url  # noqa: E402
+
 sys.stdout.reconfigure(encoding="utf-8")
 PC = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="conch-kabul-"))
+OUT = OUT / DIL if len(sys.argv) > 1 else OUT
 OUT.mkdir(parents=True, exist_ok=True)
 TMP = Path(tempfile.mkdtemp(prefix="conch-kabul-tmp-"))
 os.environ["MOORLINE_VERI"] = str(TMP / "veri")
@@ -150,7 +154,7 @@ try:
             hatalar, diger = [], []
             p.on("pageerror", lambda e: (hatalar if re.search(r"ses\.|kabuk\.", e.stack or "") else diger).append(str(e)))
             p.on("console", lambda m: m.type == "error" and (hatalar if re.search(r"ses\.|kabuk\.", m.location.get("url", "")) else diger).append(m.text))
-            p.goto(f"http://127.0.0.1:{PORT}/arayuz.html")
+            p.goto(dil_url(f"http://127.0.0.1:{PORT}/arayuz.html"))
             p.evaluate("dispatchEvent(new Event('pywebviewready'))")
             p.wait_for_selector('.sayfa[data-sayfa="ses"]', timeout=15000)
             p.evaluate("document.fonts.ready")

@@ -9,8 +9,8 @@ struct OdakConnectView: View {
     private var bagli: Bool { streamer.link != .waiting }
 
     private var durum: String {
-        if bagli { return "Bağlanıyor" }
-        return cam.wifi ? "PC bekleniyor" : "Kabloyu tak"
+        if bagli { return L("Bağlanıyor") }
+        return cam.wifi ? L("PC bekleniyor") : L("Kabloyu tak")
     }
 
     /// "Yayın 00:12:03'de kesildi. Kabloyu kontrol edin." → ilk cümle; eylemi durum satırı söyler.
@@ -50,7 +50,7 @@ struct OdakConnectView: View {
                 .tracking(3)
                 .foregroundStyle(OdakTema.text1)
                 .accessibilityLabel("Kod \(cam.code)")
-            Label(cam.ip.isEmpty ? "Wi-Fi yok" : cam.ip, systemImage: "wifi")
+            Label(cam.ip.isEmpty ? L("Wi-Fi yok") : cam.ip, systemImage: "wifi")
                 .font(F.mono(20, .title3, orta: true))
                 .foregroundStyle(OdakTema.text2)
         }
@@ -127,7 +127,7 @@ struct OdakPermissionView: View {
                 .font(.system(size: 56, weight: .thin))
                 .foregroundStyle(OdakTema.text2)
                 .accessibilityHidden(true)
-            Text(denied ? "Kamera izni kapalı" : "Kamera açılamadı")
+            Text(denied ? L("Kamera izni kapalı") : L("Kamera açılamadı"))
                 .font(F.levha)
                 .foregroundStyle(OdakTema.text1)
                 .multilineTextAlignment(.center)
@@ -136,7 +136,7 @@ struct OdakPermissionView: View {
             Button {
                 if denied { openSettings() } else { streamer.retry() }
             } label: {
-                Label(denied ? "Ayarlar" : "Yeniden dene", systemImage: denied ? "gear" : "arrow.clockwise")
+                Label(denied ? L("Ayarlar") : L("Yeniden dene"), systemImage: denied ? "gear" : "arrow.clockwise")
                     .font(F.bolum)
                     .frame(maxWidth: 260, minHeight: 36)
             }

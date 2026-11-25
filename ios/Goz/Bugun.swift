@@ -33,7 +33,7 @@ struct BugunEkrani: View {
             }
             if let k = imzaKalan {
                 Section {
-                    Label(k > 0 ? "İmzayı yenile · \(k) gün" : "İmza süresi doldu", systemImage: "arrow.triangle.2.circlepath")
+                    Label(k > 0 ? String(localized: "İmzayı yenile · \(k) gün") : String(localized: "İmza süresi doldu"), systemImage: "arrow.triangle.2.circlepath")
                         .foregroundStyle(k <= 1 ? T.kirmizi : T.murekkep)   // kırmızı yalnız son gün
                 }
             }
@@ -126,7 +126,7 @@ struct BugunEkrani: View {
 
     private func baslik(_ ad: String, _ sayi: Int?) -> some View {
         HStack(spacing: 6) {
-            Text(ad).font(F.alt)
+            Text(L(ad)).font(F.alt)
             if let sayi { Text("\(sayi)").font(F.sayiAlt) }
             Spacer()
         }
@@ -177,7 +177,7 @@ struct PartiSeridi: View {
                         .minimumScaleFactor(0.6)
                         .contentTransition(.numericText())
                         .foregroundStyle(T.murekkep)
-                    Text(bitti ? "Parti bitti" : !canli ? "Son durum" : (depo.canli?.duraklatildi == true ? "Duraklatıldı" : "İnceleniyor"))
+                    Text(bitti ? L("Parti bitti") : !canli ? L("Son durum") : (depo.canli?.duraklatildi == true ? L("Duraklatıldı") : L("İnceleniyor")))
                         .font(F.alt).foregroundStyle(T.gumus)
                 }
                 Spacer(minLength: 8)
@@ -236,11 +236,11 @@ struct PartiSeridi: View {
             else if bozuk { sekil.strokeBorder(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3])) }
         }
         .accessibilityElement()
-        .accessibilityLabel("\(o.ad ?? "Öğe"), \(Durum.ad(o.durum))")
+        .accessibilityLabel("\(o.ad ?? L("Öğe")), \(Durum.ad(o.durum))")
     }
 
     private func sure(_ sn: Double) -> String {
-        sn < 60 ? "~\(Int(sn)) sn" : "~\(Int((sn / 60).rounded(.up))) dk"
+        sn < 60 ? String(localized: "~\(Int(sn)) sn") : String(localized: "~\(Int((sn / 60).rounded(.up))) dk")
     }
 }
 
@@ -283,9 +283,9 @@ struct Satir: View {
 
     private var erisim: String {
         if gitti { return "\(baslik), \(asama.ad)" }
-        let s = "\(baslik), \(gidiyor ? "gönderiliyor" : "bekliyor")"
+        let s = "\(baslik), \(gidiyor ? L("gönderiliyor") : L("bekliyor"))"
         guard let k = kesir else { return s }
-        return s + ", yüzde \(Int(k * 100))"
+        return s + String(localized: ", yüzde \(Int(k * 100))")
     }
 
     // Başlık: incelemenin başlığı; yoksa not; yoksa tür + ayırt edici kimlik ("Reel · DQx81kLm").
@@ -303,7 +303,7 @@ struct Satir: View {
                 Serit(durum: a)
                 Group {
                     if let inc { Text("\(inc.ad) · \(inc.saat)") }
-                    else if let hata { Text(hata.sebep ?? "Hata") }
+                    else if let hata { Text(hata.sebep ?? L("Hata")) }
                     else { Text(a.ad) }
                 }
                 .foregroundStyle(a.canli ? T.murekkep : T.gumus)
@@ -348,7 +348,7 @@ struct Satir: View {
 
     private var tur: String {
         if oge.tur == "video" { return "Video" }
-        if oge.tur == "foto" { return "Fotoğraf" }
+        if oge.tur == "foto" { return L("Fotoğraf") }
         let u = (oge.url ?? "").lowercased()
         if u.contains("reel") { return "Reel" }
         if u.contains("shorts") { return "Short" }
@@ -367,16 +367,16 @@ struct Satir: View {
 
     private func yas(_ now: Date) -> String {
         let s = Int(now.timeIntervalSince(oge.tarih))
-        if s < 60 { return "şimdi" }
-        if s < 3600 { return "\(s / 60) dk" }
-        if s < 86400 { return "\(s / 3600) sa" }
-        return "\(s / 86400) g"
+        if s < 60 { return L("şimdi") }
+        if s < 3600 { return String(localized: "\(s / 60) dk") }
+        if s < 86400 { return String(localized: "\(s / 3600) sa") }
+        return String(localized: "\(s / 86400) g")
     }
 
     private var alan: String {
         let h = URL(string: oge.url ?? "")?.host ?? oge.url ?? ""
         let a = h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
-        return a.isEmpty ? "Bağlantı" : a
+        return a.isEmpty ? L("Bağlantı") : a
     }
 
     @ViewBuilder private var kucuk: some View {

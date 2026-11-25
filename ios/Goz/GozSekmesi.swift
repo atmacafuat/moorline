@@ -99,9 +99,9 @@ struct GozEkrani: View {
 
     @ViewBuilder private func bolumEtiketi(_ i: Int) -> some View {
         if yazi.isAccessibilitySize {
-            Image(systemName: Self.simgeler[i]).accessibilityLabel(Self.adlar[i])
+            Image(systemName: Self.simgeler[i]).accessibilityLabel(L(Self.adlar[i]))
         } else {
-            Text(Self.adlar[i]).lineLimit(1).minimumScaleFactor(0.7)
+            Text(L(Self.adlar[i])).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 }
@@ -117,7 +117,7 @@ struct BuyukBaslik: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(ad)
+            Text(L(ad))
                 .font(F.buyuk)
                 .foregroundStyle(T.murekkep)
                 .lineLimit(1).minimumScaleFactor(0.6)

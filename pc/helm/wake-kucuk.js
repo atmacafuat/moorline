@@ -26,10 +26,12 @@ const SAYAC = `<svg class="sayac" viewBox="0 0 32 32"><circle class="yol" cx="16
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const onzUrl = u => /^data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+$/i.test(u || '') ? esc(u) : '';
 const boyut = b => (b = +b || 0) < 1e3 ? `${b} B` : b < 1e6 ? `${(b / 1e3).toFixed(0)} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
-const sure = s => (s = +s || 0) < 60 ? `${Math.max(1, Math.round(s))} sn` : `${Math.floor(s / 60)} dk ${Math.round(s % 60)} sn`;
+const sure = s => (s = +s || 0) < 60 ? t('wk.sn', { n: Math.max(1, Math.round(s)) }) : t('wk.dk_sn', { m: Math.floor(s / 60), s: Math.round(s % 60) });
+const nd = n => t(n === 1 ? 'wk.n_dosya_1' : 'wk.n_dosya', { n });
 const uz = ad => (ad.split('.').pop() || '').toLowerCase();
 const turIk = o => o.klasor ? 'klasor' : /^(heic|heif|jpe?g|png|gif|webp|dng|tiff?|bmp)$/.test(uz(o.ad)) ? 'foto' : /^(mp4|mov|m4v|mkv|webm|avi)$/.test(uz(o.ad)) ? 'oynat' : 'belge';
 const $ = s => document.querySelector(s);
+const LOK = window.dil === 'en' ? 'en' : 'tr';
 const q = new URLSearchParams(location.search), KIP = q.get('kip') || 'gonder';
 const tema = () => { const t = q.get('tema') || 'sistem'; document.documentElement.dataset.tema = t === 'acik' || t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches ? 'acik' : 'koyu'; };
 tema(); matchMedia('(prefers-color-scheme: light)').addEventListener('change', tema);
@@ -64,13 +66,13 @@ function ilerle() {
 const toplam = () => `<div class="toplam"><span>${D.ogeler.filter(o => o.durum === 'tamam').length} / ${D.ogeler.length}</span><span>${boyut(Math.min(D.biten, D.toplam))} / ${boyut(D.toplam)}</span></div>`;
 const sonuc = (iyi, s1, s2, yan = false) => `<div class="sonuc${yan ? ' yan' : ''}"><div class="rozet${iyi ? '' : ' hata'}">${iyi ? wk('', 's w firla') + `<span class="tk">${sv('tik')}</span>` : sv(s1 === 'Yer yok' ? 'disk' : 'kopuk')}</div><div><div class="s1">${esc(s1)}</div><div class="s2">${esc(s2)}</div></div></div>`;
 function klasorKutu() {
-  const t = D.turler.join(' · ');
-  return `<div class="klasor"><div class="k-sat"><span class="ki">${sv('klasor')}</span><button class="kyol" data-a="menu" title="${esc(D.klasor)}">${esc(D.klasor_kisa)}</button><button class="hapd kucuk" data-a="baska">Başka klasör…</button></div>
-    <div class="k-sat"><span class="ki">${sv('sabitle')}</span><span class="kyol yazi">Bu türü hep buraya kaydet</span>${t ? `<span class="tur">${esc(t)}</span>` : ''}<button class="anh${D.kural ? ' on' : ''}" role="switch" aria-checked="${esc(!!D.kural)}" data-a="kural" aria-label="Bu türü hep buraya kaydet"${t ? '' : ' disabled'}></button></div></div>`;
+  const tu = D.turler.join(' · ');
+  return `<div class="klasor"><div class="k-sat"><span class="ki">${sv('klasor')}</span><button class="kyol" data-a="menu" title="${esc(D.klasor)}">${esc(D.klasor_kisa)}</button><button class="hapd kucuk" data-a="baska">${t('wk.baska_klasor')}</button></div>
+    <div class="k-sat"><span class="ki">${sv('sabitle')}</span><span class="kyol yazi">${t('wk.hep_buraya')}</span>${tu ? `<span class="tur">${esc(tu)}</span>` : ''}<button class="anh${D.kural ? ' on' : ''}" role="switch" aria-checked="${esc(!!D.kural)}" data-a="kural" aria-label="${t('wk.hep_buraya')}"${tu ? '' : ' disabled'}></button></div></div>`;
 }
 function menuCiz() {
   if (!menu) return '';
-  return `<div class="perde" data-a="menukapat"></div><div class="menu">${D.secenek.map(s => `<button class="mi${s.yol === D.klasor ? ' on' : ''}" data-yol="${esc(s.yol)}">${sv('klasor')}<span>${esc(s.ad)}</span>${s.yol === D.klasor ? `<span class="tik" style="flex:none">${sv('tik')}</span>` : ''}</button>`).join('')}<div class="ay"></div><button class="mi yeni" data-a="baska">${sv('arti')}Başka klasör…</button></div>`;
+  return `<div class="perde" data-a="menukapat"></div><div class="menu">${D.secenek.map(s => `<button class="mi${s.yol === D.klasor ? ' on' : ''}" data-yol="${esc(s.yol)}">${sv('klasor')}<span>${esc(s.ad)}</span>${s.yol === D.klasor ? `<span class="tik" style="flex:none">${sv('tik')}</span>` : ''}</button>`).join('')}<div class="ay"></div><button class="mi yeni" data-a="baska">${sv('arti')}${t('wk.baska_klasor')}</button></div>`;
 }
 
 // ---- Gönder (iki sütun) ----
@@ -84,14 +86,14 @@ function solCiz(l, n) {
   if (n === 1) return buyukK(l[0]) + `<div class="sad" title="${esc(l[0].ad)}">${esc(l[0].ad)}</div><div class="sboy">${boyut(l[0].boy)}</div>`;
   const ust = l.slice(0, 3).reverse();  // ilk dosya en üstte
   const kl = D.hal === 'hazir' ? `<div class="kliste">${l.slice(0, 4).map(o => `<div><span>${esc(o.ad)}</span><span>${boyut(o.boy)}</span></div>`).join('')}${n > 4 ? `<div><span style="color:var(--gumus)">+${n - 4}</span></div>` : ''}</div>` : '';
-  return `<div class="yigin">${ust.map(buyukK).join('')}</div><div class="sad">${n} dosya · ${boyut(D.toplam)}</div>` + kl;
+  return `<div class="yigin">${ust.map(buyukK).join('')}</div><div class="sad">${nd(n)} · ${boyut(D.toplam)}</div>` + kl;
 }
-const suzulmus = () => { const a = ($('#ara')?.value || '').trim().toLocaleLowerCase('tr'); return D.cihazlar.filter(c => !a || c.ad.toLocaleLowerCase('tr').includes(a)); };
+const suzulmus = () => { const a = ($('#ara')?.value || '').trim().toLocaleLowerCase(LOK); return D.cihazlar.filter(c => !a || c.ad.toLocaleLowerCase(LOK).includes(a)); };
 function alicilarCiz() {
   const l = suzulmus();
-  if (!D.cihazlar.length) return `<div class="yok">Eşleşmiş cihaz yok</div>`;
-  if (!l.length) return `<div class="yok">Eşleşen yok</div>`;
-  return l.map((c, i) => `<button class="ali${c.cevrim ? '' : ' uzak'}${i === 0 && $('#ara')?.value ? ' ilk' : ''}" data-cihaz="${esc(c.id)}"><span class="daire">${cihazIk(c)}</span><span><div class="ca">${esc(c.ad)}</div><div class="cb">${c.cevrim ? 'çevrimiçi' : 'uygulama kapalı'}</div></span><i class="nokta"></i></button>`).join('');
+  if (!D.cihazlar.length) return `<div class="yok">${t('wk.cihaz_yok')}</div>`;
+  if (!l.length) return `<div class="yok">${t('wk.eslesen_yok')}</div>`;
+  return l.map((c, i) => `<button class="ali${c.cevrim ? '' : ' uzak'}${i === 0 && $('#ara')?.value ? ' ilk' : ''}" data-cihaz="${esc(c.id)}"><span class="daire">${cihazIk(c)}</span><span><div class="ca">${esc(c.ad)}</div><div class="cb">${c.cevrim ? t('wk.cevrimici') : t('wk.uygulama_kapali')}</div></span><i class="nokta"></i></button>`).join('');
 }
 let imzaSol = '', imzaSag = '';
 function cizGonder(l, n, kapat) {
@@ -104,7 +106,7 @@ function cizGonder(l, n, kapat) {
   if (D.hal === 'hazir') {
     if (!$('#ara')) {
       imzaSag = '';
-      $('#sagk').innerHTML = `<label class="kime"><b>Kime:</b><input id="ara" autocomplete="off" spellcheck="false" placeholder="Cihaz adı"></label><div class="alicilar" id="alicilar"></div>`;
+      $('#sagk').innerHTML = `<label class="kime"><b>${t('wk.kime')}</b><input id="ara" autocomplete="off" spellcheck="false" placeholder="${t('wk.cihaz_adi')}"></label><div class="alicilar" id="alicilar"></div>`;
       $('#ara').addEventListener('input', () => { imzaSag = ''; ciz(); });
       $('#ara').addEventListener('keydown', e => { if (e.key === 'Enter') { const c = suzulmus()[0]; if (c) yap('gonder', c.id); } });
       setTimeout(() => $('#ara')?.focus(), 30);
@@ -115,11 +117,11 @@ function cizGonder(l, n, kapat) {
   }
   const kime = `<div class="kime-sabit"><span class="daire">${cihazIk(a)}</span><b>${esc(ad)}</b></div>`;
   let s;
-  if (D.hal === 'aktarim') s = kime + ilerle() + liste(l) + toplam() + `<div class="dugmeler"><button class="hapd" data-a="vazgec">Vazgeç</button></div>`;
-  else if (D.hal === 'bitti') s = sonuc(true, 'Gitti', `${n} dosya · ${ad} · ${sure(D.sure)}`) + liste(l) + `<div class="dugmeler"><button class="hapd koyu" data-a="kapat">Kapat</button></div>`;
+  if (D.hal === 'aktarim') s = kime + ilerle() + liste(l) + toplam() + `<div class="dugmeler"><button class="hapd" data-a="vazgec">${t('wk.vazgec')}</button></div>`;
+  else if (D.hal === 'bitti') s = sonuc(true, t('wk.gitti'), `${nd(n)} · ${ad} · ${sure(D.sure)}`) + liste(l) + `<div class="dugmeler"><button class="hapd koyu" data-a="kapat">${t('wk.kapat')}</button></div>`;
   else {
     const h = l.find(o => o.durum === 'hata');
-    s = sonuc(false, h?.neden || 'Gitmedi', ad) + liste(l) + `<div class="dugmeler"><button class="hapd" data-a="kapat">Kapat</button><button class="hapd kir" data-a="yeniden">${sv('yenile')}Yeniden dene</button></div>`;
+    s = sonuc(false, (h?.neden === 'Yer yok' ? t('ortak.yer_yok') : h?.neden) || t('wk.gitmedi'), ad) + liste(l) + `<div class="dugmeler"><button class="hapd" data-a="kapat">${t('wk.kapat')}</button><button class="hapd kir" data-a="yeniden">${sv('yenile')}${t('wk.yeniden_dene')}</button></div>`;
   }
   if (s !== imzaSag) { imzaSag = s; $('#sagk').innerHTML = s; }
 }
@@ -130,22 +132,22 @@ function ciz() {
   if (!n && D.hal !== 'hazir') { if (!kapanis) kapanis = setTimeout(() => api()?.kapat(), 300); return; }
   document.documentElement.classList.toggle('hap', !!D.pil);
   let bas, ic, alt;
-  const kapat = `<button class="kpt" data-a="${KIP === 'al' && D.hal === 'aktarim' ? 'kucul' : 'kapat'}" aria-label="${KIP === 'al' && D.hal === 'aktarim' ? 'Küçült' : 'Kapat'}">${SAYAC}${sv(KIP === 'al' && D.hal === 'aktarim' && !sayac ? 'asagi' : 'carpi')}</button>`;
-  const ozet = `${n} dosya · ${boyut(D.toplam)}`;
+  const kapat = `<button class="kpt" data-a="${KIP === 'al' && D.hal === 'aktarim' ? 'kucul' : 'kapat'}" aria-label="${KIP === 'al' && D.hal === 'aktarim' ? t('wk.kucult') : t('wk.kapat')}">${SAYAC}${sv(KIP === 'al' && D.hal === 'aktarim' && !sayac ? 'asagi' : 'carpi')}</button>`;
+  const ozet = `${nd(n)} · ${boyut(D.toplam)}`;
   if (KIP === 'gonder') {
     cizGonder(l, n, kapat);
   } else {
     bas = `<span style="color:var(--kir)">${sv('telefon')}</span><span class="ad">${esc(cihaz?.ad || 'iPhone')}</span><span class="alt mono">${D.hal === 'aktarim' ? ozet : ''}</span>${kapat}`;
     if (D.hal === 'aktarim') {
       ic = ilerle() + liste(l) + klasorKutu();
-      alt = `<button class="hapd" data-a="vazgec">Vazgeç</button>`;
+      alt = `<button class="hapd" data-a="vazgec">${t('wk.vazgec')}</button>`;
     } else if (D.hal === 'bitti') {
-      ic = sonuc(true, 'Geldi', `${n} dosya · ${boyut(D.toplam)}`, true) + liste(l) + klasorKutu();
-      alt = `<button class="hapd koyu" data-a="dosya">${sv('dosya')}Dosyayı aç</button><button class="hapd" data-a="klasorac">${sv('klasor')}Klasörü aç</button><button class="hapd dar" data-a="kapat">Kapat</button>`;
+      ic = sonuc(true, t('wk.geldi'), `${nd(n)} · ${boyut(D.toplam)}`, true) + liste(l) + klasorKutu();
+      alt = `<button class="hapd koyu" data-a="dosya">${sv('dosya')}${t('wk.dosyayi_ac')}</button><button class="hapd" data-a="klasorac">${sv('klasor')}${t('wk.klasoru_ac')}</button><button class="hapd dar" data-a="kapat">${t('wk.kapat')}</button>`;
     } else {
       const h = l.find(o => o.durum === 'hata');
-      ic = sonuc(false, h?.neden || 'Gelmedi', D.klasor_kisa) + liste(l);
-      alt = h?.neden === 'Yer yok' ? `<button class="hapd" data-a="baska">${sv('klasor')}Başka klasör…</button><button class="hapd" data-a="kapat">Kapat</button>` : `<button class="hapd koyu" data-a="kapat">Kapat</button>`;
+      ic = sonuc(false, (h?.neden === 'Yer yok' ? t('ortak.yer_yok') : h?.neden) || t('wk.gelmedi'), D.klasor_kisa) + liste(l);
+      alt = h?.neden === 'Yer yok' ? `<button class="hapd" data-a="baska">${sv('klasor')}${t('wk.baska_klasor')}</button><button class="hapd" data-a="kapat">${t('wk.kapat')}</button>` : `<button class="hapd koyu" data-a="kapat">${t('wk.kapat')}</button>`;
     }
   }
   // aynı içerik yeniden kurulmasın (fırlama bir kez oynasın, hover bozulmasın)
@@ -161,7 +163,7 @@ function ciz() {
     }
   }
   const c = l.find(o => o.durum === 'iniyor' || o.durum === 'gidiyor') || l[l.length - 1];
-  $('#pil').innerHTML = `<span class="pi">${wk('', 's')}</span><div class="metin"><div class="m1">${esc(c?.ad || '')}</div><div class="m2">${n} dosya · ${Math.floor(Math.min(1, D.biten / Math.max(1, D.toplam)) * 100)}%</div></div>${D.hal === 'aktarim' ? halka(D.biten / Math.max(1, D.toplam)) : `<span class="sag ok">${sv(D.hal === 'hata' ? 'unlem' : 'tik')}</span>`}`;
+  $('#pil').innerHTML = `<span class="pi">${wk('', 's')}</span><div class="metin"><div class="m1">${esc(c?.ad || '')}</div><div class="m2">${nd(n)} · ${Math.floor(Math.min(1, D.biten / Math.max(1, D.toplam)) * 100)}%</div></div>${D.hal === 'aktarim' ? halka(D.biten / Math.max(1, D.toplam)) : `<span class="sag ok">${sv(D.hal === 'hata' ? 'unlem' : 'tik')}</span>`}`;
   if (sayac && D.hal === 'hata') sayac = null;  // hata kendiliğinden kaybolmaz
   sayacCiz();
   // hapta iş bitti: biraz durur, kaybolur; hata olursa pencere geri büyür

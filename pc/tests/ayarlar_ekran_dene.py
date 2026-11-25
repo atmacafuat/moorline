@@ -8,9 +8,12 @@ PC → telefon bildirimi varsayılan kapalı, tür anahtarı saklanır, modül s
 import functools, http.server, sys, threading, time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dil_yardim import DIL, T, dil_url  # noqa: E402
+
 sys.stdout.reconfigure(encoding="utf-8")
 PC = Path(__file__).resolve().parents[1]
-OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else PC / "tests" / "ayarlar_ekran"
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else PC / "tests" / "ayarlar_ekran" / DIL
 PORT = 8829
 SONUC = []
 TEL = {"var": True}
@@ -86,7 +89,7 @@ SATIRLAR = """(sel) => [...document.querySelectorAll(sel)].filter(r => r.getClie
   simge: !!r.querySelector('.ikon svg'),
   durum: !!(r.querySelector('.m2:not(:empty)') || r.querySelector('.anh') || r.querySelector('.dur[data-d]:not([data-d=""])') || r.querySelector('.dur'))
 }))"""
-GRUPLAR = ["Cihazlar", "Modüller", "Bildirimler", "Sen", "Veri ve yedek", "Hakkında"]
+GRUPLAR = [T(x) for x in ("Cihazlar", "Modüller", "Bildirimler", "Sen", "Veri ve yedek", "Hakkında")]
 
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -101,7 +104,7 @@ def ac(tar, tema, w, h):
     hatalar = []
     p.on("pageerror", lambda e: hatalar.append(str(e) + " " + (e.stack or "")[:300]))
     p.on("console", lambda m: m.type == "error" and hatalar.append(m.text))
-    p.goto(f"http://127.0.0.1:{PORT}/arayuz.html")
+    p.goto(dil_url(f"http://127.0.0.1:{PORT}/arayuz.html"))
     p.evaluate("dispatchEvent(new Event('pywebviewready'))")
     p.evaluate("document.fonts.ready")
     p.wait_for_function("Helm.etkin==='ayarlar' && document.querySelectorAll('#a-mod .a-m').length", timeout=8000)
@@ -127,7 +130,7 @@ with sync_playwright() as pw:
         bak(f"Sen/Veri/Hakkında: her satırda simge ({t})", r and all(x["simge"] for x in r))
         bak(f"6 modül satırı ({t})", p.evaluate("[...document.querySelectorAll('#a-mod .a-m')].map(b=>b.dataset.m).join()") == "goz,ses,wake,ekran,kamera,kumanda")
         mod = p.evaluate("Object.fromEntries([...document.querySelectorAll('#a-mod .a-m')].map(b=>[b.dataset.m,b.querySelector('[data-d]').textContent]))")
-        bak(f"modül durumları gerçek ({t})", mod.get("goz") == "2 yeni" and mod.get("ses") == "çalıyor" and mod.get("ekran") == "kapalı" and "dinliyor" in mod.get("kumanda", ""), mod)
+        bak(f"modül durumları gerçek ({t})", mod.get("goz") == T("2 yeni") and mod.get("ses") == T("çalıyor") and mod.get("ekran") == T("kapalı") and T("dinliyor") in mod.get("kumanda", ""), mod)
         bak(f"telefon satırı bağlı ({t})", p.evaluate("document.querySelector('#a-cihaz').dataset.d") == "bagli" and "iPhone" in p.inner_text("#a-cihaz"))
         bak(f"telefon satırı ilk ekranda ({t})", p.evaluate("document.querySelector('#a-cihaz').getBoundingClientRect().bottom") < 300)
         bak(f"telefon → PC açık ({t})", p.get_attribute("#a-bil .anh[data-y=tel_pc]:not([data-t])", "aria-checked") == "true")
@@ -149,7 +152,7 @@ with sync_playwright() as pw:
     TEL["var"] = False
     ctx, p, hatalar = ac(tar, "dark", 600, 1000)
     p.click("[data-i=sonra]"); p.wait_for_timeout(500)
-    bak("dar: telefon yok → 'Telefonu bağla' ilk satır", p.inner_text("#a-tel") == "Telefonu bağla"
+    bak("dar: telefon yok → 'Telefonu bağla' ilk satır", p.inner_text("#a-tel") == ("Connect phone" if DIL == "en" else "Telefonu bağla")  # T() belirsiz: cihaz.* ve ayar.* iki farklı İngilizce
         and p.evaluate("document.querySelector('#a-cihaz').getBoundingClientRect().top < document.querySelector('#a-sen').getBoundingClientRect().top"))
     bak("dar: tek sütun", p.evaluate("getComputedStyle(document.querySelector('.a-iki')).gridTemplateColumns.split(' ').length") == 1)
     bak("dar: yatay taşma yok", p.evaluate("[...document.querySelectorAll('.sayfa[data-sayfa=ayarlar] .satir')].every(r=>r.scrollWidth<=r.clientWidth+1) && document.querySelector('.sayfa[data-sayfa=ayarlar] .govde').scrollWidth<=document.querySelector('.sayfa[data-sayfa=ayarlar] .govde').clientWidth+1"))

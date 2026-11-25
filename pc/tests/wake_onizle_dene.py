@@ -9,9 +9,13 @@ Sil geçici klasörde gerçek çalışır ama çöp kutusu yerine düz silme. Ge
 import functools, http.server, json, os, shutil, sys, tempfile, threading, time, types, urllib.error, urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dil_yardim import DIL, T, dil_url  # noqa: E402
+
 sys.stdout.reconfigure(encoding="utf-8")
 GOZ = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else GOZ / "tasarim" / "helm" / "ekran" / "wake-onizle"
+OUT = OUT / DIL
 TMP = Path(tempfile.mkdtemp(prefix="wake-onizle-"))
 K = TMP / "Wake"
 K.mkdir(parents=True)
@@ -124,7 +128,7 @@ try:
             p = ctx.new_page()
             hatalar = []
             p.on("pageerror", lambda e: hatalar.append(str(e)) if "wake" in (e.stack or "") else None)  # Göz sayfası sahte köprüde boş veri alır: sayılmaz
-            p.goto("http://127.0.0.1:8808/arayuz.html")
+            p.goto(dil_url("http://127.0.0.1:8808/arayuz.html"))
             p.evaluate("dispatchEvent(new Event('pywebviewready'))")
             p.wait_for_selector('[data-onz]', timeout=15000)
             p.wait_for_timeout(1200)
@@ -164,11 +168,11 @@ try:
                 and p.locator('.w-onz [data-o="sil"]').count() == 0)
             p.keyboard.press("Escape"); p.wait_for_selector(".w-ort", state="detached")
             p.click('[data-onz][data-id="a00000000002"] .metin'); p.wait_for_selector(".w-onz")
-            bak("giden kaynak yok: Bulunamadı", p.get_attribute(".w-onz", "data-tur") == "yok" and "Bulunamadı" in p.inner_text(".w-og"))
+            bak("giden kaynak yok: Bulunamadı", p.get_attribute(".w-onz", "data-tur") == "yok" and T("Bulunamadı") in p.inner_text(".w-og"))
             p.keyboard.press("Escape"); p.wait_for_selector(".w-ort", state="detached")
             p.click('[data-onz][data-id="a00000000001"] .metin', button="right"); p.wait_for_selector(".w-sm"); p.wait_for_timeout(250)
             p.screenshot(path=str(OUT / f"wake-giden-sagtik-{t}.png"))
-            bak("giden sağ tık: Listeden kaldır", "Listeden kaldır" in p.inner_text(".w-sm") and "Sil" not in p.inner_text(".w-sm").split())
+            bak("giden sağ tık: Listeden kaldır", T("Listeden kaldır") in p.inner_text(".w-sm") and T("Sil") not in p.inner_text(".w-sm").split())
             if t == "acik":  # son tur: kaldırma kalıcı
                 p.click('.w-sm [data-o="kaldir"]'); p.wait_for_timeout(700)
                 bak("Listeden kaldır: satır gitti, kaynak duruyor", p.locator('[data-id="a00000000001"]').count() == 0 and (KAY / "tasarim-v2.png").exists())
@@ -181,7 +185,7 @@ try:
                     p.click(f'.w-onz [data-o="{o}"]')
                 p.wait_for_timeout(300)
                 bak("önizleme Aç/Klasörde göster/Kopyala doğru id ile", [c[:2] for c in CAGRI[-3:]] == [("ac", "000000000000"), ("goster", "000000000000"), ("kopyala", "000000000000")], CAGRI[-3:])
-                bak("Kopyala geri bildirimi", p.inner_text('.w-onz [data-o="kopyala"]') == "Kopyalandı")
+                bak("Kopyala geri bildirimi", p.inner_text('.w-onz [data-o="kopyala"]') == T("Kopyalandı"))
                 p.keyboard.press("Escape"); p.wait_for_selector(".w-ort", state="detached")
             # sağ tık menüsü
             p.click('[data-onz][data-id="000000000000"] .metin', button="right")
@@ -199,7 +203,7 @@ try:
                 p.click('[data-onz][data-id="000000000003"] .metin'); p.wait_for_selector(".w-onz")
                 p.click('.w-onz [data-o="sil"]'); p.wait_for_timeout(250)
                 p.screenshot(path=str(OUT / f"wake-onizle-sil-onay-{t}.png"))
-                bak("Sil önce onay ister", "Evet" in p.inner_text('.w-onz [data-o="sil"]') and (K / "notlar.txt").exists())
+                bak("Sil önce onay ister", T("Evet") in p.inner_text('.w-onz [data-o="sil"]') and (K / "notlar.txt").exists())
                 p.click('.w-onz [data-o="sil"]'); p.wait_for_selector(".w-ort", state="detached")
                 p.wait_for_timeout(600)
                 bak("Sil: dosya ve satır gitti", not (K / "notlar.txt").exists() and p.locator('[data-id="000000000003"]').count() == 0)

@@ -215,7 +215,7 @@ fn kur() -> io::Result<()> {
             i += 1;
         }
         let alt = format!(r"{p}\shell\zsec");
-        yaz(&alt, "MUIVerb", "Alıcı seç…")?;
+        yaz(&alt, "MUIVerb", crate::kabuk::m("Alıcı seç…", "Choose recipient…"))?;
         yaz(&alt, "MultiSelectModel", "Player")?;
         dword(&alt, "CommandFlags", if i > 0 { 0x20 } else { 0 })?;
         yaz(

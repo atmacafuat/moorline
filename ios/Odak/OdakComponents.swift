@@ -71,7 +71,7 @@ struct OdakCamDugme: View {
         }
         .buttonStyle(.plain)
         .glassEffect(cam, in: .circle)
-        .accessibilityLabel(label)
+        .accessibilityLabel(L(label))
         .accessibilityAddTraits(active ? AccessibilityTraits.isSelected : AccessibilityTraits())
     }
 }
@@ -89,7 +89,7 @@ struct OdakSecimDugmesi: View {
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
+            Label(L(title), systemImage: icon)
                 .font(F.bolum)
                 .foregroundStyle(on ? Color.black : OdakTema.text1)
                 .padding(.horizontal, 22)
@@ -117,7 +117,7 @@ struct OdakLensSecici: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .accessibilityLabel(L(label))
         .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
     }
 
@@ -144,9 +144,9 @@ struct OdakDurumKapsulu: View {
     private var a11y: String {
         switch link {
         case .streaming:
-            return "Yayında, \(cam.wifi ? "Wi-Fi, " : "")\(cam.h)p \(cam.fps) kare, \(OdakBicim.mbps(cam.bitrate)) megabit, \(OdakBicim.thermalWord(cam.thermal))"
-        case .pcConnected: return "PC bağlı"
-        case .waiting: return "Önizleme"
+            return L("Yayında") + ", \(cam.wifi ? "Wi-Fi, " : "")\(cam.h)p \(cam.fps) " + L("kare") + ", \(OdakBicim.mbps(cam.bitrate)) " + L("megabit") + ", \(OdakBicim.thermalWord(cam.thermal))"
+        case .pcConnected: return L("PC bağlı")
+        case .waiting: return L("Önizleme")
         }
     }
 
@@ -167,7 +167,7 @@ struct OdakDurumKapsulu: View {
                     .foregroundStyle(odakThermalColor(cam.thermal))
             } else {
                 Circle().fill(OdakTema.text3).frame(width: 8, height: 8)
-                Text(link == .pcConnected ? "PC bağlı" : "Önizleme")
+                Text(link == .pcConnected ? L("PC bağlı") : L("Önizleme"))
             }
         }
         .font(F.mono(12, .footnote, orta: true))
@@ -192,9 +192,9 @@ struct OdakUyari: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: icon).foregroundStyle(OdakTema.warn)
-            Text(text).foregroundStyle(OdakTema.text1).lineLimit(1)
+            Text(L(text)).foregroundStyle(OdakTema.text1).lineLimit(1)
             if let e = eylem {
-                Button(e, action: yap)
+                Button(L(e), action: yap)
                     .buttonStyle(.glassProminent)
                     .tint(OdakTema.accent)
                     .controlSize(.small)
@@ -325,6 +325,6 @@ struct OdakBaglantiCizimi: View {
                 .foregroundStyle(ton)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(bagli ? "Telefon bilgisayara bağlandı" : (wifi ? "Telefon Wi-Fi ile bilgisayarı bekliyor" : "Telefon kabloyla bilgisayarı bekliyor"))
+        .accessibilityLabel(bagli ? L("Telefon bilgisayara bağlandı") : (wifi ? L("Telefon Wi-Fi ile bilgisayarı bekliyor") : L("Telefon kabloyla bilgisayarı bekliyor")))
     }
 }

@@ -134,7 +134,7 @@ struct Bos: View {
     let ad: String
     var body: some View {
         ContentUnavailableView {
-            Label(ad, systemImage: simge).font(F.baslik)
+            Label(L(ad), systemImage: simge).font(F.baslik)
         }
         .foregroundStyle(T.gumus)
     }
@@ -143,9 +143,9 @@ struct Bos: View {
 // PC yokken önbellekten: "son 14:32"; bağlıyken PC adı.
 extension Depo {
     var altBaslik: String {
-        if taban != nil { return pcAd ?? "Bağlı" }
-        if let s = son { return "PC yok · son \(s.formatted(.dateTime.hour().minute()))" }
-        return "PC yok"
+        if taban != nil { return pcAd ?? L("Bağlı") }
+        if let s = son { return String(localized: "PC yok · son \(s.formatted(.dateTime.hour().minute()))") }
+        return L("PC yok")
     }
 }
 
@@ -171,7 +171,7 @@ struct Etiket: View {
     var sag: String? = nil
     var body: some View {
         HStack {
-            Text(metin).font(F.bolum).foregroundStyle(T.murekkep)
+            Text(L(metin)).font(F.bolum).foregroundStyle(T.murekkep)
             Spacer()
             if let sag { Text(sag).font(F.kod).foregroundStyle(T.gumus) }
         }

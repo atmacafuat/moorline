@@ -90,15 +90,15 @@
           <div class="km-pk">
             <div class="km-kb">${KUMANDA_B}</div>
             <div class="km-bd">
-              <div class="km-gec"><b class="km-n" data-k="uy"></b><span class="it">/dk</span></div>
+              <div class="km-gec"><b class="km-n" data-k="uy"></b><span class="it">${t('kumanda.dk')}</span></div>
               <div class="km-pkad mono"></div>
             </div>
             <div class="km-sp" aria-hidden="true"><svg class="km-spark" viewBox="0 0 300 96" preserveAspectRatio="none"></svg><i class="km-uc"></i></div>
           </div>
-          <div class="km-alt km-alta">${KARE('cpu', 'CPU')}${KARE('ram', 'Bellek')}${KARE('ms', 'Yanıt')}${KARE('son', 'Son istek')}${KARE('cih', 'Cihaz')}${KARE('acik', 'Açık')}</div>
+          <div class="km-alt km-alta">${KARE('cpu', 'CPU')}${KARE('ram', t('kumanda.bellek'))}${KARE('ms', t('kumanda.yanit'))}${KARE('son', t('kumanda.son_istek'))}${KARE('cih', t('kumanda.cihaz'))}${KARE('acik', t('kumanda.acik'))}</div>
         </section>
         <section class="kutu km-hal km-s4" aria-live="polite" data-g>
-          <div class="kb">Eşleşme <div class="sagda"><button class="hapd kir" id="km-esle" disabled><span>Eşleştir</span></button></div></div>
+          <div class="kb">${t('kumanda.esleme')} <div class="sagda"><button class="hapd kir" id="km-esle" disabled><span>${t('kumanda.esle')}</span></button></div></div>
           <div class="km-kod">
             <div class="km-rakam"><b></b></div>
             <div class="km-halka"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/><circle class="on" cx="23" cy="23" r="20"/></svg><b class="km-n" data-k="kalan"></b></div>
@@ -107,32 +107,32 @@
           <div class="km-cl km-alta"></div>
         </section>
         <section class="kutu km-kk km-s4 km-ses" data-g>
-          <div class="kb">Ses <button class="km-sus" aria-label="Sessiz" aria-pressed="false">${ic(SES, 's1')}${ic(SESSIZ, 's2')}</button><span class="sagda km-buyuk"><b class="km-n" data-k="ses"></b></span></div>
-          <div class="km-kayd km-alta" data-k="ses" role="slider" tabindex="0" aria-label="Ses" aria-valuemin="0" aria-valuemax="100"><i class="kd"></i>${ic(SES, 'ki')}</div>
+          <div class="kb">${t('kumanda.ses')} <button class="km-sus" aria-label="${t('kumanda.sessiz')}" aria-pressed="false">${ic(SES, 's1')}${ic(SESSIZ, 's2')}</button><span class="sagda km-buyuk"><b class="km-n" data-k="ses"></b></span></div>
+          <div class="km-kayd km-alta" data-k="ses" role="slider" tabindex="0" aria-label="${t('kumanda.ses')}" aria-valuemin="0" aria-valuemax="100"><i class="kd"></i>${ic(SES, 'ki')}</div>
         </section>
         <section class="kutu km-kk km-s4 km-isik" data-g>
-          <div class="kb">Parlaklık <span class="sagda km-buyuk"><b class="km-n" data-k="isik"></b></span></div>
-          <div class="km-kayd km-alta" data-k="isik" role="slider" tabindex="0" aria-label="Parlaklık" aria-valuemin="0" aria-valuemax="100"><i class="kd"></i>${ic(GUNES, 'ki')}</div>
+          <div class="kb">${t('kumanda.parlaklik')} <span class="sagda km-buyuk"><b class="km-n" data-k="isik"></b></span></div>
+          <div class="km-kayd km-alta" data-k="isik" role="slider" tabindex="0" aria-label="${t('kumanda.parlaklik')}" aria-valuemin="0" aria-valuemax="100"><i class="kd"></i>${ic(GUNES, 'ki')}</div>
         </section>
         <section class="kutu km-s4 km-md" data-g>
-          <div class="km-mdu"><span class="km-kap">${ic(MUZIK)}</span><div class="km-mdy"><b class="km-pa">Medya</b><span class="km-sa"></span></div></div>
+          <div class="km-mdu"><span class="km-kap">${ic(MUZIK)}</span><div class="km-mdy"><b class="km-pa">${t('kumanda.medya')}</b><span class="km-sa"></span></div></div>
           <div class="km-kon km-alta">
-            <button data-m="geri" aria-label="Önceki">${ic(ONCEKI)}</button>
-            <button data-m="oynat" class="oyn" aria-label="Oynat / duraklat">${ic(OYNAT)}</button>
-            <button data-m="ileri" aria-label="Sonraki">${ic(SONRAKI)}</button>
+            <button data-m="geri" aria-label="${t('kumanda.onceki')}">${ic(ONCEKI)}</button>
+            <button data-m="oynat" class="oyn" aria-label="${t('kumanda.oynat_duraklat')}">${ic(OYNAT)}</button>
+            <button data-m="ileri" aria-label="${t('kumanda.sonraki')}">${ic(SONRAKI)}</button>
           </div>
         </section>
         <section class="kutu km-gk km-s4" data-g>
-          <div class="kb">Güç</div>
+          <div class="kb">${t('kumanda.guc')}</div>
           <div class="km-guc"></div>
         </section>
         <section class="kutu km-ey km-s8" data-g>
-          <div class="kb">Uygulamalar <span class="mono" id="km-esay"></span><div class="sagda"><span class="km-olcu mono" id="km-bayt"></span></div></div>
+          <div class="kb">${t('kumanda.uygulamalar')} <span class="mono" id="km-esay"></span><div class="sagda"><span class="km-olcu mono" id="km-bayt"></span></div></div>
           <div class="km-izg km-alta" role="list"></div>
           <div class="km-hata" hidden></div>
         </section>
         <details class="kutu km-kyt km-s12" data-g>
-          <summary class="kb">Kayıt ${ic(OK, 'ok')}</summary>
+          <summary class="kb">${t('kumanda.kayit')} ${ic(OK, 'ok')}</summary>
           <div class="km-kl"></div>
         </details>
       </div>`;
@@ -151,7 +151,7 @@
       const b = e.target.closest('[data-m]');
       if (!b) return;
       b.classList.remove('vur'); void b.offsetWidth; b.classList.add('vur');
-      if (!(await api().medya(b.dataset.m))) window.tost?.('Medya: olmadı', { tur: 'hata' });
+      if (!(await api().medya(b.dataset.m))) window.tost?.(t('kumanda.medya_olmadi'), { tur: 'hata' });
       setTimeout(medyaYukle, 450);
     });
   }
@@ -219,7 +219,7 @@
     const el = $('.km-kayd[data-k=isik]'), yok = !PR || typeof PR.seviye !== 'number';
     $('.km-isik').classList.toggle('yok', yok);
     el.setAttribute('aria-disabled', yok);
-    if (yok) { el.style.setProperty('--p', 0); kay($('.km-n[data-k=isik]'), PR ? 'yok' : '–'); return; }
+    if (yok) { el.style.setProperty('--p', 0); kay($('.km-n[data-k=isik]'), PR ? t('kumanda.yok') : '–'); return; }
     kaydGoster(el, PR.seviye);
   }
   const $ = s => K.querySelector(s);
@@ -234,11 +234,11 @@
     MD = an;
     const k = $('.km-md'), o = $('.km-kon .oyn');
     k.classList.toggle('calan', cal);
-    $('.km-pa').textContent = cal ? m.baslik : 'Medya';
+    $('.km-pa').textContent = cal ? m.baslik : t('kumanda.medya');
     $('.km-pa').title = cal ? m.baslik : '';
     $('.km-sa').textContent = cal ? [m.sanatci, m.uygulama].filter(Boolean).join(' · ') : '';
     o.innerHTML = ic(cal ? (m.oynuyor ? DURAK : OYNA) : OYNAT);
-    o.setAttribute('aria-label', cal ? (m.oynuyor ? 'Duraklat' : 'Oynat') : 'Oynat / duraklat');
+    o.setAttribute('aria-label', cal ? (m.oynuyor ? t('kumanda.duraklat') : t('kumanda.oynat')) : t('kumanda.oynat_duraklat'));
   }
 
   /* ---------- durum ---------- */
@@ -268,12 +268,12 @@
     b.disabled = !hazir; b.hidden = !hazir;
     if (!hazir) {
       kodVar = false; K.classList.remove('kodlu');
-      const t = { kapali: ['Kumanda kapalı', '', 'Başlat'], basliyor: ['Başlıyor', '', 'Başlat'], eksik: ['Kumanda bulunamadı', S.exe || '', ''], hata: ['Başlamadı', `çıkış kodu ${S.cikis ?? '?'}`, 'Yeniden dene'] }[S.hal] || ['Kumanda kapalı', '', 'Başlat'];
-      ustYaz(S.hal, `<i class="nokta sonuk"></i><span>${{ kapali: 'kapalı', basliyor: 'başlıyor', eksik: 'araç eksik', hata: 'hata' }[S.hal] || 'kapalı'}</span>`);
-      const imza = S.hal + t[1];
+      const m0 = { kapali: [t('kumanda.d_kapali'), '', t('kumanda.baslat')], basliyor: [t('kumanda.d_basliyor'), '', t('kumanda.baslat')], eksik: [t('kumanda.d_eksik'), S.exe || '', ''], hata: [t('kumanda.d_hata'), t('kumanda.cikis_kodu', { n: S.cikis ?? '?' }), t('kumanda.yeniden_dene')] }[S.hal] || [t('kumanda.d_kapali'), '', t('kumanda.baslat')];
+      ustYaz(S.hal, `<i class="nokta sonuk"></i><span>${{ kapali: t('kumanda.k_kapali'), basliyor: t('kumanda.k_basliyor'), eksik: t('kumanda.k_eksik'), hata: t('kumanda.k_hata') }[S.hal] || t('kumanda.k_kapali')}</span>`);
+      const imza = S.hal + m0[1];
       if (kap.dataset.imza !== imza) {
         kap.dataset.imza = imza;
-        kap.innerHTML = `<div class="bosd km-bos" data-hal="${esc(S.hal)}">${CIZ}<b>${esc(t[0])}</b>${t[1] ? `<small class="mono">${esc(t[1])}</small>` : ''}${t[2] ? `<button class="hapd kir buyuk" id="km-bas" ${S.hal === 'basliyor' ? 'aria-busy="true"' : ''}>${esc(t[2])}</button>` : ''}</div>`;
+        kap.innerHTML = `<div class="bosd km-bos" data-hal="${esc(S.hal)}">${CIZ}<b>${esc(m0[0])}</b>${m0[1] ? `<small class="mono">${esc(m0[1])}</small>` : ''}${m0[2] ? `<button class="hapd kir buyuk" id="km-bas" ${S.hal === 'basliyor' ? 'aria-busy="true"' : ''}>${esc(m0[2])}</button>` : ''}</div>`;
         const bb = kap.querySelector('#km-bas');
         if (bb) bb.onclick = async () => {
           S = { hal: 'basliyor' }; halCiz();
@@ -311,7 +311,7 @@
       if (!enson || s < enson.s) enson = { s, c, ne: p.slice(0, -1).join(' · '), t: p[p.length - 1] };
     }
     kay($('[data-k=uy]'), uy);
-    $('.km-pkad').textContent = enson ? `${enson.c.cihaz} · ${enson.ne}` : l.length ? l[0].cihaz : 'Eşleşme yok';
+    $('.km-pkad').textContent = enson ? `${enson.c.cihaz} · ${enson.ne}` : l.length ? l[0].cihaz : t('kumanda.esleme_yok');
     $('.km-kb').classList.toggle('bagli', l.length > 0);
     kare('cpu', `${(S.cpu ?? 0).toFixed(1)}%`, Math.min(100, S.cpu ?? 0));
     kare('ram', `${(S.ram_mb ?? 0).toFixed(1)} MB`);
@@ -369,7 +369,7 @@
       on.style.strokeDasharray = CEVRE;
       if (!yeni) on.style.transition = '';
       on.style.strokeDashoffset = CEVRE * (1 - Math.max(0, S.kalan - 1) / 60);
-      $('#km-esle span').textContent = 'Yeni kod';
+      $('#km-esle span').textContent = t('kumanda.yeni_kod');
       return;
     }
     const rb = $('.km-rakam b');
@@ -380,7 +380,7 @@
     if (!kodVar) return;
     kodVar = false;
     K.classList.remove('kodlu'); hal.classList.remove('kod');
-    $('#km-esle span').textContent = 'Eşleştir';
+    $('#km-esle span').textContent = t('kumanda.esle');
     const yeniC = (S.cihazlar || []).find(c => !(onceki || []).includes(c.id));
     onceki = null;
     if (yeniC) {  // eşleşti: kısa onay, sonra sakin duruma
@@ -400,10 +400,10 @@
     if (imza === kurulu && !parlat) return;
     const silinecek = kl.querySelector('.km-kal.onay')?.closest('[data-id]')?.dataset.id;
     kurulu = imza;
-    if (!l.length) { kl.innerHTML = `<div class="km-yok">${use('phone')}<b>Eşleşme yok</b></div>`; return; }
+    if (!l.length) { kl.innerHTML = `<div class="km-yok">${use('phone')}<b>${t('kumanda.esleme_yok')}</b></div>`; return; }
     kl.innerHTML = l.map(c => `<div class="km-c${c.id === parlat ? ' yeni' : ''}" data-id="${esc(c.id)}">${use('phone')}<b>${esc(c.cihaz)}</b>
         <small class="mono">${esc(c.son || '—')}</small>
-        <button class="km-kal${c.id === silinecek ? ' onay' : ''}" aria-label="Kaldır">${c.id === silinecek ? 'Kaldır' : ic(CARPI)}</button></div>`).join('');
+        <button class="km-kal${c.id === silinecek ? ' onay' : ''}" aria-label="${t('kumanda.kaldir')}">${c.id === silinecek ? t('kumanda.kaldir') : ic(CARPI)}</button></div>`).join('');
     parlat = null;
     kl.querySelectorAll('.km-kal').forEach(b => b.onclick = e => kaldirTik(b, e));
   }
@@ -413,7 +413,7 @@
     if (!b.classList.contains('onay')) {  // 1. adım: silahla; 3,5 sn içinde ikinci tık gelmezse geri
       const geri = x => { x.classList.remove('onay'); x.innerHTML = ic(CARPI); };
       K.querySelectorAll('.km-kal.onay').forEach(geri);
-      b.classList.add('onay'); b.textContent = 'Kaldır';
+      b.classList.add('onay'); b.textContent = t('kumanda.kaldir');
       clearTimeout(silZam); silZam = setTimeout(() => { if (b.isConnected) geri(b); }, 3500);
       return;
     }
@@ -422,7 +422,7 @@
     const sat = b.closest('.km-c');
     const ok = await api().kaldir(id);
     if (ok) { sat.classList.add('cik'); setTimeout(() => { S.cihazlar = (S.cihazlar || []).filter(c => c.id !== id); kurulu = ''; cihazCiz(); }, 220); }
-    else { b.removeAttribute('aria-busy'); window.tost?.('Kaldırılamadı', { tur: 'hata' }); }
+    else { b.removeAttribute('aria-busy'); window.tost?.(t('kumanda.kaldirilamadi'), { tur: 'hata' }); }
   }
 
   /* ---------- eylemler ---------- */
@@ -453,9 +453,9 @@
   function eylemCiz(hataSira = -1) {
     const izg = $('.km-izg');
     $('#km-esay').textContent = E.length || '';
-    izg.innerHTML = E.map((x, i) => `<button class="km-k${x.one ? ' buyuk' : ''}${x.acik ? ' acik' : ''}${i === hataSira ? ' hatali' : ''}" role="listitem" draggable="true" data-id="${esc(x.id)}" aria-label="${esc(x.ad)}${x.acik ? ', açık' : ''}">
+    izg.innerHTML = E.map((x, i) => `<button class="km-k${x.one ? ' buyuk' : ''}${x.acik ? ' acik' : ''}${i === hataSira ? ' hatali' : ''}" role="listitem" draggable="true" data-id="${esc(x.id)}" aria-label="${esc(x.ad)}${x.acik ? t('kumanda.acik_ek') : ''}">
         <span class="km-ks">${sim(x.simge)}</span><i class="km-nok" aria-hidden="true"></i><b>${esc(x.ad)}</b></button>`).join('')
-      + `<button class="km-k km-yeni" aria-label="Eylem ekle"><span class="km-ks">${ic(ARTI)}</span><b>Ekle</b></button>`;
+      + `<button class="km-k km-yeni" aria-label="${t('kumanda.eylem_ekle')}"><span class="km-ks">${ic(ARTI)}</span><b>${t('kumanda.ekle')}</b></button>`;
     // güç: sayaç sürerken yeniden çizme (Vazgeç kaybolmasın)
     if (!$('.km-g.sayiyor')) $('.km-guc').innerHTML = G.map(x => `<button class="km-g" data-id="${esc(x.id)}"${x.id === 'kilitle' ? '' : ' data-sure="1"'}><span class="yuv">${sim(x.simge)}<svg class="sayac" viewBox="0 0 60 60"><circle cx="30" cy="30" r="33"/></svg></span><span class="ga">${esc(x.ad)}</span></button>`).join('');
     olcuCiz();
@@ -471,7 +471,7 @@
     gucBitir(b);
     let r = null;
     try { r = await api().vazgec(); } catch (er) { console.error(er); }
-    if (r?.durum !== 'iptal') window.tost?.('Vazgeçilemedi', { tur: 'hata' });
+    if (r?.durum !== 'iptal') window.tost?.(t('kumanda.vazgecilemedi'), { tur: 'hata' });
   }
   async function gucTik(e) {
     const b = e.target.closest('.km-g');
@@ -483,9 +483,9 @@
     let r = null;
     try { r = await api().calistir(b.dataset.id, false); } catch (er) { console.error(er); }
     b.removeAttribute('aria-busy');
-    if (!r || r.durum === 'hata') { window.tost?.(`${ad}: olmadı`, { tur: 'hata' }); return; }
+    if (!r || r.durum === 'hata') { window.tost?.(t('kumanda.olmadi', { ad }), { tur: 'hata' }); return; }
     if (r.durum !== 'bekliyor') { b.classList.remove('vur'); void b.offsetWidth; b.classList.add('vur'); return; }
-    b.classList.add('sayiyor'); ga.textContent = 'Vazgeç';
+    b.classList.add('sayiyor'); ga.textContent = t('kumanda.vazgec');
     const a = b._a = b.querySelector('.sayac circle').animate([{ strokeDashoffset: 207.4 }, { strokeDashoffset: 0 }], { duration: (r.sure || 5) * 1000, easing: 'linear', fill: 'forwards' });
     try { await a.finished; } catch { return; }  // vazgeçildi
     if (b._a === a) gucBitir(b);
@@ -493,10 +493,10 @@
   function hataGoster(r, yer, l = E) {  // satır içi hata: mürekkep + çarpı + kesik çerçeve (kırmızı yalnız canlı)
     const el = yer || $('.km-hata');
     if (!r) { el.hidden = true; el.innerHTML = ''; return; }
-    const m = r.hata === 'buyuk' ? [`8 KB sınırı aşıldı`, `${((r.bayt || 0) / 1024).toFixed(1)} KB · ${r.sinir || SINIR} bayt`]
-      : r.hata === 'gecersiz' ? ['Geçersiz eylem', l[r.sira]?.ad || `sıra ${r.sira + 1}`]
-          : r.hata === 'alan' ? ['Eksik ya da geçersiz alan', ''] : r.hata === 'bulunamadi' ? ['Eylem bulunamadı', '']
-        : r.hata === 'kapali' ? ['Kumanda yanıt vermiyor', ''] : r.hata === 'yedek' ? ['Yedek alınamadı', 'eylemler.txt.yedek'] : ['Kaydedilemedi', String(r.hata || '')];
+    const m = r.hata === 'buyuk' ? [t('kumanda.sinir_asildi'), t('kumanda.kb_bayt', { kb: ((r.bayt || 0) / 1024).toFixed(1), n: r.sinir || SINIR })]
+      : r.hata === 'gecersiz' ? [t('kumanda.gecersiz_eylem'), l[r.sira]?.ad || t('kumanda.sira', { n: r.sira + 1 })]
+          : r.hata === 'alan' ? [t('kumanda.alan_hata'), ''] : r.hata === 'bulunamadi' ? [t('kumanda.eylem_yok'), '']
+        : r.hata === 'kapali' ? [t('kumanda.yanit_yok'), ''] : r.hata === 'yedek' ? [t('kumanda.yedek_yok'), 'eylemler.txt.yedek'] : [t('kumanda.kaydedilemedi'), String(r.hata || '')];
     el.innerHTML = `${ic(CARPI)}<div><b>${esc(m[0])}</b>${m[1] ? `<small>${esc(m[1])}</small>` : ''}</div>`;
     el.hidden = false;
     el.classList.remove('sars'); void el.offsetWidth; el.classList.add('sars');
@@ -593,26 +593,26 @@
     const T = sade(x || { id: '', ad: '', simge: 'app', exe: '', arg: '', surec: '', one: false });
     const ilk = JSON.stringify(T);
     duzAcik = true;
-    ort.innerHTML = `<div class="km-duz" role="dialog" aria-modal="true" aria-label="${yeni ? 'Yeni eylem' : esc(T.ad)}">
+    ort.innerHTML = `<div class="km-duz" role="dialog" aria-modal="true" aria-label="${yeni ? t('kumanda.yeni_eylem') : esc(T.ad)}">
       <div class="km-db">
         <span class="km-ks buyuk" id="km-dsim">${sim(T.simge)}</span>
-        <input class="km-dad" id="km-ad" placeholder="Ad" maxlength="40" value="${esc(T.ad)}" spellcheck="false" autocomplete="off">
-        <button class="hapd yuv" id="km-dx" aria-label="Kapat">${ic(CARPI)}</button>
+        <input class="km-dad" id="km-ad" placeholder="${t('kumanda.ad')}" maxlength="40" value="${esc(T.ad)}" spellcheck="false" autocomplete="off">
+        <button class="hapd yuv" id="km-dx" aria-label="${t('kumanda.kapat')}">${ic(CARPI)}</button>
       </div>
-      <div class="km-ds" role="radiogroup" aria-label="Simge">${SECIM.map(s => `<button role="radio" data-s="${s}" aria-checked="${s === T.simge}" aria-label="${s}">${sim(s)}</button>`).join('')}</div>
-      <label class="km-al"><em>Uygulama</em><div class="km-yol"><input class="alan mono" id="km-exe" value="${esc(T.exe)}" spellcheck="false" autocomplete="off"><button class="hapd" id="km-sec">${use('folder')}Seç</button></div></label>
+      <div class="km-ds" role="radiogroup" aria-label="${t('kumanda.simge')}">${SECIM.map(s => `<button role="radio" data-s="${s}" aria-checked="${s === T.simge}" aria-label="${s}">${sim(s)}</button>`).join('')}</div>
+      <label class="km-al"><em>${t('kumanda.uygulama')}</em><div class="km-yol"><input class="alan mono" id="km-exe" value="${esc(T.exe)}" spellcheck="false" autocomplete="off"><button class="hapd" id="km-sec">${use('folder')}${t('kumanda.sec')}</button></div></label>
       <div class="km-iki">
-        <label class="km-al"><em>Argüman</em><input class="alan mono" id="km-arg" value="${esc(T.arg)}" spellcheck="false" autocomplete="off"></label>
-        <label class="km-al"><em>Süreç</em><input class="alan mono" id="km-surec" value="${esc(T.surec)}" spellcheck="false" autocomplete="off"></label>
+        <label class="km-al"><em>${t('kumanda.arguman')}</em><input class="alan mono" id="km-arg" value="${esc(T.arg)}" spellcheck="false" autocomplete="off"></label>
+        <label class="km-al"><em>${t('kumanda.surec')}</em><input class="alan mono" id="km-surec" value="${esc(T.surec)}" spellcheck="false" autocomplete="off"></label>
       </div>
-      <button class="km-buy" id="km-one" role="switch" aria-checked="${esc(!!T.one)}">${ic('<rect x="3" y="4.5" width="11" height="15" rx="2.5"/><rect x="16" y="4.5" width="5" height="6.5" rx="1.6"/><rect x="16" y="13" width="5" height="6.5" rx="1.6"/>')}<b>Büyük kart</b><span class="km-sw"></span></button>
+      <button class="km-buy" id="km-one" role="switch" aria-checked="${esc(!!T.one)}">${ic('<rect x="3" y="4.5" width="11" height="15" rx="2.5"/><rect x="16" y="4.5" width="5" height="6.5" rx="1.6"/><rect x="16" y="13" width="5" height="6.5" rx="1.6"/>')}<b>${t('kumanda.buyuk_kart')}</b><span class="km-sw"></span></button>
       <div class="km-dn" hidden></div>
       <div class="km-hata" hidden></div>
       <div class="km-dalt">
-        ${yeni ? '' : `<button class="hapd" id="km-sil">${use('trash')}<span>Sil</span></button>`}
+        ${yeni ? '' : `<button class="hapd" id="km-sil">${use('trash')}<span>${t('kumanda.sil')}</span></button>`}
         <span class="sp"></span>
-        <button class="hapd" id="km-dene">${ic('<path d="M7 5v14l12-7z"/>')}Dene</button>
-        <button class="hapd kir" id="km-kay">Kaydet</button>
+        <button class="hapd" id="km-dene">${ic('<path d="M7 5v14l12-7z"/>')}${t('kumanda.dene')}</button>
+        <button class="hapd kir" id="km-kay">${t('kumanda.kaydet')}</button>
       </div></div>`;
     ort.hidden = false;
     const q = s => ort.querySelector(s), dn = q('.km-dn'), hata = q('.km-hata');
@@ -681,21 +681,21 @@
       b.removeAttribute('aria-busy');
       if (r.durum !== 'kuru') { hataGoster({ hata: r.neden || 'bulunamadi' }, hata); return; }
       dn.innerHTML = `<div class="km-dy">${ic(OK)}<div><b class="mono">${esc(r.exe)}</b>${r.arg ? `<small class="mono">${esc(r.arg)}</small>` : ''}</div></div>
-        <div class="km-dd"><span class="${r.var ? 'on' : 'yok'}">${ic(r.var ? TIK : CARPI)}${r.var ? 'Dosya var' : 'Dosya yok'}</span><span class="${r.acik ? 'on' : ''}"><i></i>${r.acik ? 'Açık' : 'Kapalı'}</span>
-        <button class="hapd" id="km-calis" ${r.var ? '' : 'disabled'}>${r.acik ? 'Öne getir' : 'Çalıştır'}</button></div>`;
+        <div class="km-dd"><span class="${r.var ? 'on' : 'yok'}">${ic(r.var ? TIK : CARPI)}${r.var ? t('kumanda.dosya_var') : t('kumanda.dosya_yok')}</span><span class="${r.acik ? 'on' : ''}"><i></i>${r.acik ? t('kumanda.acik') : t('kumanda.kapali')}</span>
+        <button class="hapd" id="km-calis" ${r.var ? '' : 'disabled'}>${r.acik ? t('kumanda.one_getir') : t('kumanda.calistir')}</button></div>`;
       dn.hidden = false;
       q('#km-calis').onclick = async () => {
         const c = q('#km-calis'); c.setAttribute('aria-busy', 'true');
         const s = await api().calistir(T.id, false);
         c.removeAttribute('aria-busy');
-        const m = { basladi: 'Başladı', zaten: 'Öne geldi' }[s.durum];
+        const m = { basladi: t('kumanda.basladi'), zaten: t('kumanda.one_geldi') }[s.durum];
         if (m) { c.classList.add('tamam'); c.innerHTML = `${ic(TIK)}${m}`; c.disabled = true; setTimeout(() => Helm.gorunur(AD) && eylemYukle(), 800); }
         else hataGoster({ hata: s.neden || s.durum }, hata);
       };
     };
     const sil = q('#km-sil');
     if (sil) sil.onclick = async () => {
-      if (!sil.classList.contains('onay')) { sil.classList.add('onay'); sil.querySelector('span').innerHTML = 'Evet, <b>sil</b>'; setTimeout(() => { if (sil.isConnected) { sil.classList.remove('onay'); sil.querySelector('span').textContent = 'Sil'; } }, 3500); return; }
+      if (!sil.classList.contains('onay')) { sil.classList.add('onay'); sil.querySelector('span').innerHTML = t('kumanda.evet_sil'); setTimeout(() => { if (sil.isConnected) { sil.classList.remove('onay'); sil.querySelector('span').textContent = t('kumanda.sil'); } }, 3500); return; }
       sil.setAttribute('aria-busy', 'true');
       const r = await yaz(E.filter(e => e.id !== T.id).map(sade));
       sil.removeAttribute('aria-busy');
@@ -720,7 +720,7 @@
       const [g, s] = String(z).split(' '), [id, ...son] = String(ne || '').split(' · ');
       ne = [ad[id] || id, ...son].join(' · ');
       return `<div class="km-ks2"><time>${esc(g === bugun ? s : `${g.slice(8, 10)}.${g.slice(5, 7)} ${s?.slice(0, 5) || ''}`)}</time><b>${esc(ne)}</b><span>${esc(kim || '')}</span>${ek ? `<em>${esc(ek)}</em>` : ''}</div>`;
-    }).join('') : `<div class="km-yok">${ic('<path d="M4 6h16M4 11h16M4 16h10"/>')}<b>Boş</b></div>`;
+    }).join('') : `<div class="km-yok">${ic('<path d="M4 6h16M4 11h16M4 16h10"/>')}<b>${t('kumanda.bos')}</b></div>`;
   }
 
   Helm.sayfa(AD, {

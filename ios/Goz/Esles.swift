@@ -264,7 +264,7 @@ struct EslesSayfasi: View {
 
     private func hataGorunumu(_ simge: String, _ metin: String) -> some View {
         ContentUnavailableView {
-            Label(metin, systemImage: simge).font(F.baslik)
+            Label(L(metin), systemImage: simge).font(F.baslik)
         } description: {
             EmptyView()
         } actions: {
@@ -442,7 +442,7 @@ struct EslesYok: View {
     var body: some View {
         let bekliyor = esles.kayit != nil
         ContentUnavailableView {
-            Label(bekliyor ? "PC'de onayla" : "Eşleşme yok",
+            Label(bekliyor ? L("PC'de onayla") : L("Eşleşme yok"),
                   systemImage: bekliyor ? "checkmark.shield" : "qrcode")
         } description: {
             EmptyView()

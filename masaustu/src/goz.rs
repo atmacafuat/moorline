@@ -337,9 +337,9 @@ pub fn hatalar() -> Value {
         .unwrap_or_default();
     for h in &mut l {
         h["eylem"] = json!(match s(&h["sebep"]) {
-            "erişilemez" => "Erişilemez: gönderi silinmiş ya da gizli",
-            "giriş istiyor" => "Giriş istiyor: ekran görüntüsünü fotoğraf olarak gönder",
-            "desteklenmiyor" => "Desteklenmiyor: ekran görüntüsünü fotoğraf olarak gönder",
+            "erişilemez" => crate::kabuk::m("Erişilemez: gönderi silinmiş ya da gizli", "Unavailable: post was deleted or is private"),
+            "giriş istiyor" => crate::kabuk::m("Giriş istiyor: ekran görüntüsünü fotoğraf olarak gönder", "Needs login: send a screenshot as a photo"),
+            "desteklenmiyor" => crate::kabuk::m("Desteklenmiyor: ekran görüntüsünü fotoğraf olarak gönder", "Not supported: send a screenshot as a photo"),
             s => s,
         });
     }
@@ -604,9 +604,9 @@ pub fn parti_islem(f: impl FnOnce(&mut Vec<Value>, f64)) -> Vec<Value> {
         let say = &p["say"];
         let mut m = vec![];
         for (k, etiket) in [
-            ("hazir", "gönderi hazır"),
-            ("tekrar", "tekrar"),
-            ("hata", "hata"),
+            ("hazir", crate::kabuk::m("gönderi hazır", "posts ready")),
+            ("tekrar", crate::kabuk::m("tekrar", "retrying")),
+            ("hata", crate::kabuk::m("hata", "failed")),
         ] {
             let n = say[k].as_u64().unwrap_or(0);
             if n > 0 {
@@ -614,7 +614,7 @@ pub fn parti_islem(f: impl FnOnce(&mut Vec<Value>, f64)) -> Vec<Value> {
             }
         }
         if !m.is_empty() && p["ogeler"].as_array().is_some_and(|o| o.iter().any(|x| x["kaynak"] == "telefon")) {
-            crate::telefon::kuyruga("inceleme", "İnceleme bitti", &m.join(" · "));
+            crate::telefon::kuyruga("inceleme", crate::kabuk::m("İnceleme bitti", "Review finished"), &m.join(" · "));
         }
         if !m.is_empty() {
             crate::goz_bildir(
@@ -1092,7 +1092,7 @@ pub fn kisi_yaz(alan: &Value) {
 pub fn soru(id: &str, t: &str) -> Value {
     let t = t.trim().chars().take(1000).collect::<String>();
     if !gecerli_id(id) || t.is_empty() {
-        return json!({"ok":false,"hata":"geçersiz istek"});
+        return json!({"ok":false,"hata":crate::kabuk::m("geçersiz istek", "invalid request")});
     }
     let d = VERI.join("ilham").join(id);
     let dok = metin(d.join("dokum.txt"))

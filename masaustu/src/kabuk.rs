@@ -104,6 +104,7 @@ unsafe extern "system" {
     fn OpenEventW(erisim: u32, miras: i32, ad: *const u16) -> isize;
     fn SetEvent(h: isize) -> i32;
     fn WaitForSingleObject(h: isize, ms: u32) -> u32;
+    fn GetUserDefaultUILanguage() -> u16;
 }
 #[link(name = "user32")]
 unsafe extern "system" {
@@ -216,6 +217,7 @@ pub fn sayfalar() -> Value {
     let k = K.lock().unwrap();
     json!({"ad": "Moorline", "sayfalar": k.sayfalar, "sayfa": k.sayfa,
            "tema": ayar_oku().get("tema").cloned().unwrap_or(json!("")),
+           "dil": dil(), "dil_secim": ayar_oku().get("arayuz_dili").cloned().unwrap_or(json!("")),
            "tema_zorla": std::env::var("GOZ_TEMA").unwrap_or_default()})
 }
 
@@ -236,6 +238,32 @@ pub fn tema(t: &str) -> bool {
         return false;
     }
     ayar_yaz(Map::from_iter([("tema".into(), json!(t))]));
+    true
+}
+
+/// Arayüz dili: ayar.json "arayuz_dili" (tr/en), yoksa Windows görüntü dili (Türkçe ise tr, değilse en).
+pub fn dil() -> &'static str {
+    match ayar_oku().get("arayuz_dili").and_then(Value::as_str) {
+        Some("tr") => "tr",
+        Some("en") => "en",
+        _ if std::env::var("MOORLINE_DIL").is_ok_and(|d| d == "en") => "en",
+        _ if std::env::var("MOORLINE_DIL").is_ok_and(|d| d == "tr") => "tr",
+        _ if unsafe { GetUserDefaultUILanguage() } & 0x3ff == 0x1f => "tr",
+        _ => "en",
+    }
+}
+
+/// Rust'taki kullanıcıya görünen metin: Türkçe ya da İngilizce.
+pub fn m(tr: &'static str, en: &'static str) -> &'static str {
+    if dil() == "en" { en } else { tr }
+}
+
+/// "sistem" seçimi kaydı siler (Windows diline döner).
+pub fn dil_yaz(d: &str) -> bool {
+    if !matches!(d, "sistem" | "tr" | "en") {
+        return false;
+    }
+    ayar_yaz(Map::from_iter([("arayuz_dili".into(), json!(if d == "sistem" { "" } else { d }))]));
     true
 }
 

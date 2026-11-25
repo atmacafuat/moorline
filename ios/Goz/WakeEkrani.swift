@@ -202,7 +202,7 @@ struct WakeEkrani: View {
             .defaultScrollAnchor(Demo.acik && Demo.arg("kaydir") != nil ? .bottom : .top)   // ekran kapısı: listeler
             .zeminli()
             .navigationTitle("Wake")
-            .navigationSubtitle(pcVar ? (depo.pcAd ?? "Bağlı") : "PC yok")
+            .navigationSubtitle(pcVar ? (depo.pcAd ?? L("Bağlı")) : L("PC yok"))
             .toolbar { AyarlarDugmesi() }
             .ayarlarYolu()
         }
@@ -238,7 +238,7 @@ struct WakeEkrani: View {
         .sheet(item: $paylas) { o in
             if let u = o.url { WakePaylasSayfa(url: u).presentationDetents([.medium, .large]).ignoresSafeArea() }
         }
-        .confirmationDialog(silinecek.map { "\($0.ad) silinsin mi?" } ?? "", isPresented: Binding(
+        .confirmationDialog(silinecek.map { String(localized: "\($0.ad) silinsin mi?") } ?? "", isPresented: Binding(
             get: { silinecek != nil }, set: { if !$0 { silinecek = nil } }), titleVisibility: .visible) {
             Button("Sil", role: .destructive) { if let k = silinecek { g.sil(k) } }
         }
@@ -313,7 +313,7 @@ struct WakeEkrani: View {
                 ForEach(canli, id: \.id) { c in WakeSatir(ad: c.ad, alt: WakeBicim.canli(c), oran: c.oran, sag: .halka) }
                 ForEach(g.sirada) { s in
                     Button { siraAc(s) } label: {
-                        WakeSatir(ad: s.ad, alt: WakeBicim.boyut(s.boy) + " · sırada", oran: 0, sag: .sirada)
+                        WakeSatir(ad: s.ad, alt: WakeBicim.boyut(s.boy) + " · " + L("sırada"), oran: 0, sag: .sirada)
                     }
                     .buttonStyle(Bas(olcek: 0.98))
                     .contextMenu {
@@ -361,7 +361,7 @@ struct WakeEkrani: View {
                     .buttonStyle(Bas(olcek: 0.98))
                     .contextMenu {
                         Button("Önizle", systemImage: "eye") { Task { await onizleAc(k) } }
-                        Button(foto ? "Fotoğraflar'da aç" : "Dosyalar'da göster",
+                        Button(foto ? L("Fotoğraflar'da aç") : L("Dosyalar'da göster"),
                                systemImage: foto ? "photo.on.rectangle" : "folder") { kaynakAc(k) }
                         Button("Paylaş", systemImage: "square.and.arrow.up") { Task { await paylasAc(k) } }
                         Divider()
@@ -457,7 +457,7 @@ private struct WakeOnizleme: View {
                     }
                     ToolbarItemGroup(placement: .bottomBar) {
                         if let kaynak {
-                            Button(foto ? "Fotoğraflar'da aç" : "Dosyalar'da göster",
+                            Button(foto ? L("Fotoğraflar'da aç") : L("Dosyalar'da göster"),
                                    systemImage: foto ? "photo.on.rectangle" : "folder", action: kaynak)
                             Spacer()
                         }
@@ -466,7 +466,7 @@ private struct WakeOnizleme: View {
                             Spacer()
                         }
                         if giden {
-                            Button(acik.sira ? "Vazgeç" : "Listeden kaldır", systemImage: "minus.circle", action: son)
+                            Button(acik.sira ? L("Vazgeç") : L("Listeden kaldır"), systemImage: "minus.circle", action: son)
                         } else {
                             Button("Sil", systemImage: "trash", role: .destructive, action: son)
                                 .tint(T.kirmizi)
@@ -660,6 +660,11 @@ private struct WakePCKarti: View {
     @Environment(\.accessibilityReduceMotion) private var az
     @State private var boy = false
 
+    // durum ham Türkçe gelir (hasPrefix mantığı için); gösterimde çevrilir.
+    private var durumYazi: String {
+        durum.hasPrefix("bağlı · ") ? L("bağlı") + String(durum.dropFirst("bağlı".count)) : L(durum)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .center, spacing: 16) {
@@ -672,7 +677,7 @@ private struct WakePCKarti: View {
                     Text(pcAd).font(F.levha).foregroundStyle(T.murekkep).lineLimit(1)
                     HStack(spacing: 6) {
                         Circle().fill(durum.hasPrefix("bağlı") ? T.kirmizi : T.ikincil).frame(width: 6, height: 6)
-                        Text(durum).font(F.kod).foregroundStyle(T.gumus).lineLimit(1)
+                        Text(durumYazi).font(F.kod).foregroundStyle(T.gumus).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
@@ -703,7 +708,7 @@ private struct WakePCKarti: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(n)").font(F.mono(22, .title2, orta: true)).foregroundStyle(T.murekkep)
                 .contentTransition(.numericText(value: Double(n)))
-            Text(ad).font(F.minik).foregroundStyle(T.gumus)
+            Text(L(ad)).font(F.minik).foregroundStyle(T.gumus)
         }
         .frame(minWidth: 64, alignment: .leading)
     }
@@ -718,7 +723,7 @@ private struct WakePCKarti: View {
     private var grafik: some View {
         let m = Double(max(hafta.map { $0.gelen + $0.giden }.max() ?? 0, 1))
         let gun = DateFormatter()
-        gun.locale = Locale(identifier: "tr_TR")
+        gun.locale = Locale.current
         gun.dateFormat = "EEEEE"
         return HStack(alignment: .bottom, spacing: 8) {
             ForEach(Array(hafta.enumerated()), id: \.offset) { i, h in
@@ -854,7 +859,7 @@ private struct WakeBos: View {
             }
             .frame(height: 84)
             .accessibilityHidden(true)
-            Text(gelen ? "Gelen yok" : "Giden yok").font(F.altKalin).foregroundStyle(T.gumus)
+            Text(gelen ? L("Gelen yok") : L("Giden yok")).font(F.altKalin).foregroundStyle(T.gumus)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 20)
@@ -872,11 +877,11 @@ enum WakeBicim {
     static func hiz(_ h: Double) -> String { h >= 100 ? "\(Int(h)) MB/s" : String(format: "%.1f MB/s", h) }
     static func once(_ z: Date) -> String {
         let s = (Demo.acik ? WakeDemo.simdi : Date()).timeIntervalSince(z)
-        if s < 60 { return "şimdi" }
-        if s < 3600 { return "\(Int(s / 60)) dk" }
-        if s < 86400 { return "\(Int(s / 3600)) sa" }
-        if s < 172_800 { return "dün" }
-        return z.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "tr_TR")))
+        if s < 60 { return L("şimdi") }
+        if s < 3600 { return String(localized: "\(Int(s / 60)) dk") }
+        if s < 86400 { return String(localized: "\(Int(s / 3600)) sa") }
+        if s < 172_800 { return L("dün") }
+        return z.formatted(.dateTime.day().month(.abbreviated).locale(Locale.current))
     }
     static func kayit(_ k: WakeKayit) -> String {
         boyut(k.boy) + " · " + once(k.zaman) + (k.hiz.map { " · " + hiz($0) } ?? "")

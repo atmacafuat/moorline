@@ -137,7 +137,7 @@ final class OdakStreamer: NSObject, ObservableObject, AVCaptureVideoDataOutputSa
                     if self.getV() === c {
                         self.setV(nil)
                         if let st = self.startedAt {
-                            let m = "Yayın \(odakFmtHMS(Int(Date().timeIntervalSince(st))))'de kesildi. Kabloyu kontrol edin."
+                            let m = String(localized: "Yayın \(odakFmtHMS(Int(Date().timeIntervalSince(st))))'de kesildi. Kabloyu kontrol edin.")
                             self.dropText = m
                             self.q.asyncAfter(deadline: .now() + 30) {
                                 if self.dropText == m { self.dropText = nil; self.refreshUI() }

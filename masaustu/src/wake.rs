@@ -703,7 +703,7 @@ fn al<S: Read + Write>(r: &mut BufReader<S>, i: &sunucu::Istek) {
         .ancestors()
         .nth(alt.components().count())
         .unwrap_or(&hedef);
-    let mut neden = "Bağlantı koptu";
+    let mut neden = crate::kabuk::m("Bağlantı koptu", "Connection lost");
     let mut status = 400;
     let sonuc = (|| -> io::Result<PathBuf> {
         alt_hedef(kok, &alt)?;
@@ -896,9 +896,9 @@ fn gonder(w: &mut impl Write, oid: &str) {
             let o = d.giden.iter_mut().find(|o| s(&o["id"]) == oid).unwrap();
             o["durum"] = json!("hata");
             o["neden"] = json!(if p.exists() {
-                "Dosya açılmadı"
+                crate::kabuk::m("Dosya açılmadı", "Could not open file")
             } else {
-                "Dosya yok"
+                crate::kabuk::m("Dosya yok", "File missing")
             });
             let _ = kaydet(&d);
             cevap(w, 410, &json!({"ok":false}));
@@ -998,9 +998,9 @@ fn gonder(w: &mut impl Write, oid: &str) {
                     .err()
                     .is_some_and(|e| e.to_string() == "Dosya değişti")
                 {
-                    "Dosya değişti"
+                    crate::kabuk::m("Dosya değişti", "File changed")
                 } else {
-                    "Bağlantı koptu"
+                    crate::kabuk::m("Bağlantı koptu", "Connection lost")
                 });
             }
         }
@@ -1118,7 +1118,7 @@ pub fn baslat(app: &AppHandle) {
     match sunucu::wake_dinle(port()) {
         Ok(s) => *SUNUCU.lock().unwrap() = Some(s),
         Err(e) => {
-            *HATA.lock().unwrap() = format!("{} kullanımda", port());
+            *HATA.lock().unwrap() = if crate::kabuk::dil() == "en" { format!("{} in use", port()) } else { format!("{} kullanımda", port()) };
             crate::kayit(&format!("wake: açılamadı: {e}"));
         }
     }
@@ -1367,7 +1367,7 @@ fn k_ac(ad: &str) {
                 .to_string();
             crate::pencere_ac(
                 a,
-                &json!({"ad":ad,"baslik":"Wake","url":format!("helm/wake-kucuk.html?kip={}&tema={tema}",k.kip),"harita":k_harita(),"w":w,"h":h,"x":x,"y":y,"min":[240,52],"cercevesiz":true,"boyut":false,"ustte":!crate::wake_sagtik::tam_ekran(),"odak":!al,"wake_sessiz":al,"renk":"#0B0C0E"}),
+                &json!({"ad":ad,"baslik":"Wake","url":format!("helm/wake-kucuk.html?kip={}&tema={tema}&dil={}",k.kip,crate::kabuk::dil()),"harita":k_harita(),"w":w,"h":h,"x":x,"y":y,"min":[240,52],"cercevesiz":true,"boyut":false,"ustte":!crate::wake_sagtik::tam_ekran(),"odak":!al,"wake_sessiz":al,"renk":"#0B0C0E"}),
             );
         }
     }

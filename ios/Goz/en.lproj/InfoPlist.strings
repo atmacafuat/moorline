@@ -1,0 +1,4 @@
+"NSLocalNetworkUsageDescription" = "Moorline sends what you share to your paired computer on the local network and controls it remotely.";
+"NSPhotoLibraryAddUsageDescription" = "Moorline saves photos and videos you send from your computer with Wake to Photos.";
+"NSPhotoLibraryUsageDescription" = "Moorline saves photos and videos that arrive with Wake to Photos and opens them for preview in the app.";
+"NSCameraUsageDescription" = "Moorline uses the camera to read the pairing QR code on your computer and to connect your phone to your computer as a camera over USB.";

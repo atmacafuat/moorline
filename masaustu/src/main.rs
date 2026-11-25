@@ -294,6 +294,13 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
             Ok(json!(ok))
         }
         "helm.tema" => Ok(json!(kabuk::tema(&s(0)))),
+        "helm.dil" => {
+            let ok = kabuk::dil_yaz(&s(0));
+            if ok {
+                tepsi_menu(app);
+            }
+            Ok(json!({"ok": ok, "dil": kabuk::dil()}))
+        }
         "helm.kapat" if s(0) == "tepsi" => {
             // pencere ve WebView yok edilir, tepside yalnız Moorline.exe (bitince durumu Rust'ta korunur)
             if let Some(w) = app.get_webview_window("ana") {
@@ -417,7 +424,7 @@ fn ana_ac(app: &AppHandle) {
             .map_or(0, |d| d.as_secs())
     });
     let yer = kabuk::pencere_yeri();
-    let m = json!({"ad": "ana", "baslik": "Moorline", "url": format!("arayuz.html?v={v}"),
+    let m = json!({"ad": "ana", "baslik": "Moorline", "url": format!("arayuz.html?v={v}&dil={}", kabuk::dil()),
                    "harita": sayfalar::harita(), "w": yer["w"], "h": yer["h"], "x": yer["x"], "y": yer["y"],
                    "max": yer["max"], "min": [820, 560], "renk": "#0B0C0E"});
     pencere_ac(app, &m);
@@ -456,7 +463,7 @@ fn olay(app: &AppHandle, v: Value) {
                     v["istek"]["ad"].as_str().unwrap_or(""),
                     v["istek"]["ip"].as_str().unwrap_or("")
                 ),
-                "Telefon bağlanmak istiyor",
+                kabuk::m("Telefon bağlanmak istiyor", "Phone wants to connect"),
             );
         }
     }
@@ -741,15 +748,27 @@ fn diyalog(app: &AppHandle, m: &Value) -> Value {
 
 // ---------- tepsi ----------
 
+fn menu_kur(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let m = kabuk::m;
+    Menu::with_items(
+        app,
+        &[
+            &MenuItem::with_id(app, "ac", m("Aç", "Open"), true, None::<&str>)?,
+            &MenuItem::with_id(app, "cik", m("Tamamen kapat", "Quit"), true, None::<&str>)?,
+        ],
+    )
+}
+
+/// Dil değişince tepsi menüsü yeni dille kurulur.
+fn tepsi_menu(app: &AppHandle) {
+    if let (Some(t), Ok(menu)) = (app.tray_by_id("tepsi"), menu_kur(app)) {
+        let _ = t.set_menu(Some(menu));
+    }
+}
+
 fn tepsi(app: &AppHandle) {
     let kur = || -> tauri::Result<()> {
-        let menu = Menu::with_items(
-            app,
-            &[
-                &MenuItem::with_id(app, "ac", "Aç", true, None::<&str>)?,
-                &MenuItem::with_id(app, "cik", "Tamamen kapat", true, None::<&str>)?,
-            ],
-        )?;
+        let menu = menu_kur(app)?;
         TrayIconBuilder::with_id("tepsi")
             .icon(app.default_window_icon().cloned().unwrap())
             .tooltip("Moorline")

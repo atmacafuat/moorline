@@ -13,13 +13,13 @@
   addEventListener('error', e => H.push(`${e.message} @${(e.filename || '').split('/').pop()}:${e.lineno}`));
   addEventListener('unhandledrejection', e => { if (e.reason?.name === 'AbortError') e.preventDefault(); else H.push('söz: ' + String(e.reason).slice(0, 300)); });
   const SAYFALAR =['goz', 'kumanda', 'ekran', 'kamera', 'wake', 'ses', 'ayarlar'];  // ray sırası
-  const AD = { goz: 'Göz', kumanda: 'PC', ekran: 'Ekran', kamera: 'Kamera', wake: 'Wake', ses: 'Conch', ayarlar: 'Ayarlar' };
+  const AD = { goz: 'Göz', kumanda: t('kabuk.pc'), ekran: 'Ekran', kamera: 'Kamera', wake: 'Wake', ses: 'Conch', ayarlar: t('kabuk.ayarlar') };
   const KABUK_ACAR = ['kumanda', 'ekran', 'kamera', 'wake', 'ses'];  // iskeletini kabuğun kurduğu sayfalar (Göz, Ayarlar arayuz.html'de)
   const V = new URLSearchParams(location.search).get('v') || '';
   const AZ = matchMedia('(prefers-reduced-motion: reduce)');
   const tanim = {}, kurulu = new Set(), gorunen = {}, dinleyen = [];
   let etkin = null, pencere = true, acik = SAYFALAR.slice(), TEMA = '', ZORLA = '', cagri = 0, tur = 0, hapY = null;
-  let TEL = { d: 'yok', t: 'Telefon yok' };
+  let TEL = { d: 'yok', t: t('kabuk.telefon_yok') };
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kok = ad => $(`.sayfa[data-sayfa="${ad}"]`);
@@ -199,18 +199,25 @@
 
   // kapanış kutusu (kabuk X'e basılınca çağırır): m = {goz: işlenen gönderi, ekran: 1, kamera: 1} (sayı: eski Göz)
   // "Bitince kapat" yalnız Göz işi varken: Kamera ve İkinci ekran kendiliğinden bitmez
-  const MESGUL = { goz: x => `${esc(x)} gönderi işleniyor`, kamera: () => 'Kamera açık', ekran: () => 'İkinci ekran açık', ses: () => 'Conch çalıyor' };
+  const MESGUL = { goz: x => t(x == 1 ? 'kabuk.goz_isleniyor_1' : 'kabuk.goz_isleniyor', { n: esc(x) }), kamera: () => t('kabuk.kamera_acik'), ekran: () => t('kabuk.ekran_acik'), ses: () => t('kabuk.ses_caliyor') };
   function kapanisSor(m) {
     if ($('.kapanis')) return;
     if (typeof m !== 'object' || !m) m = { goz: +m || 0 };
     const sat = Object.keys(MESGUL).filter(a => m[a] > 0).map(a => MESGUL[a](m[a])), g = m.goz > 0;
     const k = document.createElement('div'); k.className = 'kapanis';
-    k.innerHTML = `<div role="alertdialog" aria-labelledby="kpb"><b id="kpb">${sat.length ? sat.join(' · ') : 'Kapat'}</b>${g ? '<p>Şimdi kapatırsan kaldıkları yerden sonra devam eder.</p>' : ''}<div class="alt">${g ? '<button class="btn ana" data-m="bitince">Bitince kapat</button>' : ''}<button class="btn${g ? '' : ' ana'}" data-m="tepsi">Tepsiye küçült</button><button class="btn" data-m="simdi">Tamamen kapat</button><button class="btn sade" data-m="vazgec">Vazgeç</button></div></div>`;
+    k.innerHTML = `<div role="alertdialog" aria-labelledby="kpb"><b id="kpb">${sat.length ? sat.join(' · ') : t('kabuk.kapat')}</b>${g ? `<p>${t('kabuk.kapat_uyari')}</p>` : ''}<div class="alt">${g ? `<button class="btn ana" data-m="bitince">${t('kabuk.bitince')}</button>` : ''}<button class="btn${g ? '' : ' ana'}" data-m="tepsi">${t('kabuk.tepsi')}</button><button class="btn" data-m="simdi">${t('kabuk.tamamen')}</button><button class="btn sade" data-m="vazgec">${t('kabuk.vazgec')}</button></div></div>`;
     document.body.appendChild(k); k.querySelector('.ana').focus();
-    k.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { api('helm')?.kapat(b.dataset.m); k.remove(); if (b.dataset.m === 'bitince') window.tost?.('Sıra bitince kapanacak', { tur: 'canli' }); });
+    k.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { api('helm')?.kapat(b.dataset.m); k.remove(); if (b.dataset.m === 'bitince') window.tost?.(t('kabuk.sira_bitince'), { tur: 'canli' }); });
     k.onkeydown = e => { if (e.key === 'Escape') { api('helm')?.kapat('vazgec'); k.remove(); } };
   }
 
+  // arayüz dili: kaydedilir, dil değiştiyse sayfa yeni dille yeniden yüklenir (tepsi menüsünü Rust kurar)
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('#dilsec [data-v]'); if (!b) return;
+    const r = await api('helm')?.dil?.(b.dataset.v);
+    const d = r?.dil || (b.dataset.v === 'sistem' ? window.dil : b.dataset.v);
+    if (d !== window.dil) { const u = new URL(location.href); u.searchParams.set('dil', d); location.replace(u); }
+  });
   document.addEventListener('click', e => { const b = e.target.closest('#temasec [data-t]'); if (!b) return; TEMA = b.dataset.t; api('helm')?.tema(TEMA); tema(); });
   document.addEventListener('keydown', e => {  // Ctrl+1..6 sayfa, Ctrl+, Ayarlar
     if (!e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -229,6 +236,7 @@
     let s = null;
     try { s = await api('helm')?.sayfalar(); } catch (e) { console.error(e); }
     if (s) { acik = SAYFALAR.filter(a => s.sayfalar.includes(a)); TEMA = s.tema || ''; ZORLA = s.tema_zorla || ''; document.title = s.ad; }
+    const ds = $('#dilsec'); if (ds) { Helm.seg(ds); ds._sec(s?.dil_secim || 'sistem', false); }
     $$('.rd').forEach(b => { b.hidden = !acik.includes(b.dataset.s); });
     $('.ray-ay').hidden = !acik.some(a => a !== 'goz' && a !== 'ayarlar');
     tema();
