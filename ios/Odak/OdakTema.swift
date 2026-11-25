@@ -43,10 +43,10 @@ enum OdakBicim {
 
     static func thermalWord(_ t: OdakThermal) -> String {
         switch t {
-        case .nominal: return "Isı normal"
-        case .fair: return "Ilık"
-        case .serious: return "Isındı"
-        case .critical: return "Kritik"
+        case .nominal: return L("Isı normal")
+        case .fair: return L("Ilık")
+        case .serious: return L("Isındı")
+        case .critical: return L("Kritik")
         }
     }
 }

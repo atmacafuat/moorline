@@ -67,8 +67,8 @@
         <div class="eylem">
           <div class="seg kucuk mod"><button data-v="usb" data-m="usb">${ik('k-usb')}USB</button><button data-v="wifi" data-m="wifi">${ik('k-wifi')}Wi-Fi</button></div>
           <label class="kalan ip"><input class="mono" inputmode="decimal" spellcheck="false" placeholder="192.168.1.20" aria-label="IP"></label>
-          <label class="kalan kod"><input class="mono" inputmode="numeric" maxlength="6" spellcheck="false" placeholder="kod" aria-label="Kod"></label>
-          <span class="vk mono"><i class="nokta"></i>Sanal kamera</span>
+          <label class="kalan kod"><input class="mono" inputmode="numeric" maxlength="6" spellcheck="false" placeholder="${t('kamera.kod')}" aria-label="${t('kamera.kod_a')}"></label>
+          <span class="vk mono"><i class="nokta"></i>${t('kamera.sanal')}</span>
           <button class="hapd acb"></button>
         </div>
       </div></section>
@@ -152,7 +152,7 @@
   }
 
   // ---------- çizim ----------
-  const LENS = c => c.position === 'front' ? 'Ön' : /UltraWide/.test(c.device_type) ? '0.5×' : /Telephoto/.test(c.device_type) ? 'Tele' : '1×';
+  const LENS = c => c.position === 'front' ? t('kamera.on') : /UltraWide/.test(c.device_type) ? '0.5×' : /Telephoto/.test(c.device_type) ? 'Tele' : '1×';
   const SIRA = c => c.position === 'front' ? 9 : /UltraWide/.test(c.device_type) ? 0 : /Telephoto/.test(c.device_type) ? 2 : 1;
   function ciz(d) {
     if (!d) return;
@@ -168,23 +168,23 @@
     // Odak'ın "Wi-Fi: telefonun IP adresini girin" gibi cümleleri yazılmaz: IP alanı kırmızı halkayla işaretlenir, kısa etiket kalır
     const ipYok = [d.durum, d.hata, ...(d.olay || []).map(o => o[1])].some(x => IPYOK.test(x || ''));
     $('.ip').classList.toggle('istek', ipYok && mod === 'wifi');
-    const kisa = x => IPYOK.test(x || '') ? 'IP yok' : x;
+    const kisa = x => IPYOK.test(x || '') ? t('kamera.ip_yok') : x;
     const [bas, alt] = {
       kapali: ['', ''],
-      basliyor: ['Başlıyor', ''],
-      bekliyor: [kisa(d.durum) || 'iPhone bekleniyor', mod === 'wifi' ? d.ayar?.ip || '' : ''],  // USB zaten şeritte
-      canli: ['Görüntü geliyor', yer],
-      hata: ['Odak kapandı', kisa(d.hata) || ''],
-      zaten: ['Odak zaten açık', ''],
-      eksik: ['Odak bulunamadı', 'Odak.exe'],
+      basliyor: [t('kamera.basliyor'), ''],
+      bekliyor: [kisa(d.durum) || t('kamera.iphone_bekleniyor'), mod === 'wifi' ? d.ayar?.ip || '' : ''],  // USB zaten şeritte
+      canli: [t('kamera.goruntu_geliyor'), yer],
+      hata: [t('kamera.odak_kapandi'), kisa(d.hata) || ''],
+      zaten: [t('kamera.odak_zaten'), ''],
+      eksik: [t('kamera.odak_yok'), 'Odak.exe'],
     }[a];
     yaz($('.bekle b'), bas); yaz($('.bekle small'), alt);
     // başlık altı: kısa durum (+ mercek)
     const cam = (d.caps?.cameras || []).find(x => x.id === s.camera), m = mod === 'wifi' ? 'wi-fi' : 'usb';
-    yaz(K.querySelector('.sbas small'), { kapali: '', basliyor: 'başlıyor', bekliyor: `${m} · bekliyor`, canli: `${m} · canlı${s.w ? ` · ${s.w}×${s.h}` : ''}${cam ? ` · ${LENS(cam)}` : ''}`, hata: 'hata', zaten: 'zaten açık', eksik: 'araç eksik' }[a]);
+    yaz(K.querySelector('.sbas small'), { kapali: '', basliyor: t('kamera.u_basliyor'), bekliyor: t('kamera.u_bekliyor', { m }), canli: `${t('kamera.u_canli', { m })}${s.w ? ` · ${s.w}×${s.h}` : ''}${cam ? ` · ${LENS(cam)}` : ''}`, hata: t('kamera.u_hata'), zaten: t('kamera.u_zaten'), eksik: t('kamera.u_eksik') }[a]);
     // vizör üstü: Canlı + süre (bu oturumda canlı geçen), çözünürlük · fps · Mbps
     if (a === 'canli') canliT0 ||= Date.now(); else if (a !== 'bekliyor') canliT0 = 0;
-    yaz($('.hd'), a === 'canli' ? 'Canlı' : a === 'bekliyor' ? 'Bekliyor' : '');
+    yaz($('.hd'), a === 'canli' ? t('kamera.canli') : a === 'bekliyor' ? t('kamera.bekliyor') : '');
     const sn = canliT0 && a === 'canli' ? Math.floor((Date.now() - canliT0) / 1000) : -1;
     yaz($('.sure'), sn < 0 ? '' : `${String(Math.floor(sn / 60)).padStart(2, '0')}:${String(sn % 60).padStart(2, '0')}`);
     yaz($('.cz-c'), s.w ? `${s.w}×${s.h}` : '');
@@ -194,9 +194,9 @@
     const ne = kapat ? 'kapat' : a === 'basliyor' ? 'bekle' : 'ac';
     if (b.dataset.n !== ne) {
       b.dataset.n = ne;
-      const t = a === 'hata' || a === 'zaten' ? 'Yeniden aç' : 'Aç';
-      b.innerHTML = kapat ? `${ik('x')}Kes` : t;
-      yaz(acd.querySelector('.yz'), t);
+      const ac = a === 'hata' || a === 'zaten' ? t('kamera.yeniden_ac') : t('kamera.ac');
+      b.innerHTML = kapat ? `${ik('x')}${t('kamera.kes')}` : ac;
+      yaz(acd.querySelector('.yz'), ac);
     }
     b.disabled = acd.disabled = a === 'eksik';
     const mesgul = a === 'basliyor' || !!b._bas || !!acd._bas;
@@ -213,7 +213,7 @@
     onizle();
   }
   const IPYOK = /IP adres/i;
-  const TR = { set_kaydet: 'Set kaydedilemedi', set_yukle: 'Set yüklenemedi', set_sil: 'Set silinemedi', goruntu: 'LUT bulunamadı', set: 'Telefon ayarı gönderilemedi' };
+  const TR = { set_kaydet: t('kamera.e_set_kaydet'), set_yukle: t('kamera.e_set_yukle'), set_sil: t('kamera.e_set_sil'), goruntu: t('kamera.e_lut'), set: t('kamera.e_set') };
 
   // ---------- denetim parçaları ----------
   const sw = (ad, acikmi, etiket = '') => `<button class="anh${acikmi ? ' on' : ''}" role="switch" aria-checked="${!!acikmi}" data-sw="${ad}" aria-label="${esc(etiket || ad)}"></button>`;
@@ -244,7 +244,7 @@
     return +v.toFixed(4);
   }
   const bol = (id, baslik, ic, sag = '') => `<details class="bol" data-b="${id}"${ACIK.has(id) ? ' open' : ''}>
-    <summary><span class="bb">${baslik}</span><span class="oz mono"></span>${sag ? `<span class="oto mono">oto</span>${sag}` : ''}${ik('k-ok')}</summary><div class="bi">${ic}</div></details>`;
+    <summary><span class="bb">${baslik}</span><span class="oz mono"></span>${sag ? `<span class="oto mono">${t('kamera.oto')}</span>${sag}` : ''}${ik('k-ok')}</summary><div class="bi">${ic}</div></details>`;
   const sat = (ikon, ad, anah) => `<div class="satir-a">${ikon ? ik(ikon) : ''}<span>${ad}</span>${anah}</div>`;
 
   function bicimler(c) {  // Oturum.Formats ile aynı kural: 4K'ya kadar, 60 ve 30
@@ -279,24 +279,24 @@
   }
 
   function mercek(c, s, g) {
-    let h = '<div class="kb">Mercek</div>';
+    let h = `<div class="kb">${t('kamera.mercek')}</div>`;
     if (c) {
       const kam = (c.cameras || []).slice().sort((a, b) => SIRA(a) - SIRA(b));
       if (kam.length > 1) h += `<div class="seg lens">${kam.map(x => `<button class="${x.position === 'front' ? '' : 'mono'}" data-v="${esc(x.id)}" data-cam="${esc(x.id)}" title="${esc(x.name)}">${esc(LENS(x))}</button>`).join('')}</div>`;
       if (c.zoom_max > c.zoom_min) h += kay('zoom', 'Zoom', c.zoom_min, c.zoom_max, s.zoom ?? c.zoom_min, 'zoom', { log: true });
     }
     h += '<div class="satirlar">';
-    if (c?.torch) h += sat('k-fener', 'Fener', sw('torch', s.torch, 'Fener'));
-    h += sat('k-ayna', 'Ayna', sw('ayna', g.ayna, 'Ayna'));
+    if (c?.torch) h += sat('k-fener', t('kamera.fener'), sw('torch', s.torch, t('kamera.fener')));
+    h += sat('k-ayna', t('kamera.ayna'), sw('ayna', g.ayna, t('kamera.ayna')));
     return h + '</div>';
   }
 
   // Renk: LUT dosyası (Odak süzgeci). Yok = kaldır, ad = seçili LUT, + = .cube seç
   function renk(el, lut) {
     const ad = lut ? lut.split(/[\\/]/).pop().replace(/\.cube$/i, '') : '';
-    el.innerHTML = `<div class="kb">Renk</div><div class="cipler">
-      <button class="cip${lut ? '' : ' on'}" data-lut="yok">Yok</button>${lut ? `<button class="cip on lutad" title="${esc(lut)}">${esc(ad)}</button>` : ''}
-      <button class="cip lutb" aria-label="LUT seç">${ik('k-arti')}LUT</button></div>`;
+    el.innerHTML = `<div class="kb">${t('kamera.renk')}</div><div class="cipler">
+      <button class="cip${lut ? '' : ' on'}" data-lut="yok">${t('kamera.yok')}</button>${lut ? `<button class="cip on lutad" title="${esc(lut)}">${esc(ad)}</button>` : ''}
+      <button class="cip lutb" aria-label="${t('kamera.lut_sec')}">${ik('k-arti')}LUT</button></div>`;
     const yeni = y => { D.ayar.lut = y; gonder({ komut: 'goruntu', lut: y }); lutAnah = y; renk(el, y); };
     el.querySelector('[data-lut]').onclick = () => { if (lut) yeni(''); };
     el.querySelector('.lutb').onclick = async () => { const y = await api().lut_sec(); if (y) yeni(y); };
@@ -307,31 +307,31 @@
     if (c) {
       const man = s.ae === 'manual';
       const pz = man && c.ae_custom
-        ? kay('iso', 'ISO', c.iso_min, c.iso_max, s.iso ?? c.iso_min, 'tam', { log: true }) + kay('exposure_ns', 'Enstantane', Math.max(c.exp_min_ns, 1e5 / 10), c.exp_max_ns, s.exposure_ns ?? 16666666, 'enst', { log: true })
+        ? kay('iso', 'ISO', c.iso_min, c.iso_max, s.iso ?? c.iso_min, 'tam', { log: true }) + kay('exposure_ns', t('kamera.enstantane'), Math.max(c.exp_min_ns, 1e5 / 10), c.exp_max_ns, s.exposure_ns ?? 16666666, 'enst', { log: true })
         : kay('ev', 'EV', c.ev_min ?? -2, c.ev_max ?? 2, s.ev ?? 0, 'ev', { adim: .1, var: 0 });
-      h += bol('poz', 'Pozlama', pz, c.ae_custom ? sw('ae', !man, 'Otomatik pozlama') : '');
+      h += bol('poz', t('kamera.pozlama'), pz, c.ae_custom ? sw('ae', !man, t('kamera.oto_pozlama')) : '');
       if (c.af_lens_position || c.af_lock) {
         const m = s.af === 'manual';
-        h += bol('odak', 'Odak', m && c.af_lens_position ? kay('lens_position', 'Konum', 0, 1, s.lens_position ?? .5, 'lens') : `<div class="not mono">oto</div>`, sw('af', !m, 'Otomatik odak'));
+        h += bol('odak', t('kamera.odak'), m && c.af_lens_position ? kay('lens_position', t('kamera.konum'), 0, 1, s.lens_position ?? .5, 'lens') : `<div class="not mono">${t('kamera.oto')}</div>`, sw('af', !m, t('kamera.oto_odak')));
       }
       if (c.wb_gains) {
         const m = s.awb === 'manual';
-        h += bol('bd', 'Beyaz dengesi', m ? kay('kelvin', 'Sıcaklık', 2500, 8000, s.kelvin ?? 5000, 'kel') + kay('tint', 'Ton', -150, 150, s.tint ?? 0, 'isa', { var: 0 }) : `<div class="not mono">oto</div>`, sw('awb', !m, 'Otomatik beyaz dengesi'));
+        h += bol('bd', t('kamera.beyaz_dengesi'), m ? kay('kelvin', t('kamera.sicaklik'), 2500, 8000, s.kelvin ?? 5000, 'kel') + kay('tint', t('kamera.ton'), -150, 150, s.tint ?? 0, 'isa', { var: 0 }) : `<div class="not mono">${t('kamera.oto')}</div>`, sw('awb', !m, t('kamera.oto_beyaz')));
       }
     }
     // görüntü (PC tarafı, Odak süzgeçleri)
-    const gor = kay('g:netlik', 'Netlik', 0, 100, g.netlik ?? 0, 'tam', { adim: 1, var: 0 })
-      + ['kontrast:Kontrast', 'parlaklik:Parlaklık', 'doygunluk:Doygunluk', 'sicaklik:Sıcaklık'].map(x => { const [k, e] = x.split(':'); return kay('g:' + k, e, -100, 100, g[k] ?? 0, 'isa', { adim: 1, var: 0 }); }).join('');
-    h += bol('gor', 'Görüntü', gor);
+    const gor = kay('g:netlik', t('kamera.netlik'), 0, 100, g.netlik ?? 0, 'tam', { adim: 1, var: 0 })
+      + [['kontrast', t('kamera.kontrast')], ['parlaklik', t('kamera.parlaklik')], ['doygunluk', t('kamera.doygunluk')], ['sicaklik', t('kamera.sicaklik')]].map(([k, e]) => { return kay('g:' + k, e, -100, 100, g[k] ?? 0, 'isa', { adim: 1, var: 0 }); }).join('');
+    h += bol('gor', t('kamera.goruntu'), gor);
     if (c) {  // ileri: biçim, kodek, bit hızı, telefon efektleri
       let il = '';
       const fl = bicimler(c);
-      if (fl.length > 1) il += `<div class="alt-b">Biçim</div><div class="cipler bic">${fl.map(f => `<button class="cip mono" data-f="${esc(f.w)}x${esc(f.h)}x${esc(f.fps)}"${f.w > 1920 && s.codec !== 'hevc' ? ' disabled' : ''}>${BAD(f)}</button>`).join('')}</div>`;
-      if ((c.codecs || []).length > 1) il += `<div class="alt-b">Kodek</div><div class="seg kucuk kodek">${c.codecs.map(x => `<button data-v="${esc(x)}" data-codec="${esc(x)}">${x === 'hevc' ? 'HEVC' : 'H.264'}</button>`).join('')}</div>`;
-      if (s.bitrate) il += kay('bitrate', 'Bit hızı', 5e6, 100e6, s.bitrate, 'mbps', { log: true, adim: 1e6 });
-      if (c.portrait_blur) il += sat('', 'Arka plan bulanıklığı', sw('portrait_blur', s.portrait_blur, 'Arka plan bulanıklığı')) + (s.portrait_blur ? kay('blur_strength', 'Güç', 0, 1, s.blur_strength ?? .5, 'yuz') : '');
-      if (c.auto_frame) il += sat('', 'Otomatik kadraj', sw('auto_frame', s.auto_frame, 'Otomatik kadraj'));
-      if (il) h += bol('ileri', 'İleri', il);
+      if (fl.length > 1) il += `<div class="alt-b">${t('kamera.bicim')}</div><div class="cipler bic">${fl.map(f => `<button class="cip mono" data-f="${esc(f.w)}x${esc(f.h)}x${esc(f.fps)}"${f.w > 1920 && s.codec !== 'hevc' ? ' disabled' : ''}>${BAD(f)}</button>`).join('')}</div>`;
+      if ((c.codecs || []).length > 1) il += `<div class="alt-b">${t('kamera.kodek')}</div><div class="seg kucuk kodek">${c.codecs.map(x => `<button data-v="${esc(x)}" data-codec="${esc(x)}">${x === 'hevc' ? 'HEVC' : 'H.264'}</button>`).join('')}</div>`;
+      if (s.bitrate) il += kay('bitrate', t('kamera.bit_hizi'), 5e6, 100e6, s.bitrate, 'mbps', { log: true, adim: 1e6 });
+      if (c.portrait_blur) il += sat('', t('kamera.arka_blur'), sw('portrait_blur', s.portrait_blur, t('kamera.arka_blur'))) + (s.portrait_blur ? kay('blur_strength', t('kamera.guc'), 0, 1, s.blur_strength ?? .5, 'yuz') : '');
+      if (c.auto_frame) il += sat('', t('kamera.oto_kadraj'), sw('auto_frame', s.auto_frame, t('kamera.oto_kadraj')));
+      if (il) h += bol('ileri', t('kamera.ileri'), il);
     }
     return h;
   }
@@ -418,16 +418,16 @@
     oz('odak', s.af === 'manual' ? BIC.lens(s.lens_position ?? 0) : '');
     oz('bd', s.awb === 'manual' ? BIC.kel(s.kelvin) : '');
     const degisen = ['netlik', 'kontrast', 'parlaklik', 'doygunluk', 'sicaklik'].filter(k => g[k]).length;
-    oz('gor', degisen ? `${degisen} ayar` : '');
+    oz('gor', degisen ? t('kamera.n_ayar', { n: degisen }) : '');
     oz('ileri', s.w ? BAD({ w: s.w, h: s.h, fps: Math.round(s.fps) }) : '');
   }
 
   // ---------- ön ayar (Odak setleri): satır = yükle, × = sil (iki tık), Kaydet = yeni ---------
   function setlerCiz(el, l, aktif, durumVar) {
     el.hidden = !l.length && !durumVar;  // ne yüklenecek set ne kaydedilecek durum var: kart hiç görünmez
-    el.innerHTML = `<div class="kb">Ön ayar<div class="sagda"><button class="hapd cip yeni"${durumVar ? '' : ' disabled'}>${ik('k-kaydet')}Kaydet</button></div></div>
-      <div class="liste">${l.map(a => `<div class="satir cip set${a === aktif ? ' sel' : ''}"><button class="ya" data-ad="${esc(a)}">${esc(a)}</button><span class="tik">${ik('k-tik')}</span><button class="sil" data-ad="${esc(a)}" aria-label="Sil">${ik('x')}</button></div>`).join('')}
-      <label class="satir cip giris" hidden><input maxlength="24" spellcheck="false" placeholder="ad"></label></div>`;
+    el.innerHTML = `<div class="kb">${t('kamera.on_ayar')}<div class="sagda"><button class="hapd cip yeni"${durumVar ? '' : ' disabled'}>${ik('k-kaydet')}${t('kamera.kaydet')}</button></div></div>
+      <div class="liste">${l.map(a => `<div class="satir cip set${a === aktif ? ' sel' : ''}"><button class="ya" data-ad="${esc(a)}">${esc(a)}</button><span class="tik">${ik('k-tik')}</span><button class="sil" data-ad="${esc(a)}" aria-label="${t('kamera.sil')}">${ik('x')}</button></div>`).join('')}
+      <label class="satir cip giris" hidden><input maxlength="24" spellcheck="false" placeholder="${t('kamera.ad')}"></label></div>`;
     el.querySelectorAll('.ya').forEach(b => b.onclick = () => { gonder({ komut: 'set_yukle', ad: b.dataset.ad }); el.querySelectorAll('.set').forEach(x => x.classList.toggle('sel', x.contains(b))); });
     el.querySelectorAll('.sil').forEach(b => b.onclick = () => {
       const c = b.closest('.set');

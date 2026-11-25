@@ -58,7 +58,7 @@ struct OgeDurum: Equatable {
 enum Durum {
     static let adlar = ["geldi": "Geldi", "indiriliyor": "İndiriliyor", "dinleniyor": "Dinleniyor", "inceleniyor": "İnceleniyor",
                         "hazir": "Hazır", "tekrar": "Tekrar", "hata": "Hata", "iptal": "İptal", "bekliyor": "Bekliyor"]
-    static func ad(_ d: String?) -> String { adlar[d ?? ""] ?? "İnceleniyor" }
+    static func ad(_ d: String?) -> String { L(adlar[d ?? ""] ?? "İnceleniyor") }
 }
 
 extension Depo {
@@ -86,23 +86,23 @@ extension Depo {
     }
 
     func ogeDurum(_ o: Oge) -> OgeDurum {
-        if o.durum == "bekliyor" { return OgeDurum(adim: 0, ad: "Bekliyor") }
-        if let i = eslesme[o.id] { return OgeDurum(adim: 4, ad: "Hazır", inceleme: i.id) }
+        if o.durum == "bekliyor" { return OgeDurum(adim: 0, ad: L("Bekliyor")) }
+        if let i = eslesme[o.id] { return OgeDurum(adim: 4, ad: L("Hazır"), inceleme: i.id) }
         if let i = canli?.islenenler?.first(where: { $0.oid == o.id }) {
             return OgeDurum(adim: 3, ad: Durum.ad(i.durum), canli: true)
         }
-        if canli?.bekleyenler?.contains(where: { $0.oid == o.id }) == true { return OgeDurum(adim: 2, ad: "PC aldı") }
+        if canli?.bekleyenler?.contains(where: { $0.oid == o.id }) == true { return OgeDurum(adim: 2, ad: L("PC aldı")) }
         if let p = canli?.parti?.ogeler?.first(where: { $0.oid == o.id }) ?? ogeSon[o.id] {
             switch p.durum ?? "" {
-            case "geldi", "bekliyor": return OgeDurum(adim: 2, ad: p.durum == "geldi" ? "PC aldı" : "Bekliyor")
+            case "geldi", "bekliyor": return OgeDurum(adim: 2, ad: p.durum == "geldi" ? L("PC aldı") : L("Bekliyor"))
             case "indiriliyor", "dinleniyor", "inceleniyor": return OgeDurum(adim: 3, ad: Durum.ad(p.durum), canli: true)
             case "hazir", "tekrar": return OgeDurum(adim: 4, ad: Durum.ad(p.durum), inceleme: p.inceleme)
             case "hata", "iptal": return OgeDurum(adim: -1, ad: Durum.ad(p.durum))
             default: break
             }
         }
-        if hata(o.id) != nil { return OgeDurum(adim: -1, ad: "Hata") }
-        return OgeDurum(adim: 1, ad: "Gönderildi")
+        if hata(o.id) != nil { return OgeDurum(adim: -1, ad: L("Hata")) }
+        return OgeDurum(adim: 1, ad: L("Gönderildi"))
     }
 
     // PC sırası: one_al | iptal.
@@ -147,12 +147,12 @@ extension Depo {
 
     // Soru sor: (cevap, maliyet $) ya da hata metni.
     func sor(_ id: String, _ soru: String) async -> Result<(String, Double), SoruHatasi> {
-        guard let taban else { return .failure(SoruHatasi(metin: "PC yok")) }
+        guard let taban else { return .failure(SoruHatasi(metin: L("PC yok"))) }
         guard let j = await Gonderici.postYanit("soru", taban, ["id": id, "soru": soru], sure: 90) else {
-            return .failure(SoruHatasi(metin: "Gitmedi"))
+            return .failure(SoruHatasi(metin: L("Gitmedi")))
         }
         guard j["ok"] as? Bool == true, let cevap = j["cevap"] as? String else {
-            return .failure(SoruHatasi(metin: (j["hata"] as? String) ?? "Olmadı"))
+            return .failure(SoruHatasi(metin: (j["hata"] as? String) ?? L("Olmadı")))
         }
         let dolar = (j["maliyet"] as? Double) ?? (j["maliyet"] as? NSNumber)?.doubleValue ?? 0
         if let k = incelemeler.firstIndex(where: { $0.id == id }) {

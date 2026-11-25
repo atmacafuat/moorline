@@ -1,6 +1,7 @@
 name: Goz
 options:
   bundleIdPrefix: $(MOORLINE_BUNDLE_PREFIX)
+  developmentLanguage: en   # anahtar = Türkçe metin; tr.lproj boş (anahtar döner), İngilizce Ortak/en.lproj; tr/en dışı dil İngilizceye düşer
   deploymentTarget:
     iOS: "26.0"
 configFiles:
@@ -32,9 +33,10 @@ targets:
         CFBundleDisplayName: "Moorline"
         MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
         LSRequiresIPhoneOS: true
-        CFBundleDevelopmentRegion: tr
+        CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - tr
+          - en
         UIRequiresFullScreen: true
         NSLocalNetworkUsageDescription: "Moorline, yerel ağdaki eşleştirdiğin bilgisayarına paylaştıklarını gönderir ve onu uzaktan yönetir."
         NSPhotoLibraryAddUsageDescription: "Moorline, bilgisayardan Wake ile gönderdiğin fotoğraf ve videoları Fotoğraflar'a ekler."
@@ -82,6 +84,9 @@ targets:
       path: GozPaylas/Info.plist
       properties:
         CFBundleDisplayName: "Göz"
+        CFBundleLocalizations:
+          - tr
+          - en
         MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
         NSLocalNetworkUsageDescription: "Göz, paylaştığın bağlantı ve fotoğrafları aynı Wi-Fi ağındaki bilgisayarına göndermek için yerel ağa erişir."
         NSBonjourServices:
@@ -112,6 +117,9 @@ targets:
       path: WakePaylas/Info.plist
       properties:
         CFBundleDisplayName: "Wake"
+        CFBundleLocalizations:
+          - tr
+          - en
         MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
         NSLocalNetworkUsageDescription: "Wake, paylaştığın dosyaları aynı Wi-Fi ağındaki bilgisayarına olduğu gibi gönderir."
         NSAppTransportSecurity:
@@ -139,6 +147,9 @@ targets:
       path: HelmSes/Info.plist
       properties:
         CFBundleDisplayName: "Moorline Conch"
+        CFBundleLocalizations:
+          - tr
+          - en
         MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
         # v1: yalnız USB (127.0.0.1:5310, PC usbmux ile gelir); Wi-Fi kapalı, yerel ağ izni istenmez.
         NSExtension:

@@ -68,7 +68,7 @@ final class Kumanda: ObservableObject {
             geriSay(e, c.sure ?? 5)
         } else if e.tur == "uygulama" {
             if let i = durum?.eylemler.firstIndex(where: { $0.id == e.id }) { durum?.eylemler[i].acik = true }
-            goster("\(e.ad) açıldı")
+            goster(String(localized: "\(e.ad) açıldı"))
         } else {
             goster(Self.bitti[e.id] ?? e.ad)
         }
@@ -150,6 +150,7 @@ final class Kumanda: ObservableObject {
     }
 
     func goster(_ metin: String, ok: Bool = true) {
+        let metin = L(metin)
         zamanlayici?.cancel()
         kapsul = Kapsul(metin: metin, ok: ok)
         UIAccessibility.post(notification: .announcement, argument: metin)

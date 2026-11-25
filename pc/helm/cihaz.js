@@ -25,13 +25,13 @@
   };
   // 3 adım: telefonda Moorline · tara · burada onayla (çizim, yazı yok denecek kadar az)
   const ADIM = [
-    ['Aç', `<rect x="20" y="6" width="24" height="44" rx="6"/><path d="M29 45h6"/><circle cx="32" cy="24" r="6.5"/><path d="M32 13.5v4M32 30.5v4M21.5 24h4M38.5 24h4"/><circle class="cb-kir" cx="32" cy="24" r="2.2"/>`],
-    ['Tara', `<rect x="20" y="6" width="24" height="44" rx="6"/><path d="M26 18v-3h3M35 15h3v3M38 30v3h-3M29 33h-3v-3"/><path class="cb-tarama" d="M25 24h14"/>`],
-    ['Onayla', `<rect x="6" y="10" width="44" height="30" rx="4"/><path d="M20 48h16M28 40v8"/><rect x="16" y="17" width="24" height="16" rx="3"/><rect class="cb-kirf" x="22" y="26" width="12" height="4" rx="2"/>`],
+    [t('cihaz.ac'), `<rect x="20" y="6" width="24" height="44" rx="6"/><path d="M29 45h6"/><circle cx="32" cy="24" r="6.5"/><path d="M32 13.5v4M32 30.5v4M21.5 24h4M38.5 24h4"/><circle class="cb-kir" cx="32" cy="24" r="2.2"/>`],
+    [t('cihaz.tara'), `<rect x="20" y="6" width="24" height="44" rx="6"/><path d="M26 18v-3h3M35 15h3v3M38 30v3h-3M29 33h-3v-3"/><path class="cb-tarama" d="M25 24h14"/>`],
+    [t('cihaz.onayla'), `<rect x="6" y="10" width="44" height="30" rx="4"/><path d="M20 48h16M28 40v8"/><rect x="16" y="17" width="24" height="16" rx="3"/><rect class="cb-kirf" x="22" y="26" width="12" height="4" rx="2"/>`],
   ];
   const adimHTML = () => `<ol class="cb-adim">${ADIM.map(([t, d], i) => `<li style="--i:${i}"><svg viewBox="0 0 56 56" aria-hidden="true">${d}</svg><span class="mono">${i + 1}</span><b>${t}</b></li>`).join('<li class="cb-ok" aria-hidden="true"></li>')}</ol>`;
-  const IZIN = [['ses', 'Ses', 'ses'], ['kilitle', 'Kilitle', 'kilitle'], ['uyku', 'Uyku', 'uyku'], ['guc', 'Güç', 'guc'], ['conch', 'Conch', 'conch'], ['pano', 'Pano', 'pano']];
-  const once = t => { const s = Date.now() / 1000 - t; return s < 60 ? 'şimdi' : s < 3600 ? Math.floor(s / 60) + ' dk' : s < 86400 ? Math.floor(s / 3600) + ' sa' : Math.floor(s / 86400) + ' g'; };
+  const IZIN = [['ses', t('cihaz.izin_ses'), 'ses'], ['kilitle', t('cihaz.izin_kilitle'), 'kilitle'], ['uyku', t('cihaz.izin_uyku'), 'uyku'], ['guc', t('cihaz.izin_guc'), 'guc'], ['conch', 'Conch', 'conch'], ['pano', t('cihaz.izin_pano'), 'pano']];
+  const once = ts => { const s = Date.now() / 1000 - ts; return s < 60 ? t('cihaz.simdi') : s < 3600 ? t('cihaz.dk', { n: Math.floor(s / 60) }) : s < 86400 ? t('cihaz.sa', { n: Math.floor(s / 3600) }) : t('cihaz.g', { n: Math.floor(s / 86400) }); };
 
   let D = null, sonBes = 0, zam = 0, surdu = false, UYG = [], parlat = '', yeniAcik = false;
   const kapatilan = new Set();   // kartı karar vermeden kapatılan istekler (yeni istek gelene dek yeniden açılmaz)
@@ -43,19 +43,19 @@
 <dialog class="cb-onay" id="cb-onay" aria-labelledby="cb-oad"><div class="cb-ok-kart">
  <div class="cb-bag" aria-hidden="true">${sv(I.tel, 'cb-bt')}<i class="cb-hat"><i></i><i></i><i></i></i>${sv(I.pc, 'cb-bp')}</div>
  <b class="cb-oad" id="cb-oad"></b><span class="cb-oip mono"></span>
- <div class="cb-oe"><button class="hapd buyuk sade" data-o="red">Reddet</button><button class="hapd buyuk kir" data-o="evet">Onayla</button></div>
- <div class="cb-tamam" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><path d="M20 33l8 8 16-17"/></svg><b>Bağlandı</b></div>
+ <div class="cb-oe"><button class="hapd buyuk sade" data-o="red">${t('cihaz.reddet')}</button><button class="hapd buyuk kir" data-o="evet">${t('cihaz.onayla')}</button></div>
+ <div class="cb-tamam" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><path d="M20 33l8 8 16-17"/></svg><b>${t('cihaz.baglandi')}</b></div>
 </div></dialog>
 <dialog class="cb-panel" id="cb-panel" aria-labelledby="cb-pb"><div class="cb-pk">
- <header><b id="cb-pb">Cihazlar</b><button class="hapd yuv" data-p="kapat" aria-label="Kapat">${sv(I.x)}</button></header>
+ <header><b id="cb-pb">${t('cihaz.cihazlar')}</b><button class="hapd yuv" data-p="kapat" aria-label="${t('cihaz.kapat')}">${sv(I.x)}</button></header>
  <div class="cb-pg"><div id="cb-liste"></div>
-  <section class="cb-yeni"><button class="cb-ys" data-p="yeni" aria-expanded="false">${sv(I.arti)}<b>Yeni telefon</b></button><div class="cb-ya"><div class="cb-qr" data-qr></div>${adimHTML()}</div></section>
+  <section class="cb-yeni"><button class="cb-ys" data-p="yeni" aria-expanded="false">${sv(I.arti)}<b>${t('cihaz.yeni_telefon')}</b></button><div class="cb-ya"><div class="cb-qr" data-qr></div>${adimHTML()}</div></section>
  </div></div></dialog>`);
   const onay = $('#cb-onay'), panel = $('#cb-panel');
   const ilk = document.createElement('section');
   ilk.className = 'cb-ilk'; ilk.hidden = true; ilk.setAttribute('aria-labelledby', 'cb-ib');
-  ilk.innerHTML = `<button class="hapd sade cb-sonra" data-i="sonra">Sonra</button>
-<div class="cb-ik"><div class="cb-isol"><b class="cb-ib" id="cb-ib">Telefonu bağla</b>${adimHTML()}</div>
+  ilk.innerHTML = `<button class="hapd sade cb-sonra" data-i="sonra">${t('cihaz.sonra')}</button>
+<div class="cb-ik"><div class="cb-isol"><b class="cb-ib" id="cb-ib">${t('cihaz.telefonu_bagla')}</b>${adimHTML()}</div>
 <div class="cb-qrk"><div class="cb-qr buyuk" data-qr></div><i class="cb-sure"><i></i></i></div></div>`;
   $('#sahne').appendChild(ilk);
 
@@ -63,7 +63,7 @@
   function cipBagla() {
     $$('.sayfa>.ust .rozet').forEach(r => {
       if (r._cb) return; r._cb = 1;
-      r.setAttribute('role', 'button'); r.tabIndex = 0; r.setAttribute('aria-label', 'Cihazlar');
+      r.setAttribute('role', 'button'); r.tabIndex = 0; r.setAttribute('aria-label', t('cihaz.cihazlar'));
       r.onclick = () => ac();
       r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ac(); } };
     });
@@ -76,7 +76,7 @@
     const k = ad.length > 18 ? ad.slice(0, 17) + '…' : ad;
     const p = e.pil && Date.now() / 1000 - e.pil.zaman < 600 ? e.pil : null;  // 10 dk'dan eski pil: gösterilmez
     const pt = p ? ` · %${p.seviye}` : '', pd = p ? (p.seviye <= 20 && !p.sarj ? 'dusuk' : 'var') : '';
-    Helm.telefon(bek.length ? { d: 'bekliyor', t: 'Onay bekliyor' } : !e.var ? { d: 'yok', t: 'Telefon yok' }
+    Helm.telefon(bek.length ? { d: 'bekliyor', t: t('cihaz.onay_bekliyor') } : !e.var ? { d: 'yok', t: t('cihaz.telefon_yok') }
       : e.zaman && Date.now() / 1000 - e.zaman < 600 ? { d: 'bagli', t: `${k} · ${once(e.zaman)}${pt}`, p: pd } : { d: 'uzak', t: k + pt, p: pd });
   }
   function isle(d) {
@@ -136,7 +136,7 @@
   function onayAc(c) {
     onay._id = c.id; onay._tamam = false;
     onay.classList.remove('tamam');
-    onay.querySelector('.cb-oad').textContent = c.ad || 'Telefon';
+    onay.querySelector('.cb-oad').textContent = c.ad || t('cihaz.telefon');
     onay.querySelector('.cb-oip').textContent = c.ip || '';
     onay.querySelectorAll('[data-o]').forEach(b => { b.disabled = false; });
     if (!onay.open) onay.showModal();
@@ -190,10 +190,10 @@
       const iz = new Set(c.izinler || []), on = c.onayli, taze = c.son && Date.now() / 1000 - c.son < 600;
       return `<article class="cb-c${on ? '' : ' bek'}${c.id === parlat ? ' yeni' : ''}" data-c="${esc(c.id)}">
  <div class="cb-cu"><span class="cb-cik">${sv(I.tel)}<i class="cb-d${on ? taze ? ' var' : '' : ' bek'}"></i></span>
-  <div class="cb-cm"><b>${esc(c.ad)}</b><span class="mono">${on ? esc([c.ip, c.son ? once(c.son) : ''].filter(Boolean).join(' · ')) : 'onay bekliyor · ' + esc(c.ip || '')}</span></div>
-  ${on ? `<button class="hapd yuv cb-sil" data-sil aria-label="Kaldır">${sv(I.cop)}</button>` : `<button class="hapd sade" data-red>Reddet</button><button class="hapd kir" data-evet>Onayla</button>`}</div>
- ${on ? `<div class="cb-izb mono">${sv(I.kapali)}<span>Kumanda · ${iz.size ? `${iz.size} / ${izinler.length} açık` : 'hepsi kapalı başlar'}</span></div>
- <div class="cb-iz" role="group" aria-label="Kumanda izinleri">${izinler.map(([i, a, s]) => `<button class="cb-t${iz.has(i) ? ' on' : ''}" data-i="${esc(i)}" aria-pressed="${iz.has(i)}">${sv(s)}<span>${esc(a)}</span><i></i></button>`).join('')}</div>` : ''}
+  <div class="cb-cm"><b>${esc(c.ad)}</b><span class="mono">${on ? esc([c.ip, c.son ? once(c.son) : ''].filter(Boolean).join(' · ')) : t('cihaz.onay_bekliyor_k') + ' · ' + esc(c.ip || '')}</span></div>
+  ${on ? `<button class="hapd yuv cb-sil" data-sil aria-label="${t('cihaz.kaldir')}">${sv(I.cop)}</button>` : `<button class="hapd sade" data-red>${t('cihaz.reddet')}</button><button class="hapd kir" data-evet>${t('cihaz.onayla')}</button>`}</div>
+ ${on ? `<div class="cb-izb mono">${sv(I.kapali)}<span>Kumanda · ${iz.size ? t('cihaz.izin_sayi', { a: iz.size, b: izinler.length }) : t('cihaz.izin_hepsi_kapali')}</span></div>
+ <div class="cb-iz" role="group" aria-label="${t('cihaz.kumanda_izinleri')}">${izinler.map(([i, a, s]) => `<button class="cb-t${iz.has(i) ? ' on' : ''}" data-i="${esc(i)}" aria-pressed="${iz.has(i)}">${sv(s)}<span>${esc(a)}</span><i></i></button>`).join('')}</div>` : ''}
 </article>`;
     }).join('');
     $$('#cb-liste .cb-c').forEach(k => {
@@ -202,7 +202,7 @@
       k.querySelector('[data-red]')?.addEventListener('click', async () => { kapatilan.add(id); isle({ ...D, ...await api().cihaz_kaldir(id) }); });
       const s = k.querySelector('[data-sil]');
       if (s) s.onclick = async () => {
-        if (!s.classList.contains('onay')) { s.classList.add('onay'); s.innerHTML = 'Kaldır?'; setTimeout(() => { if (s.isConnected) { s.classList.remove('onay'); s.innerHTML = sv(I.cop); } }, 4000); return; }
+        if (!s.classList.contains('onay')) { s.classList.add('onay'); s.innerHTML = t('cihaz.kaldir_q'); setTimeout(() => { if (s.isConnected) { s.classList.remove('onay'); s.innerHTML = sv(I.cop); } }, 4000); return; }
         isle({ ...D, ...await api().cihaz_kaldir(id) });
       };
       k.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => {

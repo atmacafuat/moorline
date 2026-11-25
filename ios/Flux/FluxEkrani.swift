@@ -410,7 +410,7 @@ struct FluxKapsul: View {
                     RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                         .stroke(Color.white, lineWidth: 1.3)
                         .frame(width: i == 0 ? 18 : 10, height: i == 0 ? 10 : 18)
-                        .accessibilityLabel(i == 0 ? "Yatay" : "Dikey")
+                        .accessibilityLabel(i == 0 ? L("Yatay") : L("Dikey"))
                 }
             }
             VStack(spacing: 8) {
@@ -428,7 +428,7 @@ struct FluxKapsul: View {
                 }) { i in
                     Text("Aa")
                         .font(F.geist([12, 15, 19][i], .semibold))
-                        .accessibilityLabel(["Retina", "Dengeli", "Büyük yazı"][i])
+                        .accessibilityLabel(L(["Retina", "Dengeli", "Büyük yazı"][i]))
                 }
             }
             VStack(spacing: 6) {
@@ -463,7 +463,7 @@ struct FluxKapsul: View {
 struct FluxEtiket: View {
     let metin: String
     var body: some View {
-        Text(metin)
+        Text(L(metin))
             .font(F.geist(13, .regular, .subheadline))
             .foregroundStyle(FluxTon.ikincil)
     }

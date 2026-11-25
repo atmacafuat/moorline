@@ -53,30 +53,30 @@
         <canvas class="cn-dalga" aria-hidden="true"></canvas>
         <span class="cip" data-d="kapali" role="status"><i></i><span class="ct"></span></span>
       </section>
-      <div class="cn-yollar" role="radiogroup" aria-label="Yol">
+      <div class="cn-yollar" role="radiogroup" aria-label="${t('ses.yol')}">
         <i class="cn-sec"></i>
         <button class="cn-yol" data-v="bt" role="radio">${I.bt}<b class="serif">Bluetooth</b><small class="mono" data-alt="bt"></small></button>
-        <button class="cn-yol" data-v="yayin" role="radio">${I.yayin}<b class="serif">Yayın</b><small class="mono" data-alt="yayin"></small></button>
+        <button class="cn-yol" data-v="yayin" role="radio">${I.yayin}<b class="serif">${t('ses.yayin')}</b><small class="mono" data-alt="yayin"></small></button>
       </div>
       <section class="kutu cn-ses" data-g>
-        <div class="sat"><button class="hapd yuv sus" aria-label="Sessiz" title="Sessiz">${I.ses}</button>
-          <input class="sv" type="range" min="0" max="100" step="1" aria-label="Seviye"><span class="mono svd"></span></div>
-        <div class="sat"><b class="lr">L</b><input class="dg" type="range" min="-100" max="100" step="5" aria-label="Denge"><b class="lr">R</b><span class="mono dgd"></span></div>
-        <div class="sat kis"><span class="ikon" title="Kısayollar">${I.klavye}</span><span class="tuslar"><span class="mod"></span><i class="ara"></i><kbd data-k="sessiz">M</kbd><kbd data-k="artir">↑</kbd><kbd data-k="azalt">↓</kbd>
+        <div class="sat"><button class="hapd yuv sus" aria-label="${t('ses.sessiz')}" title="${t('ses.sessiz')}">${I.ses}</button>
+          <input class="sv" type="range" min="0" max="100" step="1" aria-label="${t('ses.seviye')}"><span class="mono svd"></span></div>
+        <div class="sat"><b class="lr">L</b><input class="dg" type="range" min="-100" max="100" step="5" aria-label="${t('ses.denge')}"><b class="lr">R</b><span class="mono dgd"></span></div>
+        <div class="sat kis"><span class="ikon" title="${t('ses.kisayollar')}">${I.klavye}</span><span class="tuslar"><span class="mod"></span><i class="ara"></i><kbd data-k="sessiz">M</kbd><kbd data-k="artir">↑</kbd><kbd data-k="azalt">↓</kbd>
           <button class="oneri" hidden></button></span>
-          <button class="anh" role="switch" data-sw="kisayol" aria-label="Kısayollar" title="Kısayollar"></button></div>
+          <button class="anh" role="switch" data-sw="kisayol" aria-label="${t('ses.kisayollar')}" title="${t('ses.kisayollar')}"></button></div>
       </section>
       <section class="kutu cn-bt" data-g>
-        <div class="kb">${I.tel}<span class="sagda"><span class="anahtar" title="Medya tuşları telefona">${I.medyatus}<button class="anh" role="switch" data-sw="medya_tus" aria-label="Medya tuşları telefona"></button></span>
-          <span class="anahtar" title="Kendiliğinden bağlan">${I.oto}<button class="anh" role="switch" data-sw="oto" aria-label="Kendiliğinden bağlan"></button></span></span></div>
+        <div class="kb">${I.tel}<span class="sagda"><span class="anahtar" title="${t('ses.medya_tuslari')}">${I.medyatus}<button class="anh" role="switch" data-sw="medya_tus" aria-label="${t('ses.medya_tuslari')}"></button></span>
+          <span class="anahtar" title="${t('ses.oto_baglan')}">${I.oto}<button class="anh" role="switch" data-sw="oto" aria-label="${t('ses.oto_baglan')}"></button></span></span></div>
         <div class="cn-calan" hidden><span class="kapak">${I.nota}<img alt=""></span><span class="metin"><span class="m1"></span><span class="m2"></span></span>
-          <span class="dug"><button class="hapd yuv" data-m="geri" aria-label="Önceki" title="Önceki">${I.geri}</button><button class="hapd yuv buyuk" data-m="oynat" aria-label="Oynat / durdur" title="Oynat / durdur">${I.oynat}</button><button class="hapd yuv" data-m="gec" aria-label="Sonraki" title="Sonraki">${I.gec}</button></span></div>
+          <span class="dug"><button class="hapd yuv" data-m="geri" aria-label="${t('ses.onceki')}" title="${t('ses.onceki')}">${I.geri}</button><button class="hapd yuv buyuk" data-m="oynat" aria-label="${t('ses.oynat_durdur')}" title="${t('ses.oynat_durdur')}">${I.oynat}</button><button class="hapd yuv" data-m="gec" aria-label="${t('ses.sonraki')}" title="${t('ses.sonraki')}">${I.gec}</button></span></div>
         <div class="grup liste"></div>
       </section>
       <section class="kutu cn-yayin" data-g>
         <div class="kb">${I.yayin}<span class="mono o-l"></span><span class="sagda"><span class="seg kucuk" data-a="tampon"><button data-v="20">20</button><button data-v="40">40</button><button data-v="80">80</button></span><span class="mono">ms</span></span></div>
         <div class="cn-tampon" aria-hidden="true"><i class="dol"></i><i class="hdf"></i></div>
-        <div class="olcu mono"><span><small>tampon</small><b class="o-t">–</b></span><span><small>gecikme</small><b class="o-g">–</b></span><span><small>düşen</small><b class="o-d">–</b></span><span><small>boşalma</small><b class="o-b">–</b></span></div>
+        <div class="olcu mono"><span><small>${t('ses.tampon')}</small><b class="o-t">–</b></span><span><small>${t('ses.gecikme')}</small><b class="o-g">–</b></span><span><small>${t('ses.dusen')}</small><b class="o-d">–</b></span><span><small>${t('ses.bosalma')}</small><b class="o-b">–</b></span></div>
       </section>
     </div>`;
     $('.cn-guc').onclick = () => { const y = d?.ayar?.yol; gonder(() => api().yol(y && y !== 'kapali' ? 'kapali' : sakla('conch-son') || 'yayin')); };
@@ -103,17 +103,17 @@
   const dengeYaz = b => Math.abs(b) < .01 ? '' : (b < 0 ? 'L ' : 'R ') + Math.round(Math.abs(b) * 100);
   function cip(x) {
     const s = x.s || {}, y = x.ayar.yol;
-    if (x.eksik) return ['hata', 'ses.exe yok'];
+    if (x.eksik) return ['hata', t('ses.exe_yok')];
     if (x.hata && !x.surec) return ['hata', x.hata];
-    if (y === 'kapali') return ['kapali', 'Kapalı'];
+    if (y === 'kapali') return ['kapali', t('ses.kapali')];
     if (!x.surec || !s.tur) return ['bekliyor', '…'];
     if (y === 'bt') {
       const b = s.bt || {}, ad = b.ad || '';
-      return b.asama === 'bagli' ? ['bagli', ad || 'Bağlı'] : b.asama === 'hata' ? ['hata', b.hata || 'Hata'] : b.asama === 'bekliyor' ? ['bekliyor', ad || 'Bekliyor'] : ['kapali', '—'];
+      return b.asama === 'bagli' ? ['bagli', ad || t('ses.bagli')] : b.asama === 'hata' ? ['hata', b.hata || t('ses.hata')] : b.asama === 'bekliyor' ? ['bekliyor', ad || t('ses.bekliyor')] : ['kapali', '—'];
     }
     const a = s.yayin || {};
     if (a.link) return ['bagli', `USB · ${Math.round(a.gecikme_ms)} ms`];
-    return a.hata ? ['hata', a.hata] : ['bekliyor', 'Bekliyor'];
+    return a.hata ? ['hata', a.hata] : ['bekliyor', t('ses.bekliyor')];
   }
 
   // akış oranı: paket sayacının artış hızı, görülen en yüksek hıza göre (0..1). Yalnız ≥0,4 sn aralıkla güncellenir.
@@ -138,7 +138,7 @@
     $('[data-a=tampon]')._sec?.(String(a.tampon));
     const [dd, mt] = cip(x), c = $('.cip');
     c.dataset.d = dd; c.querySelector('.ct').textContent = mt; c.title = mt;
-    kok.querySelector('.sbas small').textContent = { kapali: 'kapalı', bt: 'Bluetooth', yayin: 'yayın' }[a.yol] || '';
+    kok.querySelector('.sbas small').textContent = { kapali: t('ses.k_kapali'), bt: 'Bluetooth', yayin: t('ses.k_yayin') }[a.yol] || '';
     // hareket durumu
     const ak = a.yol === 'yayin' && dd === 'bagli' ? akis(y) : akis({});
     const yeni = a.yol === 'kapali' ? 'kapali' : dd === 'bekliyor' ? 'bagliyor' : dd === 'hata' ? 'hata' : ak > 0 ? 'akiyor' : 'bagli';
@@ -149,7 +149,7 @@
     const nb = (b.cihazlar || []).length;
     const nbs = nb || (b.asama ? 0 : +sakla('conch-bt') || 0);   // kapalıyken liste gelmez: son bilinen sayı
     if (nb) sakla('conch-bt', nb);
-    $('[data-alt=bt]').innerHTML = b.asama === 'bagli' && b.ad ? esc(b.ad) : nbs ? `${nbs} cihaz` : I.esle;
+    $('[data-alt=bt]').innerHTML = b.asama === 'bagli' && b.ad ? esc(b.ad) : nbs ? t(nbs === 1 ? 'ses.n_cihaz_1' : 'ses.n_cihaz', { n: nbs }) : I.esle;
     $('[data-alt=yayin]').textContent = y.link ? `USB · ${Math.round(y.gecikme_ms)} ms` : 'USB';
     // ses
     const sus = $('.sus');
@@ -166,15 +166,15 @@
     const k = s.kisayol || {};
     const mod = k.mod || a.kisayol_mod || 'ctrl+alt', mk = $('.tuslar .mod');
     if (mk.dataset.v !== mod) { mk.dataset.v = mod; mk.innerHTML = modKbd(mod); }
-    $$('.tuslar kbd[data-k]').forEach(e => { const z = !!(k.acik && k[e.dataset.k] === false); e.classList.toggle('cakisma', z); e.title = z ? 'Başka uygulamada' : ''; });
+    $$('.tuslar kbd[data-k]').forEach(e => { const z = !!(k.acik && k[e.dataset.k] === false); e.classList.toggle('cakisma', z); e.title = z ? t('ses.baska_uygulama') : ''; });
     const on = $('.oneri'), ov = k.acik && k.oneri ? k.oneri : '';
     on.hidden = !ov;
-    if (ov && on.dataset.v !== ov) { on.dataset.v = ov; on.innerHTML = I.degis + modKbd(ov); on.title = 'Boştaki birleşime geç'; on.setAttribute('aria-label', on.title); }
+    if (ov && on.dataset.v !== ov) { on.dataset.v = ov; on.innerHTML = I.degis + modKbd(ov); on.title = t('ses.bos_birlesim'); on.setAttribute('aria-label', on.title); }
     // şimdi çalan (BT bağlı; Windows telefonun medya oturumunu gösteriyorsa)
     const m = s.medya || {}, cal = $('.cn-calan'), btb = a.yol === 'bt' && b.asama === 'bagli';
     cal.hidden = !btb;
     cal.classList.toggle('yok', !m.destek);
-    cal.title = m.destek ? '' : 'Telefon medyası görünmüyor';
+    cal.title = m.destek ? '' : t('ses.medya_yok');
     cal.querySelector('.m1').textContent = m.destek ? m.baslik || '—' : '—';
     cal.querySelector('.m2').textContent = m.destek ? m.sanatci || '' : '';
     $$('.cn-calan [data-m]').forEach(e => e.disabled = !m.destek);
@@ -190,8 +190,8 @@
     $('.liste').innerHTML = l.length ? l.map(c => {
       const bu = c.id === b.id || c.id === a.bt_id, as = bu ? b.asama : '';
       const kes = as === 'bagli' || as === 'bekliyor';
-      return `<button class="satir" data-id="${esc(c.id)}" data-a="${as || ''}" title="${kes ? 'Bağlı' : 'Bağlan'}"><span class="ikon">${I.tel}</span><span class="metin"><span class="m1">${esc(c.ad)}</span></span>
-        <i class="nk"></i>${kes ? `<span class="hapd yuv kes" aria-label="Kes" title="Kes">${I.kes}</span>` : ''}</button>`;
+      return `<button class="satir" data-id="${esc(c.id)}" data-a="${as || ''}" title="${kes ? t('ses.bagli') : t('ses.baglan')}"><span class="ikon">${I.tel}</span><span class="metin"><span class="m1">${esc(c.ad)}</span></span>
+        <i class="nk"></i>${kes ? `<span class="hapd yuv kes" aria-label="${t('ses.kes')}" title="${t('ses.kes')}">${I.kes}</span>` : ''}</button>`;
     }).join('') : `<div class="bosd">${I.tel}</div>`;
     // yayın
     const canli = !!y.link, hd = y.hedef_ms || a.tampon || 40;

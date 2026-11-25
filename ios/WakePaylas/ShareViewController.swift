@@ -80,7 +80,7 @@ final class ShareViewController: UIViewController {
             guard kod == 200 else { return await bitir("exclamationmark.triangle.fill", .systemRed, "Gönderilemedi") }
             giden += pr.boy
         }
-        alt.text = (parcalar.count > 1 ? "\(parcalar.count) dosya · " : "") + Self.hiz(toplam, bas)
+        alt.text = (parcalar.count > 1 ? String(localized: "\(parcalar.count) dosya · ") : "") + Self.hiz(toplam, bas)
         await bitir("checkmark.circle.fill", .systemGreen, "Gitti")
     }
 
@@ -168,6 +168,7 @@ final class ShareViewController: UIViewController {
     }
 
     private func bitir(_ ad: String, _ renk: UIColor, _ metin: String) async {
+        let metin = L(metin)
         donen.stopAnimating(); donen.isHidden = true
         cubuk.isHidden = true
         simge.image = UIImage(systemName: ad, withConfiguration: UIImage.SymbolConfiguration(pointSize: 56, weight: .semibold))

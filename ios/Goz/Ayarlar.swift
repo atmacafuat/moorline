@@ -74,7 +74,7 @@ struct AyarlarEkrani: View {
                 if esles.kayit != nil { eslesmeSatiri }
                 NavigationLink(value: Yol.tani) {
                     LabeledContent {
-                        Text(depo.taban != nil ? "Bağlı" : "PC yok").font(F.sayiAlt)
+                        Text(depo.taban != nil ? L("Bağlı") : L("PC yok")).font(F.sayiAlt)
                     } label: {
                         Label("Bağlantı tanısı", systemImage: "stethoscope")
                     }
@@ -206,11 +206,11 @@ struct AyarlarEkrani: View {
     private func durumSatiri<I: View>(_ ad: String, durum: String, acik: Bool, @ViewBuilder simge: () -> I) -> some View {
         LabeledContent {
             HStack(spacing: 8) {
-                Text(durum).font(F.sayiAlt).foregroundStyle(T.gumus).lineLimit(1)
+                Text(L(durum)).font(F.sayiAlt).foregroundStyle(T.gumus).lineLimit(1)
                 Circle().fill(acik ? T.kirmizi : T.ikincil).frame(width: 7, height: 7)
             }
         } label: {
-            Label { Text(ad) } icon: { simge() }
+            Label { Text(L(ad)) } icon: { simge() }
         }
         .accessibilityElement(children: .combine)
     }
@@ -218,7 +218,7 @@ struct AyarlarEkrani: View {
     private var gozDurum: String {
         if depo.taban == nil { return "PC yok" }
         let n = depo.yeniSayi
-        return n > 0 ? "\(n) yeni" : "hazır"
+        return n > 0 ? String(localized: "\(n) yeni") : "hazır"
     }
 
     private var conchDurum: String {
@@ -230,7 +230,7 @@ struct AyarlarEkrani: View {
     }
 
     private var wakeDurum: String {
-        if !wake.sirada.isEmpty { return "\(wake.sirada.count) sırada" }
+        if !wake.sirada.isEmpty { return String(localized: "\(wake.sirada.count) sırada") }
         if wake.erisim == 503 { return "PC'de kapalı" }
         return depo.taban != nil ? "hazır" : "PC yok"
     }
@@ -247,7 +247,7 @@ struct AyarlarEkrani: View {
     private var eslesmeSatiri: some View {
         Button(role: .destructive) { kaldirSor = true } label: {
             LabeledContent {
-                Text(esles.kayit.map { $0.onay ? $0.ad : "Onay bekliyor" } ?? "").lineLimit(1)
+                Text(esles.kayit.map { $0.onay ? $0.ad : L("Onay bekliyor") } ?? "").lineLimit(1)
             } label: {
                 Label("Eşleşmeyi kaldır", systemImage: "key.slash")
                     .foregroundStyle(T.kirmizi)
@@ -262,7 +262,7 @@ struct AyarlarEkrani: View {
         return HStack(spacing: 12) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(bagli ? (depo.pcAd ?? "PC") : "PC yok").lineLimit(1)
+                    Text(bagli ? (depo.pcAd ?? "PC") : L("PC yok")).lineLimit(1)
                     if !adres.isEmpty {
                         Text(adres).font(F.kod).foregroundStyle(T.gumus).lineLimit(1)
                     }
@@ -287,7 +287,7 @@ struct AyarlarEkrani: View {
             let h = t.host() ?? t.absoluteString
             return t.port.map { "\(h):\($0)" } ?? h
         }
-        if let s = depo.son { return "son \(s.formatted(.dateTime.hour().minute()))" }
+        if let s = depo.son { return String(localized: "son \(s.formatted(.dateTime.hour().minute()))") }
         return ""
     }
 
@@ -351,7 +351,7 @@ private struct BildirimTuru: View {
 
     var body: some View {
         Toggle(isOn: $acik) {
-            Label(ad, systemImage: simge)
+            Label(L(ad), systemImage: simge)
                 .foregroundStyle(T.gumus)
         }
         .padding(.leading, 12)

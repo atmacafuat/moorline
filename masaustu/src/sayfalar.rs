@@ -368,7 +368,7 @@ impl Sayfa {
         let (alt, out) = match baslat_alt(self.ad, "--headless") {
             Ok(v) => v,
             Err(e) => {
-                d.hata = format!("başlamadı: {e}");
+                d.hata = if crate::kabuk::dil() == "en" { format!("failed to start: {e}") } else { format!("başlamadı: {e}") };
                 if self.ad == "kamera" {
                     d.s = kamera_bos("hata");
                     d.s["hata"] = json!(d.hata);
@@ -460,7 +460,7 @@ impl Sayfa {
                     } else if !d.hata.is_empty() {
                         d.hata.clone()
                     } else {
-                        format!("Flux kapandı (kod {kod})")
+                        if crate::kabuk::dil() == "en" { format!("Flux closed (code {kod})") } else { format!("Flux kapandı (kod {kod})") }
                     };
                     d.s = json!({});
                 }
@@ -931,7 +931,7 @@ pub fn kopru(app: &tauri::AppHandle, yol: &str, args: &Value) -> Option<Result<V
                     let mut ok = false;
                     let mut hata = String::new();
                     if temiz.is_empty() {
-                        hata = "geçersiz".into();
+                        hata = crate::kabuk::m("geçersiz", "invalid").into();
                     } else {
                         let mut d = s.d.lock().unwrap();
                         if !Sayfa::acik(&mut d) {
@@ -1036,7 +1036,7 @@ fn kumanda_kopru(app: &tauri::AppHandle, m: &str, args: &Value) -> Result<Value,
     if m == "exe_sec" {
         let r = crate::diyalog(
             app,
-            &json!({"ad":"ana","tur":10,"turler":["Uygulama (*.exe)","Tüm dosyalar (*.*)"]}),
+            &json!({"ad":"ana","tur":10,"turler":[crate::kabuk::m("Uygulama (*.exe)", "Application (*.exe)"),crate::kabuk::m("Tüm dosyalar (*.*)", "All files (*.*)")]}),
         );
         return Ok(r[0].as_str().map_or(Value::Null,|p|{let p=PathBuf::from(p);json!({"exe":p,"ad":exe_adi(&p),"surec":p.file_name().unwrap_or_default().to_string_lossy()})}));
     }

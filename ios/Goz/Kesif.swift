@@ -98,7 +98,7 @@ struct KesifEkrani: View {
         }
         .buttonStyle(.glass).tint(T.murekkep)
         .disabled(y != .gec && depo.taban == nil)
-        .accessibilityLabel(ad)
+        .accessibilityLabel(L(ad))
     }
 
     private func kart(_ i: Inc) -> some View {

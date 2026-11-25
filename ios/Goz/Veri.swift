@@ -42,8 +42,8 @@ struct Inc: Codable, Identifiable, Hashable {
         guard p.count >= 10 else { return "" }
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
         let g = String(p[0..<10]), cal = Calendar.current
-        if g == f.string(from: Date()) { return "Bugün" }
-        if let d = cal.date(byAdding: .day, value: -1, to: Date()), g == f.string(from: d) { return "Dün" }
+        if g == f.string(from: Date()) { return L("Bugün") }
+        if let d = cal.date(byAdding: .day, value: -1, to: Date()), g == f.string(from: d) { return L("Dün") }
         return "\(String(p[8..<10])).\(String(p[5..<7]))"
     }
     var geriSimge: String? {

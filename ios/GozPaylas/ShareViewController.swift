@@ -19,7 +19,7 @@ final class ShareViewController: UIViewController {
         simge.isHidden = true
         simge.contentMode = .scaleAspectFit
         donen.startAnimating()
-        baslik.text = "Gönderiliyor"
+        baslik.text = L("Gönderiliyor")
         baslik.font = .preferredFont(forTextStyle: .title2).withTraits(.traitBold)
         baslik.adjustsFontForContentSizeCategory = true
         alt.font = .preferredFont(forTextStyle: .subheadline)
@@ -42,6 +42,7 @@ final class ShareViewController: UIViewController {
     }
 
     private func sonuc(_ ad: String, _ renk: UIColor, _ metin: String) {
+        let metin = L(metin)
         donen.stopAnimating(); donen.isHidden = true
         simge.image = UIImage(systemName: ad, withConfiguration: UIImage.SymbolConfiguration(pointSize: 56, weight: .semibold))
         simge.tintColor = renk
@@ -58,7 +59,7 @@ final class ShareViewController: UIViewController {
         let ilk: String
         switch o.tur {
         case "link": ilk = URL(string: o.url ?? "")?.host()?.replacingOccurrences(of: "www.", with: "") ?? "link"
-        case "foto": ilk = "fotoğraf"
+        case "foto": ilk = L("fotoğraf")
         default: ilk = "video"
         }
         return ogeler.count > 1 ? "\(ilk) +\(ogeler.count - 1)" : ilk

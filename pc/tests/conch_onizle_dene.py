@@ -10,9 +10,13 @@ Ayrıca: boştayken (bağlı, akış yok) rAF karesi yok; azaltılmış harekett
 import copy, functools, http.server, sys, tempfile, threading, time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dil_yardim import DIL, T, dil_url  # noqa: E402
+
 sys.stdout.reconfigure(encoding="utf-8")
 GOZ = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="conch-ekran-"))
+OUT = OUT / DIL if len(sys.argv) > 1 else OUT
 AYAR = {"yol": "yayin", "bt_id": "", "oto": True, "seviye": .8, "sessiz": False, "denge": 0.0, "tampon": 40, "kisayol": True, "kisayol_mod": "ctrl+alt", "medya_tus": True}
 CIHAZ = [{"id": "bt-1", "ad": "iPhone"}, {"id": "bt-2", "ad": "iPad Air"}]
 KIS = {"acik": True, "mod": "ctrl+alt", "sessiz": False, "artir": True, "azalt": True, "oneri": "ctrl+alt+shift", "medya": True}   # Ctrl+Alt+M başka uygulamada
@@ -98,7 +102,7 @@ try:
             hatalar = []
             p.on("pageerror", lambda e: hatalar.append(str(e)) if "ses" in (e.stack or "") or "kabuk" in (e.stack or "") else None)
             DURUM["ad"] = "kapali"
-            p.goto("http://127.0.0.1:8809/arayuz.html")
+            p.goto(dil_url("http://127.0.0.1:8809/arayuz.html"))
             p.evaluate("dispatchEvent(new Event('pywebviewready'))")
             p.wait_for_selector('[data-sayfa="ses"] .cn', timeout=15000)
             p.evaluate("document.fonts.ready")
@@ -150,7 +154,7 @@ try:
             bak(f"öneri tıklanınca kisayol_mod ayarı ({t})", any(m == "ayar" and a and a[0].get("kisayol_mod") == "ctrl+alt+shift" for m, a in CAGRI))
             ipucu = p.evaluate(f"[...document.querySelectorAll('{S}.cn-bt .anahtar, {S}.cn-calan button, {S}.sus, {S}.liste .satir, {S}.liste .kes')].filter(e=>!e.title && !e.closest('[hidden]')).map(e=>e.className)")
             bak(f"simgelerde ipucu ({t})", not ipucu, ipucu)
-            bak(f"kendiliğinden bağlan simgesi mıknatıs ({t})", p.evaluate(f"document.querySelector('{S}.cn-bt [title=\"Kendiliğinden bağlan\"] svg path').getAttribute('d').startsWith('M6 3.5h4v8')"))
+            bak(f"kendiliğinden bağlan simgesi mıknatıs ({t})", p.evaluate(f"document.querySelector('{S}.cn-bt [title=\"{T('Kendiliğinden bağlan')}\"] svg path').getAttribute('d').startsWith('M6 3.5h4v8')"))
             p.locator(S + '.cn-bt').screenshot(path=str(OUT / f"conch-bt-calan-{t}.png"))
             p.locator(S + '.cn-ses').screenshot(path=str(OUT / f"conch-kisayol-oneri-{t}.png"))
             MEDYA["destek"] = False; p.wait_for_timeout(1400)
@@ -169,7 +173,7 @@ try:
         ctx = tar.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce", color_scheme="dark")
         ctx.expose_function("__kopru", kopru); ctx.add_init_script(KOPRU_JS)
         p = ctx.new_page(); DURUM["ad"] = "akiyor"
-        p.goto("http://127.0.0.1:8809/arayuz.html"); p.evaluate("dispatchEvent(new Event('pywebviewready'))")
+        p.goto(dil_url("http://127.0.0.1:8809/arayuz.html")); p.evaluate("dispatchEvent(new Event('pywebviewready'))")
         p.wait_for_selector('[data-sayfa="ses"] .cn'); p.wait_for_timeout(2600)
         r0 = p.evaluate("window.__raf"); p.wait_for_timeout(600); r1 = p.evaluate("window.__raf")
         bak("azaltılmış hareket: dalga döngüsü yok", r1 - r0 <= 1, r1 - r0)

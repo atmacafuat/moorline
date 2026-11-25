@@ -75,7 +75,7 @@ struct ProfilEkrani: View {
     private var gunler: [(ad: String, sayi: Int, bugun: Bool)] {
         let cal = Calendar.current
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
-        let g = DateFormatter(); g.locale = Locale(identifier: "tr_TR"); g.dateFormat = "EEE"
+        let g = DateFormatter(); g.locale = Locale.current; g.dateFormat = "EEE"
         let say = depo.incelemeler.reduce(into: [String: Int]()) { $0[String(($1.tarih ?? "").prefix(10)), default: 0] += 1 }
         return (0..<7).reversed().compactMap { k in
             guard let d = cal.date(byAdding: .day, value: -k, to: Date()) else { return nil }
@@ -225,7 +225,7 @@ struct DepolamaEkrani: View {
     }
 
     private func satir(_ ad: String, _ simge: String, _ b: Int) -> some View {
-        LabeledContent { Text(Depolama.mb(b)).font(F.sayi) } label: { Label(ad, systemImage: simge) }
+        LabeledContent { Text(Depolama.mb(b)).font(F.sayi) } label: { Label(L(ad), systemImage: simge) }
     }
 }
 
@@ -245,7 +245,7 @@ struct IslerEkrani: View {
                         } icon: {
                             Image(systemName: bitti ? "checkmark.circle.fill" : "circle").foregroundStyle(T.gumus)
                         }
-                        .accessibilityValue(bitti ? "Yapıldı" : "")
+                        .accessibilityValue(bitti ? L("Yapıldı") : "")
                     }
                 }
             }
@@ -268,7 +268,7 @@ struct GonderilenlerEkrani: View {
                             .clipped()
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(g.ne ?? "Gönderi")
+                    .accessibilityLabel(g.ne ?? L("Gönderi"))
                 }
             }
         }

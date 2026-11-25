@@ -38,7 +38,7 @@ struct IncelemelerEkrani: View {
     private var altSatir: String {
         let n = depo.incelemeler.count
         let y = depo.incelemeler.filter { $0.yeni == true }.count
-        return y > 0 ? "\(n) inceleme · \(y) yeni" : "\(n) inceleme"
+        return y > 0 ? String(localized: "\(n) inceleme · \(y) yeni") : String(localized: "\(n) inceleme")
     }
 
     var body: some View {
@@ -201,7 +201,7 @@ struct IncelemelerEkrani: View {
         if depo.taban != nil {
             ForEach(Geri.hepsi, id: \.tur) { g in
                 Button { Task { await depo.geriVer(i.id, i.geri == g.tur ? "" : g.tur) } } label: {
-                    Label(g.ad, systemImage: i.geri == g.tur ? g.simge + ".fill" : g.simge)
+                    Label(L(g.ad), systemImage: i.geri == g.tur ? g.simge + ".fill" : g.simge)
                 }
             }
         }
@@ -234,7 +234,7 @@ private struct Cip: View {
         Button(action: bas) {
             HStack(spacing: 5) {
                 if let simge { Image(systemName: simge) }
-                Text(ad).lineLimit(1)
+                Text(L(ad)).lineLimit(1)
                 if let sayi { Text("\(sayi)").font(F.mono(11, .caption)).opacity(0.6) }
             }
             .font(F.geist(13, .medium, .subheadline))
@@ -291,7 +291,7 @@ struct Karo: View {
             }
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([inc.yeni == true ? "Yeni" : nil, inc.baslikMetni, inc.ad].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityLabel([inc.yeni == true ? L("Yeni") : nil, inc.baslikMetni, inc.ad].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(.isButton)
     }
 }
@@ -366,7 +366,7 @@ struct HataListesi: View {
         List {
             ForEach(depo.hatalar) { h in
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(h.alan.isEmpty ? "Bağlantı" : h.alan).font(F.govde).foregroundStyle(T.murekkep)
+                    Text(h.alan.isEmpty ? L("Bağlantı") : h.alan).font(F.govde).foregroundStyle(T.murekkep)
                     if let s = h.sebep, !s.isEmpty { Text(s).font(F.alt).foregroundStyle(T.gumus) }
                     if let e = h.eylem, !e.isEmpty { Text(e).font(F.dip).foregroundStyle(T.gumus) }
                 }

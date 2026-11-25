@@ -6,10 +6,10 @@
   const AD = 'ekran';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MON = { x: 100, y: 76, w: 200, h: 112 }, BOSLUK = 14, TW = 58, TH = 27;  // SVG birimleri (monitör 16:9, telefon boyu ≈ monitörün yarısı)
-  const ASAMA = { kapali: 'Kapalı', basliyor: 'Başlıyor', bekliyor: 'Bekleniyor', canli: 'Canlı', hata: 'Hata', eksik: 'Araç eksik', zaten: 'Zaten açık' };
+  const ASAMA = { kapali: t('ekran.kapali'), basliyor: t('ekran.basliyor'), bekliyor: t('ekran.bekleniyor'), canli: t('ekran.canli'), hata: t('ekran.hata'), eksik: t('ekran.eksik'), zaten: t('ekran.zaten') };
   const KOSAN = new Set(['basliyor', 'bekliyor', 'canli', 'hata']);
   const kosuyor = x => !!x && (x.surec ?? KOSAN.has(x.asama));  // Flux süreci açık: Durdur + yoklama (ölü süreç hatası → Aç)
-  const RES = ['Retina', 'Dengeli', 'Büyük'], KONUM = ['sol', 'üst', 'sağ'];
+  const RES = ['Retina', t('ekran.dengeli'), t('ekran.buyuk')], KONUM = [t('ekran.sol'), t('ekran.ust'), t('ekran.sag')];
   // Kalite satırı: canlıyken gerçek çözünürlük; değilken son canlı görüntüden (Flux ölçeği 1 · 2/3 · 1/2) hesaplanır, hiç yoksa ölçek
   const OLCEK = [1, 2 / 3, .5], OLCEK_AD = ['1×', '⅔×', '½×'];
   function kaliteYaz(canli, cz, res) {
@@ -47,7 +47,7 @@
   const BOLGE = [[-600, -600, 596 + MON.x, 1600], [MON.x, -600, MON.w, 596 + MON.y], [MON.x + MON.w + 4, -600, 1000, 1600]];
 
   const mx = MON.x + MON.w / 2, alt = MON.y + MON.h;
-  const CIZIM = `<svg class="yerc" viewBox="0 0 400 240" aria-label="Yerleşim">
+  const CIZIM = `<svg class="yerc" viewBox="0 0 400 240" aria-label="${t('ekran.yerlesim')}">
     <defs><radialGradient id="ek-mon" cx=".75" cy=".1" r="1.1"><stop offset="0" stop-color="#2c3138"/><stop offset=".7" stop-color="#121418"/></radialGradient>
       <linearGradient id="ek-masa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ms1"/><stop offset=".12" class="ms2"/></linearGradient></defs>
     <rect class="masa" x="-1000" y="${alt + 17}" width="3000" height="400" fill="url(#ek-masa)"/><path class="masa-k" d="M-1000 ${alt + 17.5}H2000"/>
@@ -58,7 +58,7 @@
       <rect class="pen" x="${MON.x + 18}" y="${MON.y + 15}" width="88" height="54" rx="3"/><rect class="pen" x="${MON.x + 84}" y="${MON.y + 34}" width="92" height="52" rx="3"/>
       <text x="${mx}" y="${MON.y + MON.h / 2}">1</text></g>
     <g class="hayal">${[0, 1, 2].map(p => `<rect data-p="${p}" rx="7"/>`).join('')}</g>
-    <g class="tel" tabindex="0" role="button" aria-label="iPhone konumu">
+    <g class="tel" tabindex="0" role="button" aria-label="${t('ekran.iphone_konum')}">
       <rect class="kasa" x="${-TW / 2}" y="${-TH / 2}" width="${TW}" height="${TH}" rx="7"/><text>2</text></g>
   </svg>`;
   const ONIZ = `<svg class="ciz" viewBox="0 0 200 110" aria-hidden="true"><rect x="20" y="14" width="110" height="70" rx="8"/><path d="M60 98h30M75 84v14"/>
@@ -73,31 +73,31 @@
             <div class="pen" style="left:6%;top:9%;width:52%;height:62%"><div class="satirlar"><i style="width:60%"></i><i style="width:82%"></i><i style="width:44%"></i><i style="width:70%"></i><i class="k" style="width:30%"></i><i style="width:76%"></i></div></div>
             <div class="pen" style="left:47%;top:22%;width:46%;height:60%"></div>
             <div class="gc"><i></i><i></i><i></i><i></i><i></i></div></div></div></div>
-          <div class="ekr-ust"><span class="canli-r"><i class="nokta"></i>Canlı<span class="tad"></span>${ic('shield')}</span><span class="olc mono"></span></div>
+          <div class="ekr-ust"><span class="canli-r"><i class="nokta"></i>${t('ekran.canli')}<span class="tad"></span>${ic('shield')}</span><span class="olc mono"></span></div>
           <div class="ekr-bos">${ONIZ}
-            <div class="dk"><i class="nok">${ic('x')}</i><b class="dad">Kapalı</b></div>
+            <div class="dk"><i class="nok">${ic('x')}</i><b class="dad">${t('ekran.kapali')}</b></div>
             <span class="dmet"></span><ul class="eks"></ul>
-            <button class="acd" data-e="ac"><span class="yz">Aç</span><svg class="yh" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/></svg></button>
+            <button class="acd" data-e="ac"><span class="yz">${t('ekran.ac')}</span><svg class="yh" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/></svg></button>
           </div>
         </div>
         <div class="alt-s">
           <div class="seg kucuk segm" data-a="mode"><button data-v="usb">${I.usb}USB</button><button data-v="wifi">${I.wifi}Wi-Fi</button></div>
-          <div class="wifi"><input class="ip mono" placeholder="otomatik" spellcheck="false" aria-label="Telefon IP"><input class="kod mono" inputmode="numeric" maxlength="6" placeholder="kod" spellcheck="false" aria-label="Eşleşme kodu"></div>
-          <button class="hapd ayirb" data-e="ayir" hidden>${I.ayir}Ayır</button>
-          <button class="hapd durb" data-e="dur" disabled>${ic('x')}Durdur</button>
+          <div class="wifi"><input class="ip mono" placeholder="${t('ekran.otomatik')}" spellcheck="false" aria-label="${t('ekran.telefon_ip')}"><input class="kod mono" inputmode="numeric" maxlength="6" placeholder="${t('ekran.kod')}" spellcheck="false" aria-label="${t('ekran.esleme_kodu')}"></div>
+          <button class="hapd ayirb" data-e="ayir" hidden>${I.ayir}${t('ekran.ayir')}</button>
+          <button class="hapd durb" data-e="dur" disabled>${ic('x')}${t('ekran.durdur')}</button>
         </div>
       </section>
       <div class="sut">
         <section class="kutu" data-g>
-          <div class="kb">Kalite</div>
+          <div class="kb">${t('ekran.kalite')}</div>
           <div class="seg segm tam" data-a="res">${RES.map((r, i) => `<button data-v="${i}">${r}</button>`).join('')}</div>
           <div class="kalite-d mono"></div>
-          <div class="hiz"><input type="range" min="10" max="150" step="5" aria-label="Bit hızı"><span class="mono mbv"></span></div>
+          <div class="hiz"><input type="range" min="10" max="150" step="5" aria-label="${t('ekran.bit_hizi')}"><span class="mono mbv"></span></div>
         </section>
         <section class="kutu yerk" data-g>
-          <div class="kb">Yerleşim</div>
+          <div class="kb">${t('ekran.yerlesim')}</div>
           <div class="yer">${CIZIM}</div>
-          <div class="yer-alt"><span class="mono yerd"></span><button class="hapd donb" aria-label="Döndür"><kbd>R</kbd>Döndür</button></div>
+          <div class="yer-alt"><span class="mono yerd"></span><button class="hapd donb" aria-label="${t('ekran.dondur')}"><kbd>R</kbd>${t('ekran.dondur')}</button></div>
         </section>
       </div></div>`;
     $$('.segm').forEach(s => Helm.seg(s, v => {
@@ -121,16 +121,16 @@
       const c = yuva(+r.dataset.p, rot);
       r.setAttribute('x', c.x - w / 2); r.setAttribute('y', c.y - h / 2); r.setAttribute('width', w); r.setAttribute('height', h);
     });
-    $('.yerd').textContent = `${KONUM[pos] ?? ''} · ${rot ? 'dikey' : 'yatay'}`;
+    $('.yerd').textContent = `${KONUM[pos] ?? ''} · ${rot ? t('ekran.dikey') : t('ekran.yatay')}`;
     $('.ek').dataset.rot = rot ? 1 : 0;
     if (!surukle) { const c = yuva(pos, rot); telKoy(c.x, c.y, rot); }
   }
   function hedef(p) { $$('.hayal rect').forEach(r => r.classList.toggle('hedef', p !== null && +r.dataset.p === p && p !== simdi().pos)); }
 
   function metinOf(x) {
-    if (x.asama === 'bekliyor') return x.metin === 'iPhone bekleniyor' ? 'iPhone’u tak' : x.metin === 'Wi-Fi: telefon aranıyor' ? 'Telefon aranıyor' : x.metin;
+    if (x.asama === 'bekliyor') return x.metin === 'iPhone bekleniyor' ? t('ekran.iphone_tak') : x.metin === 'Wi-Fi: telefon aranıyor' ? t('ekran.telefon_araniyor') : x.metin;
     if (x.asama === 'canli') return x.telefon || 'iPhone';
-    if (x.asama === 'zaten') return 'Flux ayrı pencerede';
+    if (x.asama === 'zaten') return t('ekran.flux_ayri');
     if (x.asama === 'hata') return x.metin;
     return '';
   }
@@ -138,7 +138,7 @@
   function ustYaz(x) {  // sayfa başlığı altı
     const l = (x.link || x.ayar?.mode) === 'wifi' ? 'Wi-Fi' : 'USB';
     if (x.asama === 'canli') return `<i class="nokta"></i>${x.cozunurluk ? esc(x.cozunurluk.replace('x', '×')) + ' · ' : ''}${l}`;
-    return { kapali: l, basliyor: `${l} · başlıyor`, bekliyor: `${l} · bekliyor`, hata: `${l} · hata`, zaten: 'zaten açık', eksik: 'araç eksik' }[x.asama] || l;
+    return { kapali: l, basliyor: t('ekran.u_basliyor', { l }), bekliyor: t('ekran.u_bekliyor', { l }), hata: t('ekran.u_hata', { l }), zaten: t('ekran.u_zaten'), eksik: t('ekran.u_eksik') }[x.asama] || l;
   }
   const an = (el, kf, o) => { if (!AZ.matches && el) el.animate(kf, o); };
 
@@ -156,7 +156,7 @@
     $('.olc').textContent = canli ? [d.ms ? `${kisa(d.ms)} ms` : '', `${kisa(d.fps)} fps`, `${kisa(d.mbps)} Mbps`].filter(Boolean).join(' · ') : '';
     // düğmeler
     const b = $('[data-e=ac]');
-    b.querySelector('.yz').textContent = acik ? 'Kapat' : 'Aç';
+    b.querySelector('.yz').textContent = acik ? t('ekran.kapat') : t('ekran.ac');
     b.disabled = as === 'eksik';
     b.classList.toggle('yukle', (mesgul && !acik) || as === 'basliyor');
     b.setAttribute('aria-busy', mesgul || as === 'basliyor' ? 'true' : 'false');

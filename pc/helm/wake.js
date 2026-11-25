@@ -31,7 +31,7 @@
     resim: r => `<rect x="8" y="18" width="18" height="13" rx="2" fill="none" stroke="${r}" stroke-width="1.2"/><path d="M9 30l6-6 4 4 3-3 4 4" fill="none" stroke="${r}" stroke-width="1.2"/>`,
   };
   const SAHNE = `<div class="dsy">${DSY('var(--gumus)', IC.metin)}</div><div class="dsy">${DSY('var(--gumus)', IC.resim)}</div><div class="dsy sec">${DSY('var(--kir)', IC.video)}</div>
-    <div class="menu"><div class="mi"><i></i></div><div class="ay"></div><div class="mi ust">${Helm.sim('wake', 'on')}Wake ile gönder</div><div class="mi"><i style="width:44%"></i></div><div class="ay"></div><div class="mi"><i style="width:28%"></i></div></div>
+    <div class="menu"><div class="mi"><i></i></div><div class="ay"></div><div class="mi ust">${Helm.sim('wake', 'on')}${t('wake.wake_ile_gonder')}</div><div class="mi"><i style="width:44%"></i></div><div class="ay"></div><div class="mi"><i style="width:28%"></i></div></div>
     <div class="mt-tel">${TEL_SVG(44, 84, 10, .9)}</div><svg class="iz-m" aria-hidden="true"></svg>
     <svg class="imlec" viewBox="0 0 18 22"><path d="M2 1.5v16l4.2-3.8 2.7 6 2.6-1.2-2.7-5.8H15z" fill="#fff" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/></svg>`;
 
@@ -40,17 +40,17 @@
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const url = u => /^(https?:|data:image\/)/i.test(u || '') ? esc(u) : '';
   const boyut = b => (b = +b || 0) < 1e3 ? `${b} B` : b < 1e6 ? `${(b / 1e3).toFixed(0)} KB` : b < 1e9 ? `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB` : `${(b / 1e9).toFixed(2)} GB`;
-  const once = (z, s) => { const d = s - z; return d < 60 ? 'şimdi' : d < 3600 ? `${Math.floor(d / 60)} dk` : d < 86400 ? `${Math.floor(d / 3600)} sa` : d < 172800 ? 'dün' : new Date(z * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }); };
+  const once = (z, s) => { const d = s - z; return d < 60 ? t('wake.simdi') : d < 3600 ? t('wake.dk', { n: Math.floor(d / 60) }) : d < 86400 ? t('wake.sa', { n: Math.floor(d / 3600) }) : d < 172800 ? t('wake.dun') : new Date(z * 1000).toLocaleDateString(window.dil === 'en' ? 'en-US' : 'tr-TR', { day: 'numeric', month: 'short' }); };
   const hz = h => `${h >= 100 ? Math.round(h) : h} MB/s`;
   const turIk = ad => { const u = ad.split('.').pop().toLowerCase(); return /^(heic|heif|jpe?g|png|gif|webp|dng|tiff?)$/.test(u) ? 'foto' : /^(mp4|mov|m4v|mkv|webm|avi)$/.test(u) ? 'play' : 'doc'; };
   const HALKA = `<span class="halka"><svg class="hr" viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" stroke="var(--yuzey3)"/><circle class="hp" cx="15" cy="15" r="12" stroke="var(--murekkep)" stroke-dasharray="75.4" stroke-dashoffset="75.4" stroke-linecap="round"/></svg><svg class="tk" viewBox="0 0 30 30"><path pathLength="1" d="M9 15.5l4 4 8-9"/></svg></span>`;
 
   const durumYaz = () => {
-    const t = Helm.tel, d = t.d;
+    const tl = Helm.tel, d = tl.d;
     kok.querySelector('.w-izgara').dataset.d = d;
     const c = D?.canli?.[0], hiz = c ? c.hiz : [...(D?.gelen || []), ...(D?.giden || [])].sort((a, b) => b.zaman - a.zaman).find(x => x.hiz)?.hiz;
-    const bag = d === 'bagli' ? 'bağlı' : d === 'uzak' ? 'uzakta' + (t.t.includes('·') ? ' ·' + t.t.split('·').pop() : '') : 'eşleşme yok';
-    kok.querySelector('.w-tdurum').textContent = D && !D.acik ? 'ağ kapalı' : hiz && d !== 'yok' ? `${bag} · ${hz(hiz)}` : bag;
+    const bag = d === 'bagli' ? t('wake.bagli') : d === 'uzak' ? t('wake.uzakta') + (tl.t.includes('·') ? ' ·' + tl.t.split('·').pop() : '') : t('wake.esleme_yok');
+    kok.querySelector('.w-tdurum').textContent = D && !D.acik ? t('wake.ag_kapali') : hiz && d !== 'yok' ? `${bag} · ${hz(hiz)}` : bag;
   };
 
   // satır simgesi: resimde gerçek küçük resim (127.0.0.1 jetonlu uç; HEIC PC'de çevrilir), yüklenmezse tür simgesi kalır
@@ -60,14 +60,14 @@
   // satırlar: aynı id ve aynı durumdaki satır yeniden kurulmaz, yalnız ilerleme/alt yazı değişir (geçişler oynasın)
   function gidenSatir(o, c, s) {
     const d = c ? 'iniyor' : o.durum === 'gitti' ? 'tamam' : o.durum;
-    const alt = c ? `${hz(c.hiz)} · ${boyut(c.alinan)} / ${boyut(c.boy)}` : d === 'tamam' ? `${boyut(o.boy)} · ${o.hiz ? hz(o.hiz) : once(o.zaman, s)}` : d === 'yok' || d === 'hata' ? `${boyut(o.boy)} · ${o.neden || 'yok'}` : d === 'gidiyor' ? `${boyut(o.boy)} · ${hz(o.hiz)}` : boyut(o.boy);
-    const sag = d === 'bekliyor' ? `<span class="bk">${ik('queue')}</span><button class="hapd yuv iptal" data-iptal="${esc(o.id)}" aria-label="Vazgeç">${ik('x')}</button>` : d === 'yok' || d === 'hata' ? `<span class="bk">${ik('uyari')}</span><button class="hapd yuv" data-yeniden="${esc(o.id)}" aria-label="Yeniden dene">${ik('tekrar')}</button><button class="hapd yuv iptal" data-iptal="${esc(o.id)}" aria-label="Vazgeç">${ik('x')}</button>` : HALKA;
+    const alt = c ? `${hz(c.hiz)} · ${boyut(c.alinan)} / ${boyut(c.boy)}` : d === 'tamam' ? `${boyut(o.boy)} · ${o.hiz ? hz(o.hiz) : once(o.zaman, s)}` : d === 'yok' || d === 'hata' ? `${boyut(o.boy)} · ${(o.neden === 'Yer yok' ? t('ortak.yer_yok') : o.neden) || t('wake.yok')}` : d === 'gidiyor' ? `${boyut(o.boy)} · ${hz(o.hiz)}` : boyut(o.boy);
+    const sag = d === 'bekliyor' ? `<span class="bk">${ik('queue')}</span><button class="hapd yuv iptal" data-iptal="${esc(o.id)}" aria-label="${t('wake.vazgec')}">${ik('x')}</button>` : d === 'yok' || d === 'hata' ? `<span class="bk">${ik('uyari')}</span><button class="hapd yuv" data-yeniden="${esc(o.id)}" aria-label="${t('wake.yeniden_dene')}">${ik('tekrar')}</button><button class="hapd yuv iptal" data-iptal="${esc(o.id)}" aria-label="${t('wake.vazgec')}">${ik('x')}</button>` : HALKA;
     return { d, alt, oran: c ? c.alinan / Math.max(1, c.boy) : d === 'tamam' || d === 'gidiyor' ? 1 : 0,
       html: `<div class="satir ak${c ? '' : ' w-ac'}" data-id="${esc(o.id)}"${ONZ('giden', c)}>${kk(o)}<div class="metin"><div class="m1 mono" title="${esc(o.ad)}">${esc(o.ad)}</div><div class="m2 mono"></div></div><span class="sag">${sag}</span><span class="ilr"><i></i></span></div>` };
   }
   function gelenSatir(o, c, s) {
     const alt = c ? `${hz(c.hiz)} · ${boyut(c.alinan)} / ${boyut(c.boy)}` : `${boyut(o.boy)} · ${once(o.zaman, s)}${o.hiz ? ' · ' + hz(o.hiz) : ''}`;
-    const sag = c ? HALKA : `<span class="eylem"><button class="hapd" data-ac="${esc(o.id)}">Aç</button><button class="hapd yuv" data-goster="${esc(o.id)}" aria-label="Klasörde göster">${ik('folder')}</button></span>`;
+    const sag = c ? HALKA : `<span class="eylem"><button class="hapd" data-ac="${esc(o.id)}">${t('wake.ac')}</button><button class="hapd yuv" data-goster="${esc(o.id)}" aria-label="${t('wake.klasorde_goster')}">${ik('folder')}</button></span>`;
     return { d: c ? 'iniyor' : 'tamam', alt, oran: c ? c.alinan / Math.max(1, c.boy) : 1,
       html: `<div class="satir ak${c ? '' : ' ust w-ac'}" data-id="${esc(o.id)}"${ONZ('gelen', c)}>${kk(o)}<div class="metin"><div class="m1 mono" title="${esc(o.ad)}">${esc(o.ad)}</div><div class="m2 mono"></div></div><span class="sag">${sag}</span><span class="ilr"><i></i></span></div>` };
   }
@@ -141,14 +141,14 @@
 
   // ---- gelen önizleme: tıkla → pencere içi önizleme; sağ tık → aynı seçenekler (iOS Wake ile aynı dil) ----
   // [eylem, simge, ad]; giden: kaynak dosya silinmez, yalnız listeden kalkar
-  const sec = yon => [['ac', 'dis', 'Aç'], ['goster', 'folder', 'Klasörde göster'], ['kopyala', 'link', 'Kopyala'],
-    yon === 'giden' ? ['kaldir', 'x', 'Listeden kaldır'] : ['sil', 'trash', 'Sil']];
+  const sec = yon => [['ac', 'dis', t('wake.ac')], ['goster', 'folder', t('wake.klasorde_goster')], ['kopyala', 'link', t('wake.kopyala')],
+    yon === 'giden' ? ['kaldir', 'x', t('wake.listeden_kaldir')] : ['sil', 'trash', t('wake.sil')]];
   const SON = new Set(['sil', 'kaldir']);
   let ort = null, smenu = null, onceOdak = null;
   function silSilahla(b, bitir) {  // iki adım: "Evet, sil" 3,5 sn bekler
     if (b.classList.contains('onay')) return bitir();
-    b.classList.add('onay'); b.querySelector('span').innerHTML = 'Evet, <b>sil</b>';
-    setTimeout(() => { if (b.isConnected) { b.classList.remove('onay'); b.querySelector('span').textContent = 'Sil'; } }, 3500);
+    b.classList.add('onay'); b.querySelector('span').innerHTML = t('wake.evet_sil');
+    setTimeout(() => { if (b.isConnected) { b.classList.remove('onay'); b.querySelector('span').textContent = t('wake.sil'); } }, 3500);
   }
   async function eylem(ne, id, b) {
     const a = api(); if (!a) return;
@@ -157,14 +157,14 @@
     if (ne === 'goster') { a.goster(id); return; }
     if (ne === 'kopyala') {
       const ok = await a.kopyala(id);
-      if (b) { const s = b.querySelector('span'), eski = s.textContent; b.classList.toggle('tamam', ok); s.textContent = ok ? 'Kopyalandı' : 'Kopyalanamadı';
+      if (b) { const s = b.querySelector('span'), eski = s.textContent; b.classList.toggle('tamam', ok); s.textContent = ok ? t('wake.kopyalandi') : t('wake.kopyalanamadi');
         setTimeout(() => { if (b.isConnected) { b.classList.remove('tamam'); s.textContent = eski; } }, 1400); }
       return ok;
     }
     if (ne === 'sil' || ne === 'kaldir') { onizleKapat(); menuKapat(); yeni(await a[ne](id)); }
   }
   function medya(o) {
-    const yedek = `<div class="w-oyok"><span class="kk">${ik(turIk(o.ad))}</span><b class="mono">${esc(o.ad)}</b><span class="mono">${o.tur === 'yok' ? 'Bulunamadı' : boyut(o.boy)}</span></div>`;
+    const yedek = `<div class="w-oyok"><span class="kk">${ik(turIk(o.ad))}</span><b class="mono">${esc(o.ad)}</b><span class="mono">${o.tur === 'yok' ? t('wake.bulunamadi') : boyut(o.boy)}</span></div>`;
     if (o.tur === 'resim') return `<img src="${url(o.url)}" alt="${esc(o.ad)}" data-yedek>`;
     if (o.tur === 'video') return `<video src="${url(o.url)}" controls preload="metadata" data-yedek></video>`;
     if (o.tur === 'ses') return `<div class="w-oyok"><span class="kk">${ik('wave')}</span><b class="mono">${esc(o.ad)}</b><audio src="${url(o.url)}" controls preload="metadata"></audio></div>`;
@@ -182,7 +182,7 @@
     ort.innerHTML = `<div class="w-onz" role="dialog" aria-modal="true" aria-label="${esc(o.ad)}" data-tur="${esc(o.tur)}">
       <div class="w-ob"><span class="kk">${ik(turIk(o.ad))}</span><div class="metin"><div class="m1 mono" title="${esc(o.ad)}">${esc(o.ad)}</div>
         <div class="m2 mono">${boyut(o.boy)} · ${esc(once(o.zaman, Date.now() / 1000))} · ${esc(o.yer)}</div></div>
-        <button class="hapd yuv" data-kapat aria-label="Kapat">${ik('x')}</button></div>
+        <button class="hapd yuv" data-kapat aria-label="${t('wake.kapat')}">${ik('x')}</button></div>
       <div class="w-og">${medya(o)}</div>
       <div class="w-oa">${sec(o.yon).map(([n, s, ad]) => `<button class="hapd${n === 'ac' ? ' ana' : ''}${SON.has(n) ? ' w-sil' : ''}" data-o="${n}"${o.tur === 'yok' && !SON.has(n) ? ' disabled' : ''}>${ik(s)}<span>${ad}</span></button>`).join('')}</div>
     </div>`;
@@ -209,7 +209,7 @@
     menuKapat();
     smenu = document.createElement('div');
     smenu.className = 'w-sm'; smenu.setAttribute('role', 'menu');
-    smenu.innerHTML = [['onizle', 'eye2', 'Önizle'], ...sec(yon)].map(([n, s, ad]) =>
+    smenu.innerHTML = [['onizle', 'eye2', t('wake.onizle')], ...sec(yon)].map(([n, s, ad]) =>
       (SON.has(n) ? '<div class="ay"></div>' : '') + `<button role="menuitem" class="mi${SON.has(n) ? ' w-sil' : ''}" data-o="${n}">${ik(s)}<span>${ad}</span></button>`).join('');
     smenu.addEventListener('click', e => {
       const b = e.target.closest('[data-o]'); if (!b) return;
@@ -259,16 +259,16 @@
   Helm.sayfa('wake', {
     baslat(k) {
       kok = k;
-      k.querySelector('.sbas small').innerHTML = '<span>İndirilenler\\Wake</span>';
+      k.querySelector('.sbas small').innerHTML = `<span>${t('wake.indirilenler')}\\Wake</span>`;
       k.querySelector('.govde').innerHTML = `<div class="w-izgara">
         <div class="w-birak kahraman" data-g><svg class="w-ciz" viewBox="0 0 640 156" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${TEKNE}</svg>
-          <div class="w-alt"><span class="serif">Bırak</span><button class="hapd" data-sec>${ik('folder')}Dosya seç</button></div></div>
+          <div class="w-alt"><span class="serif">${t('wake.birak')}</span><button class="hapd" data-sec>${ik('folder')}${t('wake.dosya_sec')}</button></div></div>
         <div class="kutu w-tel" data-g><div class="w-tciz">${TEL_SVG(76, 150, 16, 1.6)}</div>
           <div class="w-tbilgi"><div class="w-tad serif">iPhone</div><div class="w-tdurum mono"></div>
-            <div class="w-say"><div><b>0</b><span>Gelen</span></div><div><b>0</b><span>Giden</span></div></div></div></div>
-        <div class="kutu w-liste" data-g><div class="kb">Giden <span class="mono">0</span></div><div class="grup w-grup"></div><div class="bosd">${GIDEN_C}<b>Giden yok</b></div></div>
-        <div class="kutu w-liste" data-g><div class="kb">Gelen <span class="mono">0</span><div class="sagda"><button class="hapd" data-klasor>${ik('folder')}Klasör</button></div></div><div class="grup w-grup"></div><div class="bosd">${GELEN_C}<b>Gelen yok</b></div></div>
-        <div class="kutu w-sagtik" data-g><div class="kb">Sağ tık <span class="mono">Gezgin</span><div class="sagda"><button class="anh" role="switch" aria-checked="false" data-sw="sagtik" aria-label="Sağ tık menüsü"></button></div></div><div class="mt">${SAHNE}</div></div>
+            <div class="w-say"><div><b>0</b><span>${t('wake.gelen')}</span></div><div><b>0</b><span>${t('wake.giden')}</span></div></div></div></div>
+        <div class="kutu w-liste" data-g><div class="kb">${t('wake.giden')} <span class="mono">0</span></div><div class="grup w-grup"></div><div class="bosd">${GIDEN_C}<b>${t('wake.giden_yok')}</b></div></div>
+        <div class="kutu w-liste" data-g><div class="kb">${t('wake.gelen')} <span class="mono">0</span><div class="sagda"><button class="hapd" data-klasor>${ik('folder')}${t('wake.klasor')}</button></div></div><div class="grup w-grup"></div><div class="bosd">${GELEN_C}<b>${t('wake.gelen_yok')}</b></div></div>
+        <div class="kutu w-sagtik" data-g><div class="kb">${t('wake.sag_tik')} <span class="mono">${t('wake.gezgin')}</span><div class="sagda"><button class="anh" role="switch" aria-checked="false" data-sw="sagtik" aria-label="${t('wake.sag_tik_menu')}"></button></div></div><div class="mt">${SAHNE}</div></div>
       </div>`;
       mt = k.querySelector('.mt');
       // yalnız Bırak kartı kabul eder; Göz'ün link bırakma katmanı bu sayfada tetiklenmez

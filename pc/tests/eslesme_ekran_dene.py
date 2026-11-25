@@ -13,6 +13,9 @@ import functools, hashlib, http.client, http.server, json, os, socket, ssl, subp
 from urllib.parse import parse_qs, urlsplit
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dil_yardim import DIL, T, dil_url  # noqa: E402
+
 sys.stdout.reconfigure(encoding="utf-8")
 GOZ = Path(__file__).resolve().parents[1]
 os.environ["MOORLINE_VERI"] = tempfile.mkdtemp(prefix="moorline-eslesme-")
@@ -20,7 +23,9 @@ sys.path.insert(0, str(GOZ))
 import base64  # noqa: E402
 import guven  # noqa: E402
 
-OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else GOZ / "tests" / "eslesme_ekran"
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else GOZ / "tests" / "eslesme_ekran" / DIL
+if len(sys.argv) > 1:
+    OUT = OUT / DIL
 PORT = 8817
 SONUC = []
 
@@ -146,7 +151,7 @@ with sync_playwright() as pw:
         p = ctx.new_page()
         hatalar = []
         p.on("pageerror", lambda e: hatalar.append(str(e)) if "cihaz" in (e.stack or "") or "kabuk" in (e.stack or "") else None)
-        p.goto(f"http://127.0.0.1:{PORT}/arayuz.html")
+        p.goto(dil_url(f"http://127.0.0.1:{PORT}/arayuz.html"))
         p.evaluate("dispatchEvent(new Event('pywebviewready'))")
         p.evaluate("document.fonts.ready")
         p.evaluate("document.getElementById('kurulum').open&&document.getElementById('kurulum').close()")

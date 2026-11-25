@@ -40,7 +40,7 @@ struct Detay: View {
                                 .contentTransition(.symbolEffect(.replace))
                         }
                         .disabled(depo.taban == nil)
-                        .accessibilityLabel(g.ad)
+                        .accessibilityLabel(L(g.ad))
                         .accessibilityAddTraits(sec ? .isSelected : [])
                     }
                 }
@@ -62,7 +62,7 @@ struct Detay: View {
             Image(systemName: kayitli ? "bookmark.fill" : "bookmark")
                 .contentTransition(.symbolEffect(.replace))
         }
-        .accessibilityLabel(kayitli ? "Kayıttan çıkar" : "Kaydet")
+        .accessibilityLabel(kayitli ? L("Kayıttan çıkar") : L("Kaydet"))
     }
 
     // Paylaş/Aç + PC yönetimi (v10 /inceleme).
@@ -141,7 +141,7 @@ struct Detay: View {
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 8) {
                 ForEach(Array(kareler.enumerated()), id: \.element) { i, n in
-                    kareKutusu(inc, n, i == 0 ? "İlk" : "Son", tek)
+                    kareKutusu(inc, n, i == 0 ? L("İlk") : L("Son"), tek)
                 }
             }
             .scrollTargetLayout()
@@ -172,7 +172,7 @@ struct Detay: View {
         if let metin, !metin.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Label(ad, systemImage: simge)
+                    Label(L(ad), systemImage: simge)
                     if bekliyor {
                         if !az { ProgressView().controlSize(.mini) }
                         Text("doğrulanıyor")
@@ -190,11 +190,11 @@ struct Detay: View {
     // Somut fikir: tek yüzey, içinde İşe dönüştür.
     private func fikir(_ inc: Inc, _ ad: String, _ metin: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(ad, systemImage: "lightbulb").font(F.altKalin).foregroundStyle(T.gumus)
+            Label(L(ad), systemImage: "lightbulb").font(F.altKalin).foregroundStyle(T.gumus)
             Text(metin).font(F.govdeKalin).foregroundStyle(T.murekkep)
                 .fixedSize(horizontal: false, vertical: true)
             Button { projeSor = true } label: {
-                Label(isDurum == 2 ? "Eklendi" : isDurum == 3 ? "Gitmedi" : "İşe dönüştür",
+                Label(isDurum == 2 ? L("Eklendi") : isDurum == 3 ? L("Gitmedi") : L("İşe dönüştür"),
                       systemImage: isDurum == 2 ? "checkmark.circle.fill" : isDurum == 3 ? "exclamationmark.circle" : "arrow.right.circle")
                     .frame(maxWidth: .infinity)
                     .contentTransition(.symbolEffect(.replace))

@@ -174,11 +174,11 @@ pub fn indir(u: &str, sinir: u64) -> Result<Vec<u8>, String> {
 }
 pub fn cagir(mut g: Value) -> Result<Value, String> {
     if crate::kabuk::deneme() {
-        return Err("API anahtarı yok (deneme)".into());
+        return Err(crate::kabuk::m("API anahtarı yok (deneme)", "No API key (trial)").into());
     }
     let a = goz::kisi();
     if a["ai_saglayici"] == "kapali" {
-        return Err("AI kapalı (Ayarlar > AI)".into());
+        return Err(crate::kabuk::m("AI kapalı (Ayarlar > AI)", "AI is off (Settings > AI)").into());
     }
     let t = a["aylik_tavan_dolar"]
         .as_f64()
@@ -188,15 +188,17 @@ pub fn cagir(mut g: Value) -> Result<Value, String> {
     let k = api_anahtari();
     if a["ai_saglayici"] == "codex" || k.is_empty() || KREDI_YOK.load(Ordering::SeqCst) || tavan {
         if tavan && !codex_var() {
-            return Err(format!(
-                "Aylık API tavanı (${t}) aşıldı; Ayarlar'dan yükselt"
-            ));
+            return Err(if crate::kabuk::dil() == "en" {
+                format!("Monthly API cap (${t}) reached; raise it in Settings")
+            } else {
+                format!("Aylık API tavanı (${t}) aşıldı; Ayarlar'dan yükselt")
+            });
         }
         if k.is_empty() && a["ai_saglayici"] != "codex" {
-            *API_HATA.lock().unwrap() = "API anahtarı yok, Codex ile".into();
+            *API_HATA.lock().unwrap() = crate::kabuk::m("API anahtarı yok, Codex ile", "No API key, using Codex").into();
         }
         if tavan {
-            *API_HATA.lock().unwrap() = "Aylık API tavanı aşıldı, Codex ile".into();
+            *API_HATA.lock().unwrap() = crate::kabuk::m("Aylık API tavanı aşıldı, Codex ile", "Monthly API cap reached, using Codex").into();
         }
         return yedek(&g);
     }
@@ -228,19 +230,22 @@ pub fn cagir(mut g: Value) -> Result<Value, String> {
                 std::thread::sleep(Duration::from_millis(500 * (1 << tekrar)));
                 continue;
             }
-            Err(_) => return Err("API ulaşılamadı (bağlantı)".into()),
+            Err(_) => return Err(crate::kabuk::m("API ulaşılamadı (bağlantı)", "API unreachable (connection)").into()),
         };
         let kod = r.status().as_u16();
-        let v: Value = r.json().map_err(|_| "API yanıtı çözülemedi")?;
+        let v: Value = r.json().map_err(|_| crate::kabuk::m("API yanıtı çözülemedi", "Could not parse API response"))?;
         if kod == 401
             || kod == 403
             || (kod == 400 && s(&v["error"]["message"]).to_lowercase().contains("credit"))
         {
             KREDI_YOK.store(true, Ordering::SeqCst);
             *API_HATA.lock().unwrap() = if kod == 400 {
-                "API kredisi bitti, Codex ile"
+                crate::kabuk::m("API kredisi bitti, Codex ile", "API credit ran out, using Codex")
             } else {
-                "API anahtarı geçersiz ya da süresi doldu (CLAUDE_KREDI_API_KEY), Codex ile"
+                crate::kabuk::m(
+                    "API anahtarı geçersiz ya da süresi doldu (CLAUDE_KREDI_API_KEY), Codex ile",
+                    "API key invalid or expired (CLAUDE_KREDI_API_KEY), using Codex",
+                )
             }
             .into();
             return yedek(&g);
@@ -250,15 +255,15 @@ pub fn cagir(mut g: Value) -> Result<Value, String> {
             continue;
         }
         if kod >= 400 {
-            return Err(format!("API ulaşılamadı: HTTP {kod}"));
+            return Err(if crate::kabuk::dil() == "en" { format!("API unreachable: HTTP {kod}") } else { format!("API ulaşılamadı: HTTP {kod}") });
         }
         if v["stop_reason"] == "refusal" {
-            return Err("API isteği reddetti".into());
+            return Err(crate::kabuk::m("API isteği reddetti", "API refused the request").into());
         }
         API_HATA.lock().unwrap().clear();
         return Ok(v);
     }
-    Err("API ulaşılamadı".into())
+    Err(crate::kabuk::m("API ulaşılamadı", "API unreachable").into())
 }
 fn yedek(g: &Value) -> Result<Value, String> {
     match codex(g) {
@@ -335,7 +340,7 @@ fn codex(g: &Value) -> Result<Value, String> {
             }
         }
         parca.push(format!("Dosya okuma, komut çalıştırma ya da düzenleme yapma; yalnız istenen metni yanıt olarak yaz.{}",if g.get("tools").is_some(){" Gerekirse web araması yap."}else{""}));
-        let c = codex_yolu().ok_or("Codex bulunamadı")?;
+        let c = codex_yolu().ok_or(crate::kabuk::m("Codex bulunamadı", "Codex not found"))?;
         let mut cmd = Command::new(&c);
         cmd.args([
             "exec",
@@ -357,7 +362,7 @@ fn codex(g: &Value) -> Result<Value, String> {
         let out = crate::goz_is::komut(&mut cmd, Some(parca.join("\n\n")), 600)?;
         let m = goz::metin(dir.join("yanit.txt")).trim().to_string();
         if !out.status.success() || m.is_empty() {
-            return Err("Codex yedeği başarısız".into());
+            return Err(crate::kabuk::m("Codex yedeği başarısız", "Codex fallback failed").into());
         }
         Ok(sifir("codex", m))
     })();
@@ -371,11 +376,11 @@ fn gemini(g: &Value, k: &str) -> Result<Value, String> {
     if !sys.is_empty() {
         body["system_instruction"] = json!({"parts":[{"text":sys}]})
     }
-    let r=istemci(180)?.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent").header("x-goog-api-key",k).json(&body).send().map_err(|_|"Gemini bağlantısı başarısız")?;
+    let r=istemci(180)?.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent").header("x-goog-api-key",k).json(&body).send().map_err(|_|crate::kabuk::m("Gemini bağlantısı başarısız", "Gemini connection failed"))?;
     if !r.status().is_success() {
         return Err(format!("Gemini {}", r.status().as_u16()));
     }
-    let v: Value = r.json().map_err(|_| "Gemini yanıtı çözülemedi")?;
+    let v: Value = r.json().map_err(|_| crate::kabuk::m("Gemini yanıtı çözülemedi", "Could not parse Gemini response"))?;
     let m = v["candidates"][0]["content"]["parts"]
         .as_array()
         .into_iter()
@@ -383,7 +388,7 @@ fn gemini(g: &Value, k: &str) -> Result<Value, String> {
         .map(|p| s(&p["text"]))
         .collect::<String>();
     if m.trim().is_empty() {
-        Err("Gemini boş yanıt".into())
+        Err(crate::kabuk::m("Gemini boş yanıt", "Gemini returned an empty response").into())
     } else {
         API_HATA.lock().unwrap().clear();
         Ok(sifir("gemini", m.trim().into()))
