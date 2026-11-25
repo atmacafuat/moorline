@@ -42,7 +42,8 @@ public sealed class Capture : IDisposable
     {
         this.onAu = onAu; Hdr = hdr;
         Args = BuildArgs(t, mbps, fps, hdr);
-        string exe = File.Exists(FfmpegFallback) && !OnPath() ? FfmpegFallback : "ffmpeg";
+        string m = Environment.GetEnvironmentVariable("MOORLINE_FFMPEG") ?? "";   // Moorline'in buldugu/indirdigi kopya
+        string exe = File.Exists(m) ? m : File.Exists(FfmpegFallback) && !OnPath() ? FfmpegFallback : "ffmpeg";
         p = new Process { StartInfo = new ProcessStartInfo(exe, Args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } };
     }
 

@@ -272,12 +272,10 @@ pub fn ayarlar() -> Value {
     use std::{net::TcpStream, time::Duration};
     use windows::Win32::System::Registry::*;
     use windows::core::{HSTRING, PWSTR};
-    let ortam = |k: &str| PathBuf::from(std::env::var_os(k).unwrap_or_default());
     let pf = std::env::var_os("ProgramFiles").map_or_else(|| PathBuf::from(r"C:\Program Files"), PathBuf::from);
     let net = std::fs::read_dir(pf.join(r"dotnet\shared\Microsoft.WindowsDesktop.App"))
         .is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("10.")));
-    let ff = ortam("LOCALAPPDATA").join(r"Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe");
-    let ffmpeg = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join("ffmpeg.exe").is_file()) || ff.exists();
+    let ffmpeg = crate::ffmpeg::yol("ffmpeg").is_some();
     // usbmuxd (Apple Devices / iTunes) 27015'te dinler: yalnız bağlan-kapat
     let apple = TcpStream::connect_timeout(&([127, 0, 0, 1], 27015).into(), Duration::from_millis(300)).is_ok();
     let anahtar_var = |yol: &str| unsafe {
@@ -317,7 +315,7 @@ pub fn ayarlar() -> Value {
     };
     json!({"surum": surum(), "bagimlilik": [
         {"ad": ".NET 10", "kim": "İkinci ekran · Kamera", "var": net},
-        {"ad": "ffmpeg", "kim": "İkinci ekran · Kamera", "var": ffmpeg},
+        {"ad": if crate::ffmpeg::indiriliyor() {"ffmpeg (indiriliyor)"} else {"ffmpeg"}, "kim": "Göz · İkinci ekran · Kamera (ilk kullanımda iner)", "var": ffmpeg},
         {"ad": "Apple Devices", "kim": "USB bağlantısı", "var": apple},
         {"ad": "Sanal ekran sürücüsü", "kim": "İkinci ekran", "var": vdd()},
         {"ad": "Sanal kamera", "kim": "Kamera", "var": anahtar_var(r"SOFTWARE\Classes\CLSID\{E496FA53-5A62-4F67-A155-F668356D0CD6}\InprocServer32")},

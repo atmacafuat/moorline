@@ -4,6 +4,7 @@
 
 pub mod ai;
 mod duyuru;
+mod ffmpeg;
 pub mod goz;
 pub mod goz_is;
 mod kabuk;

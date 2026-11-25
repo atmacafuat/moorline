@@ -224,6 +224,8 @@ public sealed unsafe class Engine
 
     static string FindFfmpeg()
     {
+        var m = Environment.GetEnvironmentVariable("MOORLINE_FFMPEG");   // Moorline'in buldugu/indirdigi kopya
+        if (File.Exists(m)) return m;
         foreach (var d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
             try { var p = Path.Combine(d.Trim('"'), "ffmpeg.exe"); if (File.Exists(p)) return p; } catch { }
         return FfmpegFallback;

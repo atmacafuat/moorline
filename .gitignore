@@ -30,3 +30,6 @@ eslesme*
 pc/tests/ayarlar_ekran/
 pc/tests/test-cikti.txt
 pc/tests/eslesme_ekran/
+# İlk kullanımda indirilen ffmpeg (masaustu/src/ffmpeg.rs)
+pc/ffmpeg/
+pc/ffmpeg.yeni/

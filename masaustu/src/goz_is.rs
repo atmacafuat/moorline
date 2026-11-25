@@ -518,8 +518,14 @@ pub fn istek_basi(t: &str) -> String {
 fn cmd(a: &[&str], sn: u64) -> Result<Output, String> {
     calistir(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>(), sn)
 }
+/// a[0] = "ffmpeg" | "ffprobe": kurulu kopya, yoksa ilk kullanımda indirilir (ffmpeg.rs).
 fn ff(a: &[&str]) -> Result<Output, String> {
-    cmd(a, 0)
+    if crate::ffmpeg::yol(a[0]).is_none() {
+        adim("indir", "ffmpeg indiriliyor (bir kez, 66 MB)", false)?;
+    }
+    let mut c = Command::new(crate::ffmpeg::hazir(a[0])?);
+    c.args(&a[1..]);
+    komut(&mut c, None, 0)
 }
 
 const BICIM: &str = "bv*[height<=360]+wa[protocol^=http]/b[height<=360]/wv*+wa/w";
@@ -1371,6 +1377,9 @@ pub fn dokum_cikar(p: &Path, zaman: bool) -> String {
         .is_none_or(|w| w.p.try_wait().ok().flatten().is_some())
     {
         let mut c = python();
+        if let Some(f) = crate::ffmpeg::yol("ffmpeg") {
+            c.env("MOORLINE_FFMPEG", f);
+        }
         let r = c
             .args(["-u", "-c", WHISPER_BETIK])
             .stdin(Stdio::piped())
@@ -1906,12 +1915,13 @@ fn etiketle_eski() -> Result<(), String> {
 }
 
 const WHISPER_BETIK: &str = r####"
-import json, subprocess, sys, numpy as np
+import json, os, subprocess, sys, numpy as np
 model = None
+FFMPEG = os.environ.get("MOORLINE_FFMPEG", "ffmpeg")
 for satir in sys.stdin:
     try:
         is_ = json.loads(satir)
-        ham = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", is_["video"], "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
+        ham = subprocess.run([FFMPEG, "-loglevel", "error", "-i", is_["video"], "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
                              capture_output=True, creationflags=0x08000000).stdout
         ses = np.frombuffer(ham, np.int16).astype(np.float32) / 32768
         if not len(ses):

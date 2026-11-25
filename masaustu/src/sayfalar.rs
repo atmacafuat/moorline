@@ -172,7 +172,11 @@ fn baslat_alt(ad: &str, arg: &str) -> Result<(Alt, std::io::PipeReader), String>
         Stdio::null()
     };
     // Askıda başlat: ilk komutundan önce işe atanır, atama başarısızsa çalıştırılmaz.
-    let mut p = Command::new(&e)
+    let mut c = Command::new(&e);
+    if let Some(f) = crate::ffmpeg::yol("ffmpeg") {
+        c.env("MOORLINE_FFMPEG", f); // Flux/Odak önce buna bakar
+    }
+    let mut p = c
         .arg(arg)
         .current_dir(e.parent().ok_or("eksik")?)
         .creation_flags(0x08000004)
@@ -344,6 +348,10 @@ impl Sayfa {
         let mut d = self.d.lock().unwrap();
         if Self::acik(&mut d) {
             return;
+        }
+        // Flux/Odak ffmpeg ister: yoksa arka planda bir kez indirilir; o sırada "eksik: ffmpeg (indiriliyor)".
+        if matches!(self.ad, "ekran" | "kamera") && crate::ffmpeg::yol("ffmpeg").is_none() && !crate::ffmpeg::indiriliyor() {
+            std::thread::spawn(|| crate::ffmpeg::hazir("ffmpeg"));
         }
         if !exe(self.ad).exists() || self.ad == "ekran" && !ekran_eksik().is_empty() {
             if self.ad == "kamera" {
@@ -723,9 +731,6 @@ const MODLAR: &[&str] = &[
 fn kisayol(a: &Value) -> Value {
     json!({"komut":"kisayol","v":a["kisayol"],"mod":a["kisayol_mod"].as_str().filter(|v|MODLAR.contains(v)).unwrap_or(MODLAR[0])})
 }
-fn ffmpeg() -> PathBuf {
-    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join(r"Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe")
-}
 fn ekran_eksik() -> Vec<String> {
     let mut e = vec![];
     if !exe("ekran").exists() {
@@ -741,10 +746,9 @@ fn ekran_eksik() -> Vec<String> {
     }) {
         e.push(".NET 10".into());
     }
-    if !ffmpeg().exists()
-        && !std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-            .any(|p| p.join("ffmpeg.exe").exists())
-    {
+    if crate::ffmpeg::indiriliyor() {
+        e.push("ffmpeg (indiriliyor)".into());
+    } else if crate::ffmpeg::yol("ffmpeg").is_none() {
         e.push("ffmpeg".into());
     }
     e
