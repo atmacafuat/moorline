@@ -172,7 +172,8 @@
     if (ov && on.dataset.v !== ov) { on.dataset.v = ov; on.innerHTML = I.degis + modKbd(ov); on.title = t('ses.bos_birlesim'); on.setAttribute('aria-label', on.title); }
     // şimdi çalan (BT bağlı; Windows telefonun medya oturumunu gösteriyorsa)
     const m = s.medya || {}, cal = $('.cn-calan'), btb = a.yol === 'bt' && b.asama === 'bagli';
-    cal.hidden = !btb;
+    // Windows A2DP alıcı yolu telefonun AVRCP bilgisini GSMTC'ye vermiyor (2026-11-26 ölçümü): bilgi yoksa ölü kart gösterme.
+    cal.hidden = !btb || !m.destek;
     cal.classList.toggle('yok', !m.destek);
     cal.title = m.destek ? '' : t('ses.medya_yok');
     cal.querySelector('.m1').textContent = m.destek ? m.baslik || '—' : '—';
