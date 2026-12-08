@@ -24,7 +24,7 @@ SAYFALAR = ["goz", "kumanda", "ekran", "kamera", "wake", "ses", "ayarlar"]
 def eslesme():
     if not TEL["var"]:
         return {"var": False, "kimlik": "", "bekleyen": []}
-    return {"var": True, "kimlik": "Fuat'ın iPhone'u, 192.168.1.23", "zaman": time.time() - 30, "bekleyen": []}
+    return {"var": True, "kimlik": "Ada'nın iPhone'u, 192.168.1.23", "zaman": time.time() - 30, "bekleyen": []}
 
 
 def goz_durum():
@@ -53,7 +53,7 @@ def kopru(ad, metod, args):
         if metod == "canli":
             return {"yeni": 2}
         if metod == "kisi":
-            return {"ad": "Fuat", "projeler": ["Moorline"], "dil": "tr", "ai_saglayici": "anthropic", "aylik_tavan_dolar": 20,
+            return {"ad": "Ada", "projeler": ["Moorline"], "dil": "tr", "ai_saglayici": "anthropic", "aylik_tavan_dolar": 20,
                     "git_esitle": False, "aktar_klasoru": "", "anahtar": True, "veri": "42 MB"}
         if metod == "isler":
             return {"isler": [], "projeler": ["Moorline"]}

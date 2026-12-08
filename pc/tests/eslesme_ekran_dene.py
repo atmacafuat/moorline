@@ -166,7 +166,7 @@ with sync_playwright() as pw:
         p.click("[data-i=sonra]")
         p.evaluate("Helm.git('wake')"); p.wait_for_timeout(800)
         bak(f"panel/kart kapalıyken QR penceresi kapandı ({t})", not eslestirme_acik())
-        k, t0 = telefon_okutur("Fuat'ın iPhone'u", "192.168.1.23")
+        k, t0 = telefon_okutur("Ada'nın iPhone'u", "192.168.1.23")
         p.wait_for_function("document.getElementById('cb-onay').open", timeout=3000)
         bak(f"onay kartı ≤1.2 sn ({t})", time.time() - t0 <= 1.2, f"{time.time() - t0:.2f} sn")
         p.wait_for_timeout(500)

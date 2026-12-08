@@ -58,7 +58,7 @@ struct AyarlarEkrani: View {
     @EnvironmentObject private var kumanda: Kumanda
     @ObservedObject private var wake = WakeGunluk.ortak
     @AppStorage("bildirim.telPC") private var telPC = true
-    @AppStorage("bildirim.pcTel") private var pcTel = false   // Fuat istemiyor: varsayılan kapalı
+    @AppStorage("bildirim.pcTel") private var pcTel = false   // varsayılan kapalı
     @AppStorage("pano.esitle") private var panoEsitle = false
     @State private var o: Yer.Olcum?
     @State private var sor = false

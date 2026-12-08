@@ -1131,7 +1131,7 @@ mod dene {
 
     #[test]
     fn kucukler() {
-        assert_eq!(quote("Fuat'ın PC/1 a"), "Fuat%27%C4%B1n%20PC/1%20a");
+        assert_eq!(quote("Ada'nın PC/1 a"), "Ada%27n%C4%B1n%20PC/1%20a");
         assert_eq!(izin_adi("kapat"), "guc");
         assert_eq!(izin_adi("obs"), "uygulama:obs");
         assert_eq!(b64url().decode("AAECAwQFBgcICQoLDA0ODw").unwrap(), (0..16).collect::<Vec<u8>>());
