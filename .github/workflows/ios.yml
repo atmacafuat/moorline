@@ -8,6 +8,7 @@ on:
   pull_request:
     paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: ios-${{ github.ref }}
