@@ -1,0 +1,36 @@
+# Windows: build helper exes and run the Rust tests of Moorline.exe.
+name: PC
+
+on:
+  push:
+    branches: [main]
+    paths: ["masaustu/**", "pc/**", "flux/**", "odak/**", "kumanda/**", ".github/workflows/pc.yml"]
+  pull_request:
+    paths: ["masaustu/**", "pc/**", "flux/**", "odak/**", "kumanda/**", ".github/workflows/pc.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: pc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Helper exes (bundled as Tauri resources)
+        run: |
+          dotnet build pc/ses/Ses.csproj -c Release
+          dotnet build flux/pc/Flux.csproj -c Release
+          dotnet build odak/panel/Odak.csproj -c Release
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: masaustu
+      - name: cargo test
+        working-directory: masaustu
+        run: cargo test --locked
