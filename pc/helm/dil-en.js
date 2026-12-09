@@ -19,6 +19,12 @@
   'kabuk.tamamen': "Quit",
   'kabuk.vazgec': "Cancel",
   'kabuk.sira_bitince': "Will close when the queue is done",
+  'kabuk.guncel': "Update {s}",
+  'kabuk.guncel_iniyor': "Downloading",
+  'kabuk.guncel_hazir': "{s} is ready",
+  'kabuk.guncel_hata': "Download failed, retry",
+  'kabuk.yeniden_baslat': "Restart",
+  'kabuk.sonra': "Later",
 
   'cihaz.ac': "Open",
   'cihaz.tara': "Scan",

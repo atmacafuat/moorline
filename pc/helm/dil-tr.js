@@ -19,6 +19,12 @@
   'kabuk.tamamen': "Tamamen kapat",
   'kabuk.vazgec': "Vazgeç",
   'kabuk.sira_bitince': "Sıra bitince kapanacak",
+  'kabuk.guncel': "Güncelleme {s}",
+  'kabuk.guncel_iniyor': "İndiriliyor",
+  'kabuk.guncel_hazir': "{s} hazır",
+  'kabuk.guncel_hata': "İndirilemedi, tekrar dene",
+  'kabuk.yeniden_baslat': "Yeniden başlat",
+  'kabuk.sonra': "Sonra",
 
   'cihaz.ac': "Aç",
   'cihaz.tara': "Tara",

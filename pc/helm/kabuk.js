@@ -48,6 +48,29 @@
   const ray = $('.ray');
   ray.innerHTML = `<div class="dumen" aria-hidden="true">${sim('dumen')}</div><div class="kapsul" role="list"><i class="ray-hap"></i></div>`;
   const kapsul = $('.kapsul'), hap = $('.ray-hap');
+  // güncelleme düğmesi (rayın altı): Rust Helm.guncel({d: var|iniyor|hazir|hata, s, p}) ile yazar; null → gizli
+  ray.insertAdjacentHTML('beforeend', '<button class="gun" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="g-iz" cx="12" cy="12" r="10.5"/><circle class="g-yay" cx="12" cy="12" r="10.5" pathLength="100"/><path class="g-ok" d="M12 16.5v-9M8 11l4-4 4 4"/><path class="g-tekrar" d="M16.6 9.2A5.2 5.2 0 1 0 17.2 13M17 6.4v3.2h-3.2"/></svg><span class="g-s"></span></button>');
+  const gun = $('.gun');
+  let GUN = null;
+  function guncelSor() {
+    if ($('.kapanis') || GUN?.d !== 'hazir') return;
+    const k = document.createElement('div'); k.className = 'kapanis';
+    k.innerHTML = `<div role="alertdialog" aria-labelledby="kpb"><b id="kpb">${t('kabuk.guncel_hazir', { s: esc(GUN.s) })}</b><div class="alt"><button class="btn ana" data-m="kur">${t('kabuk.yeniden_baslat')}</button><button class="btn sade" data-m="sonra">${t('kabuk.sonra')}</button></div></div>`;
+    document.body.appendChild(k); k.querySelector('.ana').focus();
+    k.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (b.dataset.m === 'kur') api('helm')?.guncel_kur?.(); k.remove(); });
+    k.onkeydown = e => { if (e.key === 'Escape') k.remove(); };
+  }
+  function guncel(v) {
+    const once = GUN?.d; GUN = v?.d ? v : null;
+    gun.hidden = !GUN; if (!GUN) return;
+    gun.dataset.d = GUN.d;
+    gun.style.setProperty('--p', GUN.d === 'iniyor' ? GUN.p || 0 : 100);
+    gun.querySelector('.g-s').textContent = GUN.d === 'iniyor' ? `${GUN.p || 0}%` : GUN.s;
+    gun.setAttribute('aria-label', t({ var: 'kabuk.guncel', iniyor: 'kabuk.guncel_iniyor', hazir: 'kabuk.guncel_hazir', hata: 'kabuk.guncel_hata' }[GUN.d], { s: GUN.s }));
+    gun.title = gun.getAttribute('aria-label');
+    if (GUN.d === 'hazir' && once === 'iniyor') guncelSor();
+  }
+  gun.onclick = () => { if (GUN?.d === 'hazir') guncelSor(); else if (GUN?.d === 'var' || GUN?.d === 'hata') api('helm')?.guncel_indir?.(); };
   for (const ad of SAYFALAR) {
     if (ad === 'ayarlar') kapsul.insertAdjacentHTML('beforeend', '<i class="ray-ay"></i>');
     const b = document.createElement('button');
@@ -242,6 +265,7 @@
     tema();
     acik.filter(a => a !== 'goz').forEach(yukle);
     git(s?.sayfa || 'goz', false);
+    try { guncel(await api('helm')?.guncel?.()); } catch { /* eski arka uç: düğme yok */ }
   });
 
   window.Helm = {
@@ -252,6 +276,7 @@
     pencere(b) { pencere = !!b; bildir(); dinlen(); },  // kabuk (helm.py) çağırır
     api,
     kapanisSor,
+    guncel,
     bos: (ciz, metin) => `<div class="bos arac">${ciz}<b>${metin}</b></div>`,
     seg,
     sim,

@@ -327,6 +327,15 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
         "helm.mesgul" => Ok(json!(goz_is::mesgul())),
         "helm.bagimliliklar" => Ok(kabuk::ayarlar()["bagimlilik"].clone()),
         "helm.surum" => Ok(json!(kabuk::surum())),
+        "helm.guncel" => Ok(guncel_durum()),
+        #[cfg(feature = "guncelleme")]
+        "helm.guncel_indir" => Ok(json!(guncel_indir(app))),
+        #[cfg(feature = "guncelleme")]
+        "helm.guncel_kur" if GUNCEL.lock().unwrap().is_some() => {
+            YENIDEN.store(true, Ordering::SeqCst);
+            cik(app);
+            Ok(json!(true))
+        }
         "goz.cihaz_durum" => Ok(sunucu::cihaz_durum()),
         "goz.eslestirme_ac" => {
             if !sunucu::acik() {
@@ -821,38 +830,99 @@ fn cik(app: &AppHandle) {
 }
 
 // ---------- güncelleme (D madde 6) ----------
+// Akış: açılıştan 15 sn sonra yalnız denetle → arayüzde küçük düğme (Helm.guncel) → basınca indir (ilerleme olayla)
+// → "Yeniden başlat" kurar ve açar; "Sonra" hazır bekler, tepsiden Tamamen kapat kurar (açmadan).
 
-/// İndirilmiş güncelleme: çıkışta ya da tepsideki "Güncelle" ile kurulur.
+/// Denetimde bulunan sürüm (henüz inmedi).
+#[cfg(feature = "guncelleme")]
+static BULUNAN: Mutex<Option<tauri_plugin_updater::Update>> = Mutex::new(None);
+/// İndirilmiş güncelleme: çıkışta ya da "Yeniden başlat" ile kurulur.
 #[cfg(feature = "guncelleme")]
 static GUNCEL: Mutex<Option<(tauri_plugin_updater::Update, Vec<u8>)>> = Mutex::new(None);
-/// Tepsiden "Güncelle ve yeniden başlat" seçildi: kurulumdan sonra açılsın.
+/// "Yeniden başlat" seçildi: kurulumdan sonra açılsın.
 #[cfg(feature = "guncelleme")]
 static YENIDEN: AtomicBool = AtomicBool::new(false);
+/// Arayüzün gördüğü durum: null | {d: var|iniyor|hazir|hata, s: sürüm, p: 0-100}.
+#[cfg(feature = "guncelleme")]
+static GDURUM: Mutex<Value> = Mutex::new(Value::Null);
 
-/// Açılıştan 15 sn sonra bir kez denetler; yeni sürüm sessizce belleğe iner. Ağ yoksa yalnız günlüğe yazar.
+/// Özellik kapalıyken null: arayüz düğmeyi hiç göstermez.
+fn guncel_durum() -> Value {
+    #[cfg(feature = "guncelleme")]
+    return GDURUM.lock().unwrap().clone();
+    #[cfg(not(feature = "guncelleme"))]
+    Value::Null
+}
+
+#[cfg(feature = "guncelleme")]
+fn guncel_yaz(app: &AppHandle, v: Value) {
+    *GDURUM.lock().unwrap() = v.clone();
+    if let Some(w) = app.get_webview_window("ana") {
+        let _ = w.eval(format!("window.Helm&&Helm.guncel&&Helm.guncel({v})"));
+    }
+}
+
+/// Açılıştan 15 sn sonra bir kez denetler; indirmez. Ağ yoksa yalnız günlüğe yazar (düğme çıkmaz).
 #[cfg(feature = "guncelleme")]
 fn guncelleme_denetle(app: &AppHandle) {
     use tauri_plugin_updater::UpdaterExt;
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(15));
-        let r = tauri::async_runtime::block_on(async {
-            let Some(u) = app.updater()?.check().await? else {
-                return Ok(None);
-            };
-            let b = u.download(|_, _| {}, || {}).await?;
-            Ok::<_, tauri_plugin_updater::Error>(Some((u, b)))
-        });
-        match r {
-            Ok(Some(g)) => {
-                kayit(&format!("güncelleme indi: {}", g.0.version));
-                *GUNCEL.lock().unwrap() = Some(g);
-                tepsi_menu(&app);
+        match tauri::async_runtime::block_on(async { app.updater()?.check().await }) {
+            Ok(Some(u)) => {
+                kayit(&format!("güncelleme var: {}", u.version));
+                let s = u.version.clone();
+                *BULUNAN.lock().unwrap() = Some(u);
+                guncel_yaz(&app, json!({"d": "var", "s": s}));
             }
             Ok(None) => {}
             Err(e) => kayit(&format!("güncelleme denetlenemedi: {e}")),
         }
     });
+}
+
+/// Arayüzdeki düğme: bulunan sürümü indirir (var/hata durumunda; iniyor/hazırken bir şey yapmaz).
+#[cfg(feature = "guncelleme")]
+fn guncel_indir(app: &AppHandle) -> bool {
+    let Some(u) = BULUNAN.lock().unwrap().clone() else { return false };
+    {
+        let mut d = GDURUM.lock().unwrap();
+        if !matches!(d["d"].as_str(), Some("var" | "hata")) {
+            return false;
+        }
+        *d = json!({"d": "iniyor", "s": u.version, "p": 0});
+    }
+    guncel_yaz(app, json!({"d": "iniyor", "s": u.version, "p": 0}));
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let s = u.version.clone();
+        let (mut alinan, mut son) = (0u64, 0u64);
+        let r = tauri::async_runtime::block_on(u.download(
+            |n, t| {
+                alinan += n as u64;
+                let p = t.filter(|&t| t > 0).map_or(0, |t| (alinan * 100 / t).min(99));
+                if p != son {
+                    son = p;
+                    guncel_yaz(&app, json!({"d": "iniyor", "s": s, "p": p}));
+                }
+            },
+            || {},
+        ));
+        match r {
+            Ok(b) => {
+                kayit(&format!("güncelleme indi: {s}"));
+                *GUNCEL.lock().unwrap() = Some((u, b));
+                guncel_yaz(&app, json!({"d": "hazir", "s": s}));
+                tepsi_menu(&app);
+            }
+            Err(e) => {
+                kayit(&format!("güncelleme indirilemedi: {e}"));
+                guncel_yaz(&app, json!({"d": "hata", "s": s}));
+            }
+        }
+    });
+    true
 }
 
 #[cfg(feature = "guncelleme")]

@@ -31,6 +31,30 @@
   text-align:center;transform:scale(0);transition:transform .45s var(--sicra);pointer-events:none;box-shadow:0 0 0 2.5px var(--rz-halka)}
 .rz.var{transform:none}
 
+/* ---------- güncelleme düğmesi: rayın altında küçük cam daire + sürüm; halka indirme ilerlemesi ---------- */
+.gun{position:absolute;left:24px;bottom:18px;width:72px;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--kir)}
+.gun svg{width:40px;height:40px;padding:8px;border-radius:20px;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;
+  background:var(--cam);backdrop-filter:blur(22px) saturate(1.8);box-shadow:inset 0 1px 0 var(--cam-ust),inset 0 0 0 .5px var(--cam-kenar),0 8px 20px -10px var(--golge);
+  transition:transform .15s ease-out,background-color .2s,color .2s}
+.gun:hover svg{background:var(--hap-cam)}
+.gun:active svg{transform:scale(.92)}
+.gun:focus-visible{outline:none}
+.gun:focus-visible svg{outline:2px solid var(--murekkep);outline-offset:2px}
+.gun .g-ok,.gun .g-tekrar{stroke:currentColor;stroke-width:1.9}
+.gun .g-iz{stroke:var(--cizgi);stroke-width:1.6;opacity:0;transition:opacity .2s}
+.gun .g-yay{stroke:var(--kir);stroke-width:1.9;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--p,0));transform:rotate(-90deg);transform-origin:12px 12px;opacity:0;transition:stroke-dashoffset .3s var(--cik),opacity .2s}
+.gun .g-tekrar{display:none}
+.gun .g-s{font:500 10px/1 var(--mono);color:var(--gumus);white-space:nowrap;font-variant-numeric:tabular-nums}
+.gun[data-d=iniyor]{color:var(--gumus);cursor:default}
+.gun[data-d=iniyor] .g-iz,.gun[data-d=iniyor] .g-yay{opacity:1}
+.gun[data-d=iniyor] .g-ok{transform:scale(.8);transform-origin:12px 12px}
+.gun[data-d=hazir]{color:#fff}
+.gun[data-d=hazir] svg{background:var(--kir);box-shadow:0 6px 16px -6px color-mix(in srgb,var(--kir) 70%,transparent)}
+.gun[data-d=hazir] .g-s{color:var(--murekkep)}
+.gun[data-d=hata]{color:var(--gumus)}
+.gun[data-d=hata] .g-ok{display:none}
+.gun[data-d=hata] .g-tekrar{display:block}
+
 /* ---------- simge dili (ray + sayfalar): çizgi, seçilince kırmızı öz; seçim anında dolar, geçişte boş kalmaz ---------- */
 .s{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;overflow:visible;display:block}
 .s *{transform-box:fill-box;transform-origin:center}
@@ -158,6 +182,7 @@ button.satir:hover,.satir.ust:hover{background:var(--yuzey2)}
   .rd{width:46px;height:46px;border-radius:23px}
   .rd>.s{width:24px;height:24px}
   .ray-hap{left:7px;width:46px;height:46px;border-radius:23px}
+  .gun{left:18px;width:60px}
   .sayfa>.ust{min-height:84px;padding-top:18px;padding-bottom:14px;--kenar:20px;--kenar-s:10px}
   .sahne>.sayfa{--kenar:20px;--kenar-s:10px}
   .sbas b{font-size:36px}
