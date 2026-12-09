@@ -750,13 +750,15 @@ fn diyalog(app: &AppHandle, m: &Value) -> Value {
 
 fn menu_kur(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let m = kabuk::m;
-    Menu::with_items(
-        app,
-        &[
-            &MenuItem::with_id(app, "ac", m("Aç", "Open"), true, None::<&str>)?,
-            &MenuItem::with_id(app, "cik", m("Tamamen kapat", "Quit"), true, None::<&str>)?,
-        ],
-    )
+    let ac = MenuItem::with_id(app, "ac", m("Aç", "Open"), true, None::<&str>)?;
+    let cik = MenuItem::with_id(app, "cik", m("Tamamen kapat", "Quit"), true, None::<&str>)?;
+    #[cfg(feature = "guncelleme")]
+    if let Some((u, _)) = GUNCEL.lock().unwrap().as_ref() {
+        let ad = format!("{} ({})", m("Güncelle ve yeniden başlat", "Update and restart"), u.version);
+        let g = MenuItem::with_id(app, "guncelle", ad, true, None::<&str>)?;
+        return Menu::with_items(app, &[&ac, &g, &cik]);
+    }
+    Menu::with_items(app, &[&ac, &cik])
 }
 
 /// Dil değişince tepsi menüsü yeni dille kurulur.
@@ -777,6 +779,11 @@ fn tepsi(app: &AppHandle) {
             .on_menu_event(|app, e| match e.id().as_ref() {
                 "ac" => ana_ac(app),
                 "cik" => cik(app),
+                #[cfg(feature = "guncelleme")]
+                "guncelle" => {
+                    YENIDEN.store(true, Ordering::SeqCst);
+                    cik(app)
+                }
                 _ => {}
             })
             .on_tray_icon_event(|t, e| {
@@ -807,8 +814,55 @@ fn cik(app: &AppHandle) {
         sunucu::kapat();
         duyuru::dur(); // Bonjour kaydı süreçten önce silinsin
         sayfalar::kapat();
+        #[cfg(feature = "guncelleme")]
+        guncelleme_kur(); // indirilmiş sürüm varsa kurar; kurulum süreci kapatır
         a.exit(0);
     });
+}
+
+// ---------- güncelleme (D madde 6) ----------
+
+/// İndirilmiş güncelleme: çıkışta ya da tepsideki "Güncelle" ile kurulur.
+#[cfg(feature = "guncelleme")]
+static GUNCEL: Mutex<Option<(tauri_plugin_updater::Update, Vec<u8>)>> = Mutex::new(None);
+/// Tepsiden "Güncelle ve yeniden başlat" seçildi: kurulumdan sonra açılsın.
+#[cfg(feature = "guncelleme")]
+static YENIDEN: AtomicBool = AtomicBool::new(false);
+
+/// Açılıştan 15 sn sonra bir kez denetler; yeni sürüm sessizce belleğe iner. Ağ yoksa yalnız günlüğe yazar.
+#[cfg(feature = "guncelleme")]
+fn guncelleme_denetle(app: &AppHandle) {
+    use tauri_plugin_updater::UpdaterExt;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(15));
+        let r = tauri::async_runtime::block_on(async {
+            let Some(u) = app.updater()?.check().await? else {
+                return Ok(None);
+            };
+            let b = u.download(|_, _| {}, || {}).await?;
+            Ok::<_, tauri_plugin_updater::Error>(Some((u, b)))
+        });
+        match r {
+            Ok(Some(g)) => {
+                kayit(&format!("güncelleme indi: {}", g.0.version));
+                *GUNCEL.lock().unwrap() = Some(g);
+                tepsi_menu(&app);
+            }
+            Ok(None) => {}
+            Err(e) => kayit(&format!("güncelleme denetlenemedi: {e}")),
+        }
+    });
+}
+
+#[cfg(feature = "guncelleme")]
+fn guncelleme_kur() {
+    if let Some((u, b)) = GUNCEL.lock().unwrap().take() {
+        let yeniden = YENIDEN.load(Ordering::SeqCst);
+        if let Err(e) = u.restart_after_install(yeniden).install(b) {
+            kayit(&format!("güncelleme kurulamadı: {e}"));
+        }
+    }
 }
 
 fn main() {
@@ -859,6 +913,8 @@ fn main() {
             sayfalar::baslat();
             kabuk::hazir(&["goz", "kumanda", "ekran", "kamera", "wake", "ses"].map(String::from));
             tepsi(&app);
+            #[cfg(feature = "guncelleme")]
+            guncelleme_denetle(&app);
             if !std::env::args().any(|a| a == "--wake" || a == "--wake-gonder") {
                 ana_ac(&app);
             }
