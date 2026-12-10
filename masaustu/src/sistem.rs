@@ -1,6 +1,7 @@
 //! PC canlı göstergesi (telefon: GET /kumanda/sistem): CPU, RAM, ağ, sistem diski, NVIDIA GPU.
 //! Yalnız istek gelince örneklenir; arka plan döngüsü yok. CPU ve ağ farkı için son örnek bellekte tutulur.
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -20,8 +21,7 @@ struct Ornek {
     an: Instant,
     bos: u64,
     toplam: u64,
-    gelen: u64,
-    giden: u64,
+    ag: HashMap<u64, (u64, u64)>, // arayüz LUID -> (gelen, giden) bayt sayacı
     sonuc: (Option<f64>, Option<f64>, Option<f64>), // bu örnekte hesaplanan (cpu, gelen/sn, giden/sn)
 }
 
@@ -46,6 +46,12 @@ fn hiz(a: u64, b: u64, sn: f64) -> Option<f64> {
     (sn > 0.0).then(|| (b.saturating_sub(a) as f64 / sn).round())
 }
 
+/// İki örnekte de bulunan arayüzlerin (gelen, giden) farkı toplamı. Yeni açılan/takılan arayüzün
+/// açılıştan beri biriken sayacı tek pencereye yazılmasın diye yalnız arayüz başına fark alınır.
+fn ag_fark(a: &HashMap<u64, (u64, u64)>, b: &HashMap<u64, (u64, u64)>) -> (u64, u64) {
+    b.iter().filter_map(|(k, y)| a.get(k).map(|e| (y.0.saturating_sub(e.0), y.1.saturating_sub(e.1)))).fold((0, 0), |t, d| (t.0 + d.0, t.1 + d.1))
+}
+
 fn yuzde(kul: f64, top: f64) -> Option<f64> {
     (top > 0.0).then(|| yuvarla(kul * 100.0 / top))
 }
@@ -60,29 +66,27 @@ fn ft(f: FILETIME) -> u64 {
     ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64
 }
 
-fn cpu_zaman() -> (u64, u64) {
+fn cpu_zaman() -> Option<(u64, u64)> {
     let (mut i, mut k, mut u) = Default::default();
-    if unsafe { GetSystemTimes(Some(&mut i), Some(&mut k), Some(&mut u)) }.is_err() {
-        return (0, 0);
-    }
-    (ft(i), ft(k) + ft(u)) // çekirdek süresi boşta süresini de içerir
+    unsafe { GetSystemTimes(Some(&mut i), Some(&mut k), Some(&mut u)) }.ok()?;
+    Some((ft(i), ft(k) + ft(u))) // çekirdek süresi boşta süresini de içerir
 }
 
-fn ag_sayac() -> (u64, u64) {
+fn ag_sayac() -> Option<HashMap<u64, (u64, u64)>> {
     let mut t: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
     if unsafe { GetIfTable2(&mut t) }.is_err() || t.is_null() {
-        return (0, 0);
+        return None;
     }
-    let mut top = (0u64, 0u64);
     unsafe {
         let satir = std::slice::from_raw_parts((*t).Table.as_ptr(), (*t).NumEntries as usize);
-        for s in satir.iter().filter(|s| sayilir(s.Type, s.InterfaceAndOperStatusFlags._bitfield, s.OperStatus == IfOperStatusUp)) {
-            top.0 += s.InOctets;
-            top.1 += s.OutOctets;
-        }
+        let m = satir
+            .iter()
+            .filter(|s| sayilir(s.Type, s.InterfaceAndOperStatusFlags._bitfield, s.OperStatus == IfOperStatusUp))
+            .map(|s| (s.InterfaceLuid.Value, (s.InOctets, s.OutOctets)))
+            .collect();
         FreeMibTable(t as *const c_void);
+        Some(m)
     }
-    top
 }
 
 fn ram() -> Option<(f64, f64)> {
@@ -174,22 +178,25 @@ fn gpu() -> [Option<f64>; 4] {
 }
 
 /// Anlık okuma. CPU ve ağ hızı ilk istekte null (karşılaştıracak örnek yok); 0,5 sn'den yakın iki istek
-/// (iki telefon) önceki farkı paylaşır, gürültülü kısa pencere hesaplanmaz.
+/// (iki telefon) önceki farkı paylaşır, gürültülü kısa pencere hesaplanmaz. Sayaç okunamazsa null döner
+/// ve son örnek korunur (sıfır yazılsa sonraki örnek açılıştan beri sayılanı tek pencereye yazardı).
 pub fn oku() -> Value {
     let an = Instant::now();
-    let (bos, toplam) = cpu_zaman();
-    let (gelen, giden) = ag_sayac();
-    let sonuc = {
-        let mut son = SON.lock().unwrap();
-        let yakin = son.as_ref().filter(|o| an.duration_since(o.an) < Duration::from_millis(500)).map(|o| o.sonuc);
-        yakin.unwrap_or_else(|| {
-            let s = son.as_ref().map_or((None, None, None), |o| {
-                let sn = an.duration_since(o.an).as_secs_f64();
-                (cpu_yuzde(o.bos, o.toplam, bos, toplam), hiz(o.gelen, gelen, sn), hiz(o.giden, giden, sn))
-            });
-            *son = Some(Ornek { an, bos, toplam, gelen, giden, sonuc: s });
-            s
-        })
+    let sonuc = match (cpu_zaman(), ag_sayac()) {
+        (Some((bos, toplam)), Some(ag)) => {
+            let mut son = SON.lock().unwrap();
+            let yakin = son.as_ref().filter(|o| an.duration_since(o.an) < Duration::from_millis(500)).map(|o| o.sonuc);
+            yakin.unwrap_or_else(|| {
+                let s = son.as_ref().map_or((None, None, None), |o| {
+                    let sn = an.duration_since(o.an).as_secs_f64();
+                    let (g, c) = ag_fark(&o.ag, &ag);
+                    (cpu_yuzde(o.bos, o.toplam, bos, toplam), hiz(0, g, sn), hiz(0, c, sn))
+                });
+                *son = Some(Ornek { an, bos, toplam, ag, sonuc: s });
+                s
+            })
+        }
+        _ => (None, None, None),
     };
     let r = ram();
     let d = disk();
@@ -232,6 +239,16 @@ mod tests {
         assert_eq!(hiz(0, 10, 0.0), None);
         assert_eq!(yuzde(1.0, 3.0), Some(33.3));
         assert_eq!(yuzde(1.0, 0.0), None);
+    }
+
+    #[test]
+    fn arayuz_basina_fark() {
+        let a = HashMap::from([(1, (100, 50)), (2, (10, 10))]);
+        // 1 büyüdü, 2 kapandı, 3 yeni açıldı (açılıştan beri 9 GB): 3 sayılmaz.
+        let b = HashMap::from([(1, (300, 80)), (3, (9_000_000_000, 9_000_000_000))]);
+        assert_eq!(ag_fark(&a, &b), (200, 30));
+        let c = HashMap::from([(1, (50, 10))]); // sayaç sıfırlandı
+        assert_eq!(ag_fark(&a, &c), (0, 0));
     }
 
     #[test]
