@@ -292,8 +292,9 @@ function durumCiz(d){
   const l=d.islenenler||[], b=d.bekleyenler||[], isliyor=!!l.length;
   $('#app').classList.toggle('off',!d.acik);$('#app').classList.toggle('isliyor',d.acik&&isliyor);$('#app').classList.toggle('hatali',!!(d.hata||d.api));
   const p=d.parti, ps=p&&!p.bitti?partiSay(p):null, pt=p?Math.max(p.toplam||0,(p.ogeler||[]).length):0;
-  $('#baslik').textContent=!d.acik?t('goz.kapali'):d.api?t('goz.api_hatasi'):d.duraklatildi?t('goz.duraklatildi'):isliyor?(ps&&pt>1?`${ps.hazir+ps.tekrar+ps.hata+ps.iptal}/${pt}`:t('goz.inceliyor')):t('goz.dinliyor');
-  $('#alt').textContent=d.hata?d.hata:!d.acik?'':isliyor?(DURUM_AD[ADIM_DURUM[l[0].adim]]||'')+(b.length?` · ${t('goz.n_sirada',{n:b.length})}`:'')
+  const adim=isliyor?DURUM_AD[ADIM_DURUM[l[0].adim]]||'':'', sayac=ps&&pt>1;  // sayaç yoksa adım başlığa çıkar, altta tekrar etmez
+  $('#baslik').textContent=!d.acik?t('goz.kapali'):d.api?t('goz.api_hatasi'):d.duraklatildi?t('goz.duraklatildi'):isliyor?(sayac?`${ps.hazir+ps.tekrar+ps.hata+ps.iptal}/${pt}`:adim||t('goz.inceliyor')):t('goz.dinliyor');
+  $('#alt').textContent=d.hata?d.hata:!d.acik?'':isliyor?[sayac?adim:'',b.length?t('goz.n_sirada',{n:b.length}):''].filter(Boolean).join(' · ')
     :[d.ad,d.ipler[0]||t('goz.ag_yok'),p?.son?t('goz.son_parti',{x:once(p.son)}):''].filter(Boolean).join(' · ');
   $('#gnok').classList.toggle('sonuk',!d.acik||!!d.api);
   const kal=d.anahtar_kalan==null?null:Math.ceil(d.anahtar_kalan), uy=d.api||(kal!=null&&kal<=3?t(Math.max(kal,0)===1?'goz.api_gun_1':'goz.api_gun',{n:Math.max(kal,0)}):'');
