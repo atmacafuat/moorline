@@ -3,6 +3,11 @@
   'ayar.arayuz': "Arayüz",
   'ayar.dil_sistem': "Sistem",
 
+  'kabuk.goz': "Göz",
+  'kabuk.ekran': "Ekran",
+  'kabuk.kamera': "Kamera",
+  'kabuk.wake': "Wake",
+  'kabuk.ses': "Conch",
   'kabuk.pc': "PC",
   'kabuk.ayarlar': "Ayarlar",
   'kabuk.sayfalar': "Sayfalar",
