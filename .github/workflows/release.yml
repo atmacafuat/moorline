@@ -13,7 +13,12 @@ jobs:
   ios:
     uses: ./.github/workflows/ios.yml
 
+  # Same Rust + headless acceptance tests as on main; the installer is built only after they pass.
+  pc-tests:
+    uses: ./.github/workflows/pc.yml
+
   pc:
+    needs: pc-tests
     runs-on: windows-latest
     timeout-minutes: 60
     steps:

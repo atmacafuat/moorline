@@ -1,4 +1,5 @@
-# Windows: build helper exes and run the Rust tests of Moorline.exe.
+# Windows: build helper exes, run the Rust tests of Moorline.exe, then the headless acceptance tests (pc/tests)
+# against the built exe. Also called by release.yml: no release without these passing.
 name: PC
 
 on:
@@ -8,6 +9,7 @@ on:
   pull_request:
     paths: ["masaustu/**", "pc/**", "flux/**", "odak/**", "kumanda/**", ".github/workflows/pc.yml"]
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: pc-${{ github.ref }}
@@ -16,7 +18,10 @@ concurrency:
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: "1"
+      MOORLINE_EXE: ${{ github.workspace }}\masaustu\target\release\Moorline.exe
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -34,3 +39,52 @@ jobs:
       - name: cargo test
         working-directory: masaustu
         run: cargo test --locked
+      - name: Moorline.exe (release, no installer)
+        working-directory: masaustu
+        run: cargo build --release --locked
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Playwright + Chromium, Pillow
+        run: |
+          python -m pip install --disable-pip-version-check playwright pillow
+          python -m playwright install chromium
+
+      # Every test is headless: Chromium headless, exe with MOORLINE_PENCERESIZ, temp data, servers on 127.0.0.1 only.
+      - name: Language tables
+        run: python pc/tests/dil_anahtar_dene.py
+      - name: Settings page (fake bridge)
+        run: python pc/tests/ayarlar_ekran_dene.py "$env:RUNNER_TEMP\cikti\ayarlar"
+      - name: Update button (fake bridge)
+        run: python pc/tests/guncel_ekran_dene.py "$env:RUNNER_TEMP\cikti\guncel"
+      - name: Conch page (fake bridge)
+        run: python pc/tests/conch_onizle_dene.py "$env:RUNNER_TEMP\cikti\conch-onizle"
+      - name: Exe runner unit test
+        working-directory: pc/tests
+        run: python -m unittest test_d4_exe_destek
+      - name: Security (TLS, pairing, tokens, limits)
+        run: python pc/tests/test_guvenlik.py
+      - name: Pairing flow (page + exe)
+        run: python pc/tests/eslesme_ekran_dene.py "$env:RUNNER_TEMP\cikti\eslesme"
+      - name: Kumanda core
+        run: python pc/tests/kumanda_dene.py
+      - name: Phone endpoints (C package)
+        run: python pc/tests/c_telefon_dene.py
+      - name: Resumable upload
+        run: python pc/tests/test_devam.py
+      - name: Göz in Rust
+        run: python pc/tests/goz_rust_dene.py
+      - name: Wake transfer (64 MiB)
+        run: python pc/tests/wake_exe_dene.py 64
+      - name: Wake preview (page + exe)
+        run: python pc/tests/wake_onizle_dene.py "$env:RUNNER_TEMP\cikti\wake-onizle"
+      - name: Conch acceptance (page + exe + ses.exe)
+        run: python pc/tests/conch_kabul_dene.py "$env:RUNNER_TEMP\cikti\conch-kabul"
+      - name: No Python child, missing tools, native Kumanda
+        run: python pc/tests/d4_p3_dene.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pc-test-goruntuler
+          path: ${{ runner.temp }}/cikti
+          if-no-files-found: ignore
