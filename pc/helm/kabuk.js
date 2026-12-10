@@ -13,7 +13,7 @@
   addEventListener('error', e => H.push(`${e.message} @${(e.filename || '').split('/').pop()}:${e.lineno}`));
   addEventListener('unhandledrejection', e => { if (e.reason?.name === 'AbortError') e.preventDefault(); else H.push('söz: ' + String(e.reason).slice(0, 300)); });
   const SAYFALAR =['goz', 'kumanda', 'ekran', 'kamera', 'wake', 'ses', 'ayarlar'];  // ray sırası
-  const AD = { goz: 'Göz', kumanda: t('kabuk.pc'), ekran: 'Ekran', kamera: 'Kamera', wake: 'Wake', ses: 'Conch', ayarlar: t('kabuk.ayarlar') };
+  const AD = { goz: t('kabuk.goz'), kumanda: t('kabuk.pc'), ekran: t('kabuk.ekran'), kamera: t('kabuk.kamera'), wake: t('kabuk.wake'), ses: t('kabuk.ses'), ayarlar: t('kabuk.ayarlar') };
   const KABUK_ACAR = ['kumanda', 'ekran', 'kamera', 'wake', 'ses'];  // iskeletini kabuğun kurduğu sayfalar (Göz, Ayarlar arayuz.html'de)
   const V = new URLSearchParams(location.search).get('v') || '';
   const AZ = matchMedia('(prefers-reduced-motion: reduce)');

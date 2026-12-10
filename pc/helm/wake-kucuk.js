@@ -128,6 +128,7 @@ function cizGonder(l, n, kapat) {
 
 function ciz() {
   if (!D) return;
+  for (const k of ['ogeler', 'cihazlar', 'secenek', 'turler']) if (!Array.isArray(D[k])) D[k] = [];  // eksik alan: boş listeyle çiz, pencere boş kalmasın
   const l = D.ogeler, n = l.length, cihaz = D.cihazlar[0];
   if (!n && D.hal !== 'hazir') { if (!kapanis) kapanis = setTimeout(() => api()?.kapat(), 300); return; }
   document.documentElement.classList.toggle('hap', !!D.pil);

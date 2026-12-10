@@ -10,7 +10,7 @@
   let zam = 0;
   const HAL = { canli: t('ayar.d_dinliyor'), basliyor: t('ayar.d_basliyor'), kapali: t('ayar.d_kapali'), eksik: t('ayar.d_bulunamadi'), hata: t('ayar.d_baslamadi') };
   const ASAMA = { canli: t('ayar.d_canli'), bekliyor: t('ayar.d_bekliyor'), basliyor: t('ayar.d_basliyor'), kapali: t('ayar.d_kapali'), eksik: t('ayar.d_eksik'), hata: t('ayar.d_hata'), zaten: t('ayar.d_acik'), acik: t('ayar.d_acik') };
-  const AD = { goz: 'Göz', ses: 'Conch', wake: 'Wake', ekran: 'Ekran', kamera: 'Kamera', kumanda: t('kabuk.pc') };
+  const AD = { goz: t('kabuk.goz'), ses: t('kabuk.ses'), wake: t('kabuk.wake'), ekran: t('kabuk.ekran'), kamera: t('kabuk.kamera'), kumanda: t('kabuk.pc') };
   const MODLAR = ['goz', 'ses', 'wake', 'ekran', 'kamera', 'kumanda'];
   const MOD = {};  // ad → {d: 'on'|'bekle'|'', t}
 
