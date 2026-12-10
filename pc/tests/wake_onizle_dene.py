@@ -41,6 +41,8 @@ if ff:
     import subprocess
     subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:d=3", "-pix_fmt", "yuv420p", str(K / "klip.mp4")],
                    creationflags=0x08000000)
+if not (K / "klip.mp4").exists():  # ffmpeg yok (CI): tür uzantıdan belirlenir, oynatılabilir olması gerekmez
+    (K / "klip.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42" + os.urandom(2048))
 ADLAR = ["afis-taslak.png", "klip.mp4", "rapor.pdf", "notlar.txt", "IMG_2231.HEIC", "eski-sunum.key"]
 simdi = time.time()
 gelen = [{"id": f"{i:012x}", "ad": a, "yol": str(K / a), "boy": (K / a).stat().st_size if (K / a).exists() else 5_400_000,
