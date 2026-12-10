@@ -565,6 +565,7 @@
   'wk.n_dosya_1': "{n} file",
   'wk.n_dosya': "{n} files",
   'wk.baska_klasor': "Other folder…",
+  'wk.degistir': "Change…",
   'wk.hep_buraya': "Always save this type here",
   'wk.cihaz_yok': "No paired devices",
   'wk.eslesen_yok': "No matches",

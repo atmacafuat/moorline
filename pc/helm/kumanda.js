@@ -426,7 +426,7 @@
   }
 
   /* ---------- eylemler ---------- */
-  const ALAN = ['id', 'ad', 'simge', 'exe', 'arg', 'surec'];
+  const ALAN = ['id', 'ad', 'simge', 'exe', 'arg', 'surec', 'telefon'];
   const sade = x => ({ ...Object.fromEntries(ALAN.map(k => [k, String(x[k] ?? '')])), one: !!x.one });
   const bayt = l => new TextEncoder().encode(JSON.stringify({ eylemler: l.map(sade) })).length;
   let suruk = null, duzAcik = false;

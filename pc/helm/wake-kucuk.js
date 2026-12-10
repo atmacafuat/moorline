@@ -67,7 +67,7 @@ const toplam = () => `<div class="toplam"><span>${D.ogeler.filter(o => o.durum =
 const sonuc = (iyi, s1, s2, yan = false) => `<div class="sonuc${yan ? ' yan' : ''}"><div class="rozet${iyi ? '' : ' hata'}">${iyi ? wk('', 's w firla') + `<span class="tk">${sv('tik')}</span>` : sv(s1 === 'Yer yok' ? 'disk' : 'kopuk')}</div><div><div class="s1">${esc(s1)}</div><div class="s2">${esc(s2)}</div></div></div>`;
 function klasorKutu() {
   const tu = D.turler.join(' · ');
-  return `<div class="klasor"><div class="k-sat"><span class="ki">${sv('klasor')}</span><button class="kyol" data-a="menu" title="${esc(D.klasor)}">${esc(D.klasor_kisa)}</button><button class="hapd kucuk" data-a="baska">${t('wk.baska_klasor')}</button></div>
+  return `<div class="klasor"><div class="k-sat"><span class="ki">${sv('klasor')}</span><button class="kyol" data-a="menu" title="${esc(D.klasor)}">${esc(D.klasor_kisa)}</button><button class="hapd kucuk" data-a="baska">${t('wk.degistir')}</button></div>
     <div class="k-sat"><span class="ki">${sv('sabitle')}</span><span class="kyol yazi">${t('wk.hep_buraya')}</span>${tu ? `<span class="tur">${esc(tu)}</span>` : ''}<button class="anh${D.kural ? ' on' : ''}" role="switch" aria-checked="${esc(!!D.kural)}" data-a="kural" aria-label="${t('wk.hep_buraya')}"${tu ? '' : ' disabled'}></button></div></div>`;
 }
 function menuCiz() {

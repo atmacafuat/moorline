@@ -40,6 +40,8 @@ struct Eylem {
     arg: String,
     surec: String,
     one: bool,
+    /// Telefonda açılacak adres (öne çıkan kart); boşsa telefonda bir şey açılmaz.
+    telefon: String,
 }
 
 struct Durum {
@@ -219,10 +221,14 @@ impl Durum {
                 if e.one {
                     o["one"] = json!(true);
                 }
+                if !e.telefon.is_empty() {
+                    o["telefon"] = json!(e.telefon);
+                }
                 if ham {
                     o["exe"] = json!(e.exe);
                     o["arg"] = json!(e.arg);
                     o["surec"] = json!(e.surec);
+                    o["telefon"] = json!(e.telefon);
                 }
                 o
             })
@@ -499,6 +505,11 @@ fn eylemleri_oku() -> Vec<Eylem> {
                 arg: g(4),
                 surec: g(5),
                 one: g(6) == "1",
+                // eski dosyalarda 8. sütun yok: Claude kartı önceki gibi telefonda Claude'u açar
+                telefon: match g(7) {
+                    t if t.is_empty() && p[0] == "claude" => "claude://".to_string(),
+                    t => t,
+                },
             })
         })
         .collect()
@@ -509,11 +520,11 @@ const GUC: [&str; 4] = ["kilitle", "uyku", "yeniden", "kapat"];
 /// {"eylemler":[{id,ad,simge,exe,arg,surec,one}]} → eylemler.txt. Hatalı öğenin sırasını döner.
 fn eylemleri_yaz(j: &Value) -> Result<usize, usize> {
     let liste = j["eylemler"].as_array().ok_or(0usize)?;
-    let mut s = String::from("# id|ad|simge|exe|argüman|süreç adı|one\n");
+    let mut s = String::from("# id|ad|simge|exe|argüman|süreç adı|one|telefon\n");
     let mut idler: Vec<&str> = Vec::new();
     for (i, e) in liste.iter().enumerate() {
         let a = |k: &str| e[k].as_str().unwrap_or("").trim();
-        let alanlar = [a("id"), a("ad"), a("simge"), a("exe"), a("arg"), a("surec")];
+        let alanlar = [a("id"), a("ad"), a("simge"), a("exe"), a("arg"), a("surec"), a("telefon")];
         let bozuk = alanlar
             .iter()
             .any(|f| f.contains('|') || f.chars().any(char::is_control));
@@ -530,12 +541,10 @@ fn eylemleri_yaz(j: &Value) -> Result<usize, usize> {
             return Err(i);
         }
         idler.push(id);
-        s += &alanlar.join("|");
-        s += if e["one"].as_bool() == Some(true) {
-            "|1\n"
-        } else {
-            "|\n"
-        };
+        s += &alanlar[..6].join("|");
+        s += if e["one"].as_bool() == Some(true) { "|1|" } else { "||" };
+        s += alanlar[6];
+        s += "\n";
     }
     std::fs::write(os::eylem_dosyasi(), s).map_err(|_| liste.len())?;
     Ok(liste.len())
@@ -568,7 +577,7 @@ fn eylem_dosyasi_hazirla() {
         r"anydesk|AnyDesk|display.2|C:\Program Files (x86)\AnyDesk\AnyDesk.exe||AnyDesk.exe|",
     ];
     let mut s = String::from(
-        "# id|ad|simge|exe|argüman|süreç adı|one\n\
+        "# id|ad|simge|exe|argüman|süreç adı|one|telefon\n\
          # süreç adı .exe ile bitiyorsa süreç adına, bitmiyorsa tam pencere başlığına bakılır (açık mı / öne getir).\n\
          # Güç (kilitle, uyku, yeniden, kapat) ve ses yerleşiktir. Bulunamayan satırlar # ile kapalıdır.\n",
     );

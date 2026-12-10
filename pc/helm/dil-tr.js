@@ -565,6 +565,7 @@
   'wk.n_dosya_1': "{n} dosya",
   'wk.n_dosya': "{n} dosya",
   'wk.baska_klasor': "Başka klasör…",
+  'wk.degistir': "Değiştir…",
   'wk.hep_buraya': "Bu türü hep buraya kaydet",
   'wk.cihaz_yok': "Eşleşmiş cihaz yok",
   'wk.eslesen_yok': "Eşleşen yok",
