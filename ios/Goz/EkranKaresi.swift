@@ -35,7 +35,8 @@ struct EkranKaresiDugmesi: ToolbarContent {
             k.goster("Ekran görüntüsü alınamadı", ok: false)
             return
         }
-        if h.statusCode == 403 {
+        struct Hata: Decodable { let hata: String }
+        if h.statusCode == 403, (try? JSONDecoder().decode(Hata.self, from: d))?.hata == "izin" {
             k.goster("Ekran izni kapalı · PC › Cihazlar", ok: false)
             return
         }

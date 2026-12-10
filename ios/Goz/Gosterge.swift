@@ -44,7 +44,10 @@ final class Gosterge: ObservableObject {
             c.keyDecodingStrategy = .convertFromSnakeCase
             yeni = try? c.decode(Sistem.self, from: d)
         }
-        guard let yeni else { return }
+        guard let yeni else {
+            son = nil // PC yanıt vermedi: eski değer canlı gibi kalmasın, halkalar "–" gösterir
+            return
+        }
         son = yeni
         gecmis.append(SistemOrnek(id: Date(), s: yeni))
         if gecmis.count > Self.sinir { gecmis.removeFirst(gecmis.count - Self.sinir) }
@@ -142,7 +145,7 @@ struct GostergeKarti: View {
     var body: some View {
         Button { panel = true } label: { icerik }
             .buttonStyle(.plain)
-            .task(id: calis) {
+            .task(id: "\(calis)\(taban)") { // adres değişince döngü yeni adresle yeniden başlar
                 guard calis else { return }
                 await g.dongu(taban, aralik: 2)
             }
@@ -197,7 +200,7 @@ struct GostergePaneli: View {
         }
         .statusBarHidden(dikeyBoy == .compact)
         .persistentSystemOverlays(dikeyBoy == .compact ? .hidden : .automatic)
-        .task(id: faz == .active) {
+        .task(id: "\(faz == .active)\(taban)") {
             guard faz == .active else { return }
             await g.dongu(taban, aralik: 1)
         }
@@ -263,7 +266,7 @@ struct GostergePaneli: View {
                 .foregroundStyle(by: .value("seri", n.seri))
                 .interpolationMethod(.monotone)
         }
-        .chartForegroundStyleScale(["CPU": T.murekkep, "GPU": T.yesil, "RAM": T.gumus])
+        .chartForegroundStyleScale(["CPU": T.murekkep, "GPU": T.ikincil, "RAM": T.gumus])
         .chartYScale(domain: 0.0...100.0)
         .chartXScale(domain: alan)
         .chartXAxis(.hidden)

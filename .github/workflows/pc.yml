@@ -64,6 +64,10 @@ jobs:
         run: python -m unittest test_d4_exe_destek
       - name: Security (TLS, pairing, tokens, limits)
         run: python pc/tests/test_guvenlik.py
+      - name: PC gauge endpoint
+        run: python pc/tests/sistem_dene.py
+      - name: Screenshot endpoint (permission, rate limit, JPEG)
+        run: python pc/tests/ekran_karesi_dene.py
       - name: Pairing flow (page + exe)
         run: python pc/tests/eslesme_ekran_dene.py "$env:RUNNER_TEMP\cikti\eslesme"
       - name: Kumanda core

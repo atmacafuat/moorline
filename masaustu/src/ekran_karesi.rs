@@ -133,7 +133,17 @@ fn olcek(w: u32, h: u32) -> (u32, u32) {
 /// 32 bpp BGRx → JPEG (WIC). (bayt, genişlik, yükseklik).
 fn jpeg(w: u32, h: u32, px: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
     unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        // her bağlantı ayrı thread: başarılı init dengelenmezse MTA sayacı birikir. Koruyucu COM nesnelerinden önce
+        // tanımlanır, böylece en son (onlar bırakıldıktan sonra) düşer.
+        struct Com(bool);
+        impl Drop for Com {
+            fn drop(&mut self) {
+                if self.0 {
+                    unsafe { CoUninitialize() };
+                }
+            }
+        }
+        let _com = Com(CoInitializeEx(None, COINIT_MULTITHREADED).is_ok());
         let f: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
         let bmp = f.CreateBitmapFromMemory(w, h, &GUID_WICPixelFormat32bppBGR, w * 4, px).ok()?;
         let (gw, gh) = olcek(w, h);
