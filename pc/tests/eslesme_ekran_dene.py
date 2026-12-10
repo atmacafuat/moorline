@@ -52,12 +52,7 @@ def telefon(yontem, yol, govde=None, jeton=""):
 guven.jeton_yaz()
 _exe = subprocess.Popen([EXE], env=os.environ | {"GOZ_DENEME": "1", "GOZ_PORT": "8831", "GOZ_YEREL_PORT": "8832",
                                                  "MOORLINE_PENCERESIZ": "1"})
-for _ in range(250):
-    try:
-        socket.create_connection(("127.0.0.1", 8832), .2).close()
-        break
-    except OSError:
-        time.sleep(.1)
+guven.exe_bekle(_exe, 8832)
 JETON = {}
 
 

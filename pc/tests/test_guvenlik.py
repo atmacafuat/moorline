@@ -68,12 +68,7 @@ EXE = os.environ["MOORLINE_EXE"]
 # var olan, geniş izinli (TEMP'ten miras) veri klasörü: Rust her açılışta yalnız bu kullanıcıya daraltmalı
 guven.jeton_yaz()
 exe = subprocess.Popen([EXE], env=os.environ | {"MOORLINE_PENCERESIZ": "1"})
-for _ in range(250):
-    try:
-        socket.create_connection(("127.0.0.1", 8822), .2).close()
-        break
-    except OSError:
-        time.sleep(.1)
+guven.exe_bekle(exe, 8822)
 
 
 def kopru(yol, *a):

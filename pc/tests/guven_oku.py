@@ -33,3 +33,20 @@ def cihazlar() -> list[dict]:
         return json.loads(kayit().read_text(encoding="utf-8")).get("cihazlar", [])
     except (OSError, ValueError):
         return []
+
+
+def exe_bekle(exe, port: int, sure: float = 90) -> None:
+    """Exe hem portu açana hem pc.crt'yi yazana kadar bekler; exe ölürse ya da süre dolarsa açıkça düşer (CI'da ilk açılış yavaş)."""
+    import socket, time
+    son = time.monotonic() + sure
+    while time.monotonic() < son:
+        if exe.poll() is not None:
+            raise SystemExit(f"Moorline.exe açılışta kapandı (çıkış kodu {exe.returncode})")
+        try:
+            socket.create_connection(("127.0.0.1", port), .2).close()
+            if (klasor() / "pc.crt").exists():
+                return
+        except OSError:
+            pass
+        time.sleep(.1)
+    raise SystemExit(f"Moorline.exe {sure:.0f} sn içinde 127.0.0.1:{port} açmadı ya da pc.crt yazmadı")
