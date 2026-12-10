@@ -184,3 +184,4 @@ try:
 finally:
     srv.shutdown()
 print(f"conch-onizle: {sum(SONUC)}/{len(SONUC)}  ekranlar: {OUT}")
+sys.exit(0 if SONUC and all(SONUC) else 1)
