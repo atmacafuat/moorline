@@ -82,7 +82,7 @@ jobs:
         run: python pc/tests/conch_kabul_dene.py "$env:RUNNER_TEMP\cikti\conch-kabul"
       - name: No Python child, missing tools, native Kumanda
         run: python pc/tests/d4_p3_dene.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pc-test-goruntuler
