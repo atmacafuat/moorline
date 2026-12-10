@@ -22,6 +22,7 @@ enum T {
     static let ikincil = dyn(0x9AA0A8, 0x5C6169)
     static let cizgi = dyn(0xDDE1E6, 0x2C2F35)
     static let kirmizi = dyn(0xE0452A, 0xF0553A)
+    static let yesil = dyn(0x2E9E5B, 0x3FC27A)   // yalnız "bağlı" durumu
     static let film = Color(uiColor: UIColor(hex: 0x0B0C0E))   // kare zemini (iki temada da koyu)
 }
 

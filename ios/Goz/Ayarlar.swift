@@ -268,7 +268,7 @@ struct AyarlarEkrani: View {
         .disabled(Demo.acik)
     }
 
-    // Bağlı PC: ad + adres; yokken son görülme. Canlı bağlantı tek kırmızı nokta.
+    // Bağlı PC: ad + adres; yokken son görülme. Bağlıyken yeşil nokta (kırmızı yalnız hata).
     private var pcSatiri: some View {
         let bagli = depo.taban != nil
         return HStack(spacing: 12) {
@@ -284,7 +284,7 @@ struct AyarlarEkrani: View {
             }
             Spacer(minLength: 8)
             if bagli {
-                Circle().fill(T.kirmizi).frame(width: 7, height: 7)
+                Circle().fill(T.yesil).frame(width: 7, height: 7)
                     .accessibilityLabel("Bağlı")
             } else {
                 Image(systemName: "exclamationmark.circle").foregroundStyle(T.kirmizi)
