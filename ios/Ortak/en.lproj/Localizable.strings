@@ -268,3 +268,4 @@
 "Dosya yok" = "No files";
 "Gönderilemedi" = "Couldn't send";
 "%lld dosya · " = "%lld files · ";
+"Son 5 dk" = "Last 5 min";

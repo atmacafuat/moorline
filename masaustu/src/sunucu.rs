@@ -1078,6 +1078,9 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
     if !e.is_empty() {
         return yanit(r.get_mut(), 401, &json!({"hata": e}));
     }
+    if (i.yontem.as_str(), yol) == ("GET", "/kumanda/sistem") {
+        return yanit(r.get_mut(), 200, &crate::sistem::oku()); // salt okuma: imzalı + onaylı her cihaza açık, izin gerekmez
+    }
     let j = serde_json::from_slice::<Value>(if govde.is_empty() { b"{}" } else { &govde })
         .ok()
         .and_then(|v| v.as_object().cloned())
