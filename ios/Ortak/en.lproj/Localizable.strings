@@ -268,3 +268,6 @@
 "Dosya yok" = "No files";
 "Gönderilemedi" = "Couldn't send";
 "%lld dosya · " = "%lld files · ";
+"Ekran görüntüsü" = "Screenshot";
+"Ekran izni kapalı · PC › Cihazlar" = "Screen permission off · PC › Devices";
+"Ekran görüntüsü alınamadı" = "Couldn't take screenshot";
