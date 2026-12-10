@@ -1,5 +1,10 @@
 # Moorline security design (proposal)
 
+> **Note (2026-12):** the Python PC backend (`pc/goz.py`, `pc/guven.py`, `pc/helm.py`, `pc/surec.py`, `pc/helm/*.py`)
+> was removed; Moorline.exe (`masaustu/`, Rust/Tauri) replaced it: pairing/TLS `masaustu/src/sunucu.rs`, Göz
+> `goz.rs`/`goz_is.rs`, Wake `wake.rs`/`wake_sagtik.rs`, shell `kabuk.rs`/`main.rs`, Kumanda core `kumanda.rs`.
+> File:line references to `pc/*.py` below point to the audited commit, not the current tree.
+
 Companion to `THREAT-MODEL.md` (finding IDs F1..F20). Goal: most protection for the least change.
 Constraints: iOS uses ATS (`NSAllowsLocalNetworking`) and Bonjour; no CA on a home LAN; pairing happens once.
 

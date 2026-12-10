@@ -3,7 +3,8 @@
 Binding decisions: `SECURITY-DECISIONS.md`. This document is the complete contract the iOS apps (Göz app, its share
 extensions, Wake, the "PC" / Kumanda tab) must follow. Older documents (`protocol-goz.md`, `protocol-kumanda.md`) still
 describe the **payloads** of the Göz and Wake endpoints; everything about transport, pairing and authentication in them
-is replaced by this file. PC implementation: `pc/guven.py`, `pc/goz.py` (`Isleyici`), `pc/helm/wake.py`.
+is replaced by this file. PC implementation: `masaustu/src/sunucu.rs` (TLS, pairing, auth), `masaustu/src/goz.rs` + `goz_is.rs` (Göz),
+`masaustu/src/wake.rs` (Wake).
 
 ## 1. Summary
 
@@ -113,7 +114,7 @@ Same paths, headers (except `X-Cihaz`) and JSON bodies as `protocol-goz.md`:
 `POST /soru`, `POST /goruldu`.
 
 ### 6.2 Wake (moved from port 8791 to 8787)
-Same paths and payloads as before (`pc/helm/wake.py` docstring, `protocol-goz.md` "Wake"):
+Same paths and payloads as before (`masaustu/src/wake.rs`, `protocol-goz.md` "Wake"):
 `GET /wake/durum`, `POST /wake/al`, `GET /wake/kuyruk`, `GET /wake/dosya/<id>`, `POST /wake/aldim/<id>`.
 
 ### 6.3 Kumanda (through Göz; the phone never talks to 8790)

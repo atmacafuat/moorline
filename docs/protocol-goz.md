@@ -144,7 +144,7 @@ Görünen adlar: Geldi, İndiriliyor, Dinleniyor, İnceleniyor, Hazır, Tekrar, 
 - Bağlantı koparsa yarım dosya kalır; Göz açılışında 24 saatten genç yarım yüklemeler silinmez.
 - Telefon kopan yüklemede: `HEAD` → `X-Alinan`; `-1` ise "gitti"; değilse dosyanın o bayttan sonrasını `X-Baslangic` ile yollar.
 
-## Wake (ham dosya aktarımı, Helm; ayrıntı `helm/wake.py`)
+## Wake (ham dosya aktarımı, Helm; ayrıntı `masaustu/src/wake.rs`)
 - Ayrı port `8791`, aynı PC adresi (Göz Bonjour'u). Göz ağ anahtarı kapalıysa 503; özel IP dışı 403; yalnız `eslesme.txt`'deki
   `X-Cihaz` (eşleşme burada kurulmaz). Göz'ün inceleme sırasına hiç girmez.
 - `GET /wake/durum` → `{"ad"}`. `POST /wake/al` (`X-Id`, `X-Ad` yüzde kodlu, gövde ham dosya) → `İndirilenler\Wake`, ad çakışırsa
@@ -155,4 +155,4 @@ Görünen adlar: Geldi, İndiriliyor, Dinleniyor, İnceleniyor, Hazır, Tekrar, 
   telefon→PC zip'siz, dosya başına `POST /wake/al` + `X-Klasor` (yüzde kodlu göreli yol, `Tatil/Gün 1`; `..` atılır).
 - Gelen klasör: Al penceresinde seçilen > tür kuralı (`wake.json` `kural`) > `İndirilenler\Wake`.
 - Sağ tık (HKCU `*\shell\Wake`) yolu `wake-giden.txt`'ye yazar; açık Helm'e `Local\moorline.goz.wake` olayı, kapalıysa
-  `helm.py --wake` (gizli ana pencere, iş bitince kapanır). Gönder penceresi kuyruğa yalnız Gönder'e basılınca alır.
+  `Moorline.exe --wake` (gizli ana pencere, iş bitince kapanır). Gönder penceresi kuyruğa yalnız Gönder'e basılınca alır.

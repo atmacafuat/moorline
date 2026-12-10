@@ -2,6 +2,10 @@
 
 Inputs: `THREAT-MODEL.md`, `SECURITY-DESIGN.md`, `SECURITY-REVIEW-SOL.md`. Where they disagree, this file wins.
 
+> **Note (2026-12):** the Python backend these decisions were first implemented in is gone; Moorline.exe (`masaustu/`)
+> implements them: certificate generated in Rust (`sunucu.rs`, no `cryptography` package), and the UI is served by the
+> `moorline://` protocol with a CSP header (`main.rs`, `sayfalar::CSP`) instead of the pywebview HTTP page server.
+
 1. **One pinned HTTPS endpoint on the PC** (Göz server) for Göz, Wake and Kumanda operations. iOS is always the TLS client. Kumanda's own HTTP listener stops listening on the LAN; it is reached only through the Göz endpoint over authenticated local IPC (loopback + token file with a user-only ACL).
 2. **Certificate:** generated on first run with the `cryptography` package (added as a dependency; bundled by the installer later). Self-signed EC P-256, long-lived. No HTTP fallback, ever. Pin = SHA-256 of the whole DER certificate (simplest, avoids SPKI representation bugs).
 3. **Enrollment:** pairing window is opened only by the user on the PC (button). It shows a QR with `{host, port, cert fingerprint, one-time secret}`; secret is single-use, expires in 2 minutes, attempts throttled. The PC UI shows the new device and the user approves it. Result: per-device random bearer token (stored hashed on PC, in Keychain on iOS) + per-device independent Kumanda key. Manual-entry fallback: none in v1 (QR only).

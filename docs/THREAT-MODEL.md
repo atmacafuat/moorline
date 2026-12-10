@@ -1,5 +1,10 @@
 # Moorline threat model (local network surface)
 
+> **Note (2026-12):** the Python PC backend (`pc/goz.py`, `pc/guven.py`, `pc/helm.py`, `pc/surec.py`, `pc/helm/*.py`)
+> was removed; Moorline.exe (`masaustu/`, Rust/Tauri) replaced it: pairing/TLS `masaustu/src/sunucu.rs`, Göz
+> `goz.rs`/`goz_is.rs`, Wake `wake.rs`/`wake_sagtik.rs`, shell `kabuk.rs`/`main.rs`, Kumanda core `kumanda.rs`.
+> File:line references to `pc/*.py` below point to the audited commit, not the current tree.
+
 Status: audit of the code as of commit `3bf288f` (2026-11-23). Read-only review; nothing was run.
 "Not verified" means the claim follows from reading the code but was not confirmed at runtime.
 

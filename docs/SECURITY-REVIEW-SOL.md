@@ -1,5 +1,10 @@
 # Moorline security audit review
 
+> **Note (2026-12):** the Python PC backend (`pc/goz.py`, `pc/guven.py`, `pc/helm.py`, `pc/surec.py`, `pc/helm/*.py`)
+> was removed; Moorline.exe (`masaustu/`, Rust/Tauri) replaced it: pairing/TLS `masaustu/src/sunucu.rs`, Göz
+> `goz.rs`/`goz_is.rs`, Wake `wake.rs`/`wake_sagtik.rs`, shell `kabuk.rs`/`main.rs`, Kumanda core `kumanda.rs`.
+> File:line references to `pc/*.py` below point to the audited commit, not the current tree.
+
 Reviewed commit `3bf288f` and both supplied security documents. Source inspection only: no servers, listeners, exploit attempts, or file modifications. Graph searches and coverage checks required unavailable approval; conclusions below use direct source reads and are not an exhaustive audit.
 
 

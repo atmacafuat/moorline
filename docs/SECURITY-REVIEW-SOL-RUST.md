@@ -1,5 +1,9 @@
 ﻿# Moorline Rust telefon sunucusu güvenlik raporu
 
+> **Not (2026-12):** Python PC arka ucu (`pc/goz.py`, `pc/guven.py`, `pc/helm.py`, `pc/surec.py`, `pc/helm/*.py`)
+> silindi; yerini Moorline.exe (`masaustu/`, Rust/Tauri) aldı. Aşağıdaki `goz.py`/`guven.py` satır atıfları incelenen
+> commit'e aittir; güncel karşılıkları `masaustu/src/sunucu.rs`, `goz.rs`, `goz_is.rs`, `wake.rs`.
+
 **Sonuç: 1 yüksek, 3 orta önem bulgu.** İnceleme kaynak üzerinden yapıldı; canlı saldırı, derleme veya test çalıştırılmadı. Salt okunur sandbox nedeniyle rapor dosyaya yazılamadı. Hiçbir dosya değiştirilmedi, commit atılmadı.
 
 İncelenen HEAD: `75446a4`; önceki commitler `e6685d1`, `fbfe45c`. Grafik kapsam sorguları izin politikasıyla engellendi; doğrudan kaynak okundu. `SECURITY-DECISIONS.md`, taslak tasarım belgesindeki çelişkilerin üzerinde tutuldu.
