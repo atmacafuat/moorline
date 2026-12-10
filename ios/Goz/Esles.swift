@@ -421,21 +421,7 @@ struct PcOnayCizimi: View {
 
 // MARK: Kestirme
 
-// PC sekmesi / PC yok durumları / Ayarlar: eşleşme sayfasını açar.
-struct EslesDugmesi: View {
-    @EnvironmentObject private var esles: EslesDurumu
-
-    var body: some View {
-        Button { esles.acik = true } label: {
-            Label("Eşleştir", systemImage: "qrcode.viewfinder")
-                .lineLimit(1)
-        }
-        .buttonStyle(.glass)
-        .foregroundStyle(T.murekkep)
-    }
-}
-
-// Eşleşme yok / PC onayı bekleniyor: tek simge + tek düğme.
+// Eşleşme yok / PC onayı bekleniyor: tek simge; Eşleştir eylemi araç çubuğunda (AyarlarDugmesi), her sekmede aynı yerde.
 struct EslesYok: View {
     @EnvironmentObject private var esles: EslesDurumu
 
@@ -444,10 +430,6 @@ struct EslesYok: View {
         ContentUnavailableView {
             Label(bekliyor ? L("PC'de onayla") : L("Eşleşme yok"),
                   systemImage: bekliyor ? "checkmark.shield" : "qrcode")
-        } description: {
-            EmptyView()
-        } actions: {
-            EslesDugmesi()
         }
         .foregroundStyle(T.gumus)
     }

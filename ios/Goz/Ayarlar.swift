@@ -22,9 +22,21 @@ extension EnvironmentValues {
     }
 }
 
-// Her sekmenin sağ üstündeki aynı dişli.
+// Her sekmenin sağ üstündeki aynı dişli; eşleşme yokken yanında her sekmede aynı "Eşleştir" (sayfa kapatılsa da bulunur).
 struct AyarlarDugmesi: ToolbarContent {
+    @EnvironmentObject private var esles: EslesDurumu
+
     var body: some ToolbarContent {
+        if esles.hazir == nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { esles.acik = true } label: {
+                    Label("Eşleştir", systemImage: "qrcode.viewfinder")
+                }
+                .buttonStyle(.glassProminent)
+                .tint(T.kirmizi)
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
         ToolbarItem(placement: .topBarTrailing) {
             NavigationLink(value: Yol.ayarlar) {
                 Image(systemName: "gearshape")
