@@ -39,6 +39,7 @@
   'cihaz.izin_uyku': "Sleep",
   'cihaz.izin_guc': "Power",
   'cihaz.izin_pano': "Clipboard",
+  'cihaz.izin_ekran': "Screen",
   'cihaz.simdi': "now",
   'cihaz.dk': "{n} min",
   'cihaz.sa': "{n} h",

@@ -269,3 +269,6 @@
 "Gönderilemedi" = "Couldn't send";
 "%lld dosya · " = "%lld files · ";
 "Son 5 dk" = "Last 5 min";
+"Ekran görüntüsü" = "Screenshot";
+"Ekran izni kapalı · PC › Cihazlar" = "Screen permission off · PC › Devices";
+"Ekran görüntüsü alınamadı" = "Couldn't take screenshot";

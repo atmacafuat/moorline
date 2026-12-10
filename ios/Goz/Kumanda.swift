@@ -38,7 +38,7 @@ struct KumandaEkrani: View {
                 }
                 await k.yenile()
             }
-            .toolbar { AyarlarDugmesi() }
+            .toolbar { EkranKaresiDugmesi(k: k); AyarlarDugmesi() }
             .ayarlarYolu()
         }
         .modifier(DikeyYenile())
