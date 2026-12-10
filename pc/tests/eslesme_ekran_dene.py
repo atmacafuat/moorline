@@ -49,6 +49,7 @@ def telefon(yontem, yol, govde=None, jeton=""):
 
 
 # yalnız ekran tarafı (arayüz) buradaki Chromium'da; cihaz işleri exe'de
+guven.jeton_yaz()
 _exe = subprocess.Popen([EXE], env=os.environ | {"GOZ_DENEME": "1", "GOZ_PORT": "8831", "GOZ_YEREL_PORT": "8832",
                                                  "MOORLINE_PENCERESIZ": "1"})
 for _ in range(250):

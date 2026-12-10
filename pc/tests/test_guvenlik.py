@@ -66,7 +66,7 @@ threading.Thread(target=cek.serve_forever, daemon=True).start()
 
 EXE = os.environ["MOORLINE_EXE"]
 # var olan, geniş izinli (TEMP'ten miras) veri klasörü: Rust her açılışta yalnız bu kullanıcıya daraltmalı
-(TMP / "veri" / "guven").mkdir(parents=True)
+guven.jeton_yaz()
 exe = subprocess.Popen([EXE], env=os.environ | {"MOORLINE_PENCERESIZ": "1"})
 for _ in range(250):
     try:

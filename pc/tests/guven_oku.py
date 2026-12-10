@@ -1,5 +1,5 @@
 """Testler için: Moorline.exe'nin <MOORLINE_VERI>/guven altına yazdığı dosyaları salt okur (sunucu.rs ile aynı biçim)."""
-import hashlib, json, os, ssl
+import hashlib, json, os, secrets, ssl
 from pathlib import Path
 
 YANLIS_EN_COK = 5  # sunucu.rs: eşleşme penceresi bu kadar yanlış sırda kapanır
@@ -11,6 +11,12 @@ def klasor() -> Path:
 
 def kayit() -> Path:
     return klasor() / "cihazlar.json"
+
+
+def jeton_yaz():
+    """Exe açılmadan önce: yerel uç jetonu (exe kendisi üretmez, var olanı okur)."""
+    klasor().mkdir(parents=True, exist_ok=True)
+    (klasor() / "yerel.jeton").write_text(secrets.token_hex(32), encoding="ascii")
 
 
 def yerel_jeton() -> str:

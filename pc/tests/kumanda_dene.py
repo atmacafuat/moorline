@@ -44,6 +44,8 @@ def istek(m, yol, govde=None, jeton=None, host=f"127.0.0.1:{KP}", ham=None):
     return r.status, json.loads(r.read() or b"{}")
 
 
+(TMP / "veri" / "guven").mkdir(parents=True)  # yerel uç jetonu: exe üretmez, var olanı okur
+(TMP / "veri" / "guven" / "yerel.jeton").write_text(os.urandom(32).hex(), encoding="ascii")
 exe = subprocess.Popen([os.environ["MOORLINE_EXE"]], env=ORTAM)
 try:
     bak("çekirdek 127.0.0.1:%d'de açıldı" % KP, bekle_port(KP) and bekle_port(YP))
