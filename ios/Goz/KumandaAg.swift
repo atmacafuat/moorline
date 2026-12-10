@@ -12,6 +12,7 @@ struct Eylem: Decodable, Identifiable, Equatable {
     var acik: Bool?
     var one: Bool?
     var onay: Bool?
+    var telefon: String?   // öne çıkan uygulamanın telefondaki karşılığı (URL); yoksa telefonda bir şey açılmaz
 }
 
 struct Ses: Decodable, Equatable {

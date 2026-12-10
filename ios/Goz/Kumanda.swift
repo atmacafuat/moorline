@@ -106,7 +106,7 @@ struct KumandaEkrani: View {
             vurus += 1
             Task {
                 await k.calistir(o)
-                if let u = URL(string: "claude://") { url(u) }
+                if let s = o.telefon, let u = URL(string: s) { url(u) }
             }
         } label: {
             HStack(spacing: 14) {
@@ -117,9 +117,11 @@ struct KumandaEkrani: View {
                     .background(T.kartYazi.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(o.ad).font(F.levha).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(o.acik == true ? L("Açık · telefondan yaz") : L("Telefondan yaz"))
-                        .font(F.dip)
-                        .opacity(0.6)
+                    if let alt = kahramanAlt(o) {
+                        Text(alt)
+                            .font(F.dip)
+                            .opacity(0.6)
+                    }
                 }
                 Spacer(minLength: 8)
                 ZStack {
@@ -141,6 +143,12 @@ struct KumandaEkrani: View {
         .disabled(mesgul)
         .accessibilityLabel(o.ad)
         .accessibilityValue(o.acik == true ? L("Açık") : "")
+    }
+
+    private func kahramanAlt(_ o: Eylem) -> String? {
+        let acik: Bool = o.acik == true
+        if o.telefon == nil { return acik ? L("Açık") : nil }
+        return acik ? L("Açık · telefondan yaz") : L("Telefondan yaz")
     }
 
     private func kutu(_ e: Eylem) -> some View {
