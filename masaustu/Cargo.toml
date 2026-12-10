@@ -36,7 +36,7 @@ webview2-com = "0.39.1"
 windows-core = "0.62"
 # ağaçta zaten var (aynı sürüm, yeni crate yok): Kumanda çekirdeği (kumanda/pc'den), DNS-SD duyurusu, kayıt defteri
 windows = { version = "0.62", features = [
-  "Foundation", "Media_Control", "Win32_Foundation", "Win32_Devices_Display", "Win32_Security",
+  "Foundation", "Media_Control", "Win32_Foundation", "Win32_Devices_Display", "Win32_Security", "Win32_Security_Authorization",
   "Win32_Security_Cryptography", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_System_Shutdown",
   "Win32_System_Power", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant",
   "Win32_System_Wmi", "Win32_System_Ole", "Win32_System_SystemInformation", "Win32_System_Environment",

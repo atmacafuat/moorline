@@ -117,8 +117,9 @@ fn icacls(args: &[&std::ffi::OsStr]) -> io::Result<String> {
 fn acl(k: &std::path::Path) -> io::Result<()> {
     let kim = format!("{}\\{}", std::env::var("USERDOMAIN").unwrap_or_default(), std::env::var("USERNAME").unwrap_or_default());
     let kim = kim.trim_start_matches('\\');
-    let hak = format!("{kim}:(OI)(CI)F");
-    icacls(&[k.as_os_str(), "/inheritance:r".as_ref(), "/grant:r".as_ref(), hak.as_ref()])?;
+    // DACL tek seferde yeniden yazılır: yalnız bu kullanıcı (SID), korumalı (miras yok), alt öğelere geçer.
+    // icacls /grant:r açık yabancı girdileri (ör. CI'da NT AUTHORITY\SYSTEM, yetim SID) silmiyordu.
+    dacl_yalniz_ben(k)?;
     let liste = icacls(&[k.as_os_str()])?.to_lowercase();
     let kim = format!("{}:", kim.to_lowercase());
     // her ACE satırı "<hesap>:(...)": hepsi bu kullanıcının olmalı (ilk satırda önce klasör yolu gelir)
@@ -127,6 +128,60 @@ fn acl(k: &std::path::Path) -> io::Result<()> {
         None if liste.contains(&kim) => Ok(()),
         None => Err(io::Error::other("ACL okunamadı")),
     }
+}
+
+/// Klasörün DACL'ini yalnız bu sürecin kullanıcısına (tam yetki, alt klasör+dosyaya miras) ayarlar; miras korumalı.
+fn dacl_yalniz_ben(k: &std::path::Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
+    use windows::Win32::Security::Authorization::{
+        SetEntriesInAclW, SetNamedSecurityInfoW, EXPLICIT_ACCESS_W, SET_ACCESS, SE_FILE_OBJECT, TRUSTEE_IS_SID, TRUSTEE_IS_USER, TRUSTEE_W,
+    };
+    use windows::Win32::Security::{
+        GetTokenInformation, TokenUser, ACL, DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, SUB_CONTAINERS_AND_OBJECTS_INHERIT,
+        TOKEN_QUERY, TOKEN_USER,
+    };
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    const FILE_ALL_ACCESS: u32 = 0x001F_01FF;
+    let hata = |e: &str| io::Error::other(format!("DACL: {e}"));
+    unsafe {
+        let mut tok = HANDLE::default();
+        OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut tok).map_err(|e| hata(&e.to_string()))?;
+        let mut n = 0u32;
+        let _ = GetTokenInformation(tok, TokenUser, None, 0, &mut n);
+        let mut buf = vec![0u64; (n as usize).div_ceil(8).max(1)]; // TOKEN_USER hizası için u64
+        let r = GetTokenInformation(tok, TokenUser, Some(buf.as_mut_ptr().cast()), n, &mut n);
+        let _ = CloseHandle(tok);
+        r.map_err(|e| hata(&e.to_string()))?;
+        let sid = (*(buf.as_ptr() as *const TOKEN_USER)).User.Sid;
+        let ea = EXPLICIT_ACCESS_W {
+            grfAccessPermissions: FILE_ALL_ACCESS,
+            grfAccessMode: SET_ACCESS,
+            grfInheritance: SUB_CONTAINERS_AND_OBJECTS_INHERIT,
+            Trustee: TRUSTEE_W { TrusteeForm: TRUSTEE_IS_SID, TrusteeType: TRUSTEE_IS_USER, ptstrName: PWSTR(sid.0 as *mut u16), ..Default::default() },
+        };
+        let mut acl: *mut ACL = std::ptr::null_mut();
+        let e = SetEntriesInAclW(Some(&[ea]), None, &mut acl);
+        if e.0 != 0 {
+            return Err(hata(&format!("SetEntriesInAclW {}", e.0)));
+        }
+        let yol: Vec<u16> = k.as_os_str().encode_wide().chain(Some(0)).collect();
+        let e = SetNamedSecurityInfoW(
+            PCWSTR(yol.as_ptr()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            None,
+            None,
+            Some(acl),
+            None,
+        );
+        let _ = LocalFree(Some(HLOCAL(acl.cast())));
+        if e.0 != 0 {
+            return Err(hata(&format!("SetNamedSecurityInfoW {}", e.0)));
+        }
+    }
+    Ok(())
 }
 
 /// guven._hazirla: klasör (yalnız bu kullanıcı ACL'si) + bir kezlik sert geçiş (eski eslesme.txt silinir).
