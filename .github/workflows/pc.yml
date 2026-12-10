@@ -42,7 +42,7 @@ jobs:
       - name: Moorline.exe (release, no installer)
         working-directory: masaustu
         run: cargo build --release --locked
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Playwright + Chromium, Pillow
