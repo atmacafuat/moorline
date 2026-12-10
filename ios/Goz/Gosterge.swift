@@ -201,8 +201,14 @@ struct GostergePaneli: View {
             guard faz == .active else { return }
             await g.dongu(taban, aralik: 1)
         }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear {   // uygulama dikey kilitli (Temsilci.yon); panel açıkken yatay masa modu serbest
+            UIApplication.shared.isIdleTimerDisabled = true
+            Temsilci.yonAyarla(.allButUpsideDown)
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            Temsilci.yonAyarla(.portrait)
+        }
         .onChange(of: faz) { _, f in UIApplication.shared.isIdleTimerDisabled = f == .active }
     }
 
