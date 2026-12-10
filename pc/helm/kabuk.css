@@ -25,8 +25,8 @@
 .rd>.s{width:27px;height:27px;transition:transform .32s var(--cik)}
 .rd .re{position:absolute;left:-4px;right:-4px;bottom:5px;text-align:center;font:500 9.5px/1 var(--sans);letter-spacing:.01em;opacity:0;
   transform:translateY(5px) scale(.9);transition:opacity .16s,transform .32s var(--cik);pointer-events:none;white-space:nowrap}
-.rd.adli>.s{transform:translateY(-6px) scale(.8)}
-.rd.adli .re{opacity:1;transform:none}
+.rd.adli>.s,.rd:focus-visible>.s{transform:translateY(-6px) scale(.8)}
+.rd.adli .re,.rd:focus-visible .re{opacity:1;transform:none}
 .rz{position:absolute;top:-2px;right:-7px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--kir);color:#fff;font:600 10.5px/18px var(--sans);
   text-align:center;transform:scale(0);transition:transform .45s var(--sicra);pointer-events:none;box-shadow:0 0 0 2.5px var(--rz-halka)}
 .rz.var{transform:none}
