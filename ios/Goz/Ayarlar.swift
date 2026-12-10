@@ -89,8 +89,8 @@ struct AyarlarEkrani: View {
                         .frame(width: 20, height: 20)
                 }
                 durumSatiri("Wake", durum: wakeDurum, acik: !wake.sirada.isEmpty) { Image(systemName: "water.waves") }
-                durumSatiri("Ekran", durum: depo.taban != nil ? "hazır" : "PC yok", acik: false) { Image(systemName: "rectangle.on.rectangle") }
-                durumSatiri("Kamera", durum: depo.taban != nil ? "hazır" : "PC yok", acik: false) { Image(systemName: "camera") }
+                durumSatiri("Ekran", durum: "USB", acik: false) { Image(systemName: "rectangle.on.rectangle") }
+                durumSatiri("Kamera", durum: "USB", acik: false) { Image(systemName: "camera") }
                 Toggle(isOn: $panoEsitle) {
                     Label("Pano eşitleme", systemImage: "doc.on.clipboard")
                 }

@@ -34,7 +34,6 @@ struct EkranSekmesi: View {
                     .buttonStyle(Bas(olcek: 0.94))
                     .accessibilityLabel("İkinci ekranı aç")
                     SesKarti()
-                    if depo.taban == nil { PCYokSerit() }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -42,7 +41,7 @@ struct EkranSekmesi: View {
             }
             .zeminli()
             .navigationTitle("Ekran")
-            .navigationSubtitle(depo.taban == nil ? L("PC yok") : (depo.pcAd ?? L("Bağlı")))
+            .navigationSubtitle("USB")   // ikinci ekran yalnız kabloyla; Wi-Fi durumu burada anlamsız
             .toolbar { AyarlarDugmesi() }
             .ayarlarYolu()
         }
@@ -170,7 +169,6 @@ private struct YerlesimCizimi: View {
 
 struct KameraSekmesi: View {
     let ac: () -> Void
-    @EnvironmentObject private var depo: Depo
     @State private var vurus = 0
 
     var body: some View {
@@ -191,7 +189,6 @@ struct KameraSekmesi: View {
                     .buttonStyle(.glassProminent)
                     .tint(T.kirmizi)
                     .controlSize(.large)
-                    if depo.taban == nil { PCYokSerit().padding(.top, 8) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -199,7 +196,7 @@ struct KameraSekmesi: View {
             }
             .zeminli()
             .navigationTitle("Kamera")
-            .navigationSubtitle(depo.taban == nil ? L("PC yok") : (depo.pcAd ?? L("Bağlı")))
+            .navigationSubtitle("USB")   // kamera yayını yalnız kabloyla
             .toolbar { AyarlarDugmesi() }
             .ayarlarYolu()
         }
@@ -235,37 +232,6 @@ private struct Vizor: View {
             .clipShape(sekil)
             .overlay { sekil.strokeBorder(T.cizgi, lineWidth: 1) }
             .accessibilityHidden(true)
-    }
-}
-
-// PC yokken tek dokunuşla Bağlantı tanısı (Ekran ve Kamera sekmeleri); eşleşme yoksa QR.
-struct PCYokSerit: View {
-    @EnvironmentObject private var esles: EslesDurumu
-
-    var body: some View {
-        if esles.hazir == nil {
-            EslesDugmesi()
-        } else {
-            tani
-        }
-    }
-
-    private var tani: some View {
-        NavigationLink(value: Yol.tani) {
-            HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.circle").foregroundStyle(T.kirmizi)
-                Text("PC yok").foregroundStyle(T.murekkep)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                Image(systemName: "stethoscope").foregroundStyle(T.gumus)
-            }
-            .font(F.altKalin)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 40)
-            .background(T.yuzey, in: Capsule())
-        }
-        .buttonStyle(Bas())
-        .accessibilityLabel("PC yok")
-        .accessibilityHint("Bağlantı tanısı")
     }
 }
 
