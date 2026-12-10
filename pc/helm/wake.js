@@ -1,4 +1,4 @@
-/* Wake sayfası: telefon ↔ PC dosya aktarımı (arka uç helm/wake.py, köprü Helm.api('wake')).
+/* Wake sayfası: telefon ↔ PC dosya aktarımı (arka uç masaustu/src/wake.rs, köprü Helm.api('wake')).
    Görünürken saniyede bir durum() (aktarım sürerken 400 ms); görünmezken çağrı yok.
    Bırak kartı: sürükle-bırak (tam yol pywebview DOM olayıyla Python'a gider, bagla()) ya da Dosya seç → giden kuyruğu.
    Telefon kartı bağlantıyı Helm.tel / 'helm-telefon' olayından, sayı ve hızı Wake durumundan alır. */

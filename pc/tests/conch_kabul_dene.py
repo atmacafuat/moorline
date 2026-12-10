@@ -1,16 +1,16 @@
 """Conch KABUL denemesi (docs/PAKET-PLANI.md bölüm A) — koddan bağımsız, plan maddelerine göre. EKRANSIZ.
 
-  py -3.11 pc/tests/conch_kabul_dene.py <cikti_klasoru>
+  MOORLINE_EXE=masaustu/target/release/Moorline.exe py -3.13 pc/tests/conch_kabul_dene.py <cikti_klasoru>
 
-Üç katman, hiçbirinde pencere açılmaz, ana sese/başka uygulamaya dokunulmaz, Bluetooth gerekmez:
+Dört katman, hiçbirinde pencere açılmaz, ana sese/başka uygulamaya dokunulmaz, Bluetooth gerekmez:
   S  Kaynak (salt okunur): Mini.cs pencere bayrakları + süre, Program.cs bildirim, Bt.cs "X" davranışı.
   P  Sayfa: arayuz.html headless Chromium'da, sahte pywebview köprüsü (çağrılar kaydedilir), koyu + açık tema.
-  Y  Python arka uç: helm/ses.py gerçek, ses.exe yerine sahte alt süreç (stdin'e gelen komutlar günlüğe yazılır);
-     sayfanın yaptığı çağrılar (P) aynen Y'ye oynatılır → ses.exe'ye giden JSON komutu doğrulanır.
+  Y  Arka uç: Moorline.exe ekransız (deneme kipi), ses.exe yerine C# fixture (stdin'e gelen komutlar günlüğe yazılır);
+     sayfanın yaptığı çağrılar (P) aynen exe'nin ses.* köprüsüne oynatılır → ses.exe'ye giden JSON komutu doğrulanır.
   E  Gerçek ses.exe (varsa): boştayken görünür pencere yok; mini_png çizimi (SES_KISAYOL=0, yol açılmaz).
 Öğe adları sabit id'ye bağlı değil: rol/aria-label/title/metin ile bulunur. Varsayımlar rapora ve kontrol adlarına bakın.
 """
-import ctypes, functools, http.server, json, os, re, subprocess, sys, tempfile, textwrap, threading, time
+import ctypes, functools, http.server, json, os, re, subprocess, sys, tempfile, threading, time
 from ctypes import wintypes
 from pathlib import Path
 
@@ -281,45 +281,20 @@ try:
 finally:
     srv.shutdown()
 
-# ============================================================ Y: Python arka uç, sahte ses.exe
+# ============================================================ Y: Moorline.exe arka ucu, ses.exe yerine C# fixture
 LOG = TMP / "stdin.log"
-(TMP / "sahte.py").write_text(textwrap.dedent(f"""
-    import sys, json
-    print(json.dumps({{"tur": "merhaba", "surum": 1}}), flush=True)
-    for s in sys.stdin:
-        open({str(LOG)!r}, "a", encoding="utf-8").write(s)
-        if json.loads(s).get("komut") == "cik": break
-"""), encoding="utf-8")
-(TMP / "sahte.cmd").write_text(f'@"{sys.executable}" "{TMP / "sahte.py"}" %*\r\n', encoding="utf-8")
-NATIVE = bool(os.environ.get("MOORLINE_EXE"))
-NATIVE_EXE = None
-if NATIVE:
-    # Python arka uç yüklenmez; aynı çağrılar Moorline.exe -> C# fixture stdin'ine gider.
-    from d4_exe_destek import Exe, ses_fixture
-    fixture_exe = ses_fixture(TMP)
-    NATIVE_EXE = Exe({"SES_EXE": str(fixture_exe), "D4_KOMUT_LOG": str(LOG)})
-    class NativeSes:
-        def __getattr__(self, ad):
-            return lambda *args: NATIVE_EXE.call("ses." + ad, *args)
-    def ayar_oku():
-        return json.loads((NATIVE_EXE.veri / "ayar.json").read_text(encoding="utf-8"))
-    Y = True
-else:
-    os.environ["SES_EXE"] = str(TMP / "sahte.cmd")
-    argv0, sys.argv = sys.argv, sys.argv[:1]
-    sys.path.insert(0, str(PC)); sys.path.insert(0, str(PC / "helm"))
-    try:
-        import importlib.util
-        sp = importlib.util.spec_from_file_location("ses_arka", PC / "helm" / "ses.py")
-        ses = importlib.util.module_from_spec(sp); sp.loader.exec_module(ses)
-        import goz
-        Y = True
-    except Exception as e:  # noqa: BLE001
-        Y = False
-        bak("Y ses.py yüklenir (sahte alt süreçle)", False, repr(e))
-    sys.argv = argv0
-    if Y:
-        ayar_oku = goz.ayar_oku
+# Sayfanın çağrıları Moorline.exe'nin ses.* köprüsüne -> C# fixture stdin'ine gider (komutlar LOG'a yazılır).
+from d4_exe_destek import Exe, ses_fixture  # noqa: E402
+NATIVE_EXE = Exe({"SES_EXE": str(ses_fixture(TMP)), "D4_KOMUT_LOG": str(LOG)})
+
+
+class NativeSes:
+    def __getattr__(self, ad):
+        return lambda *args: NATIVE_EXE.call("ses." + ad, *args)
+
+
+def ayar_oku():
+    return json.loads((NATIVE_EXE.veri / "ayar.json").read_text(encoding="utf-8"))
 
 
 def komutlar():
@@ -338,51 +313,48 @@ def bekle(kosul, sn=5):
     return False
 
 
-if Y:
-    s = NativeSes() if NATIVE else ses.Sayfa()
-    try:
-        s.yol("bt")
-        bak("Y alt süreç açılır, merhaba'da yol/seviye komutları gider", bekle(lambda: {"yol", "seviye"} <= {k.get("komut") for k in komutlar()}), [k.get("komut") for k in komutlar()])
+s = NativeSes()
+try:
+    s.yol("bt")
+    bak("Y alt süreç açılır, merhaba'da yol/seviye komutları gider", bekle(lambda: {"yol", "seviye"} <= {k.get("komut") for k in komutlar()}), [k.get("komut") for k in komutlar()])
+    n = len(komutlar())
+    s.ayar({"seviye": .4, "denge": -.5, "sessiz": True})
+    bekle(lambda: len(komutlar()) >= n + 3)
+    yeni = komutlar()[n:]
+    bak("A2 seviye/denge/sessiz ses.exe'ye yalnız Conch komutu olarak gider", {k["komut"] for k in yeni} == {"seviye", "denge", "sessiz"}
+        and not any(YASAK.search(k["komut"]) for k in yeni), yeni)
+    n = len(komutlar())
+    s.ayar({"medya_tus": False}); bekle(lambda: len(komutlar()) > n)
+    k = komutlar()[n:]
+    bak("A4 medya_tus=false → {komut:medya_tus, v:false} ses.exe'ye gider", any(c.get("komut") == "medya_tus" and c.get("v") is False for c in k), k)
+    bak("A4 ayar kalıcı (ayar.json) ve durum() yansıtır", ayar_oku().get("ses", {}).get("medya_tus") is False and s.durum()["ayar"].get("medya_tus") is False)
+    s.ayar({"medya_tus": True})
+    # sayfanın gerçekten yaptığı çağrıları oynat
+    beklenen = {"oynat/durdur": {"oynat"}, "geç": {"gec"}, "geri": {"geri"}}
+    for kat, (metod, args) in GECERLI.items():
         n = len(komutlar())
-        s.ayar({"seviye": .4, "denge": -.5, "sessiz": True})
-        bekle(lambda: len(komutlar()) >= n + 3)
-        yeni = komutlar()[n:]
-        bak("A2 seviye/denge/sessiz ses.exe'ye yalnız Conch komutu olarak gider", {k["komut"] for k in yeni} == {"seviye", "denge", "sessiz"}
-            and not any(YASAK.search(k["komut"]) for k in yeni), yeni)
-        n = len(komutlar())
-        s.ayar({"medya_tus": False}); bekle(lambda: len(komutlar()) > n)
-        k = komutlar()[n:]
-        bak("A4 medya_tus=false → {komut:medya_tus, v:false} ses.exe'ye gider", any(c.get("komut") == "medya_tus" and c.get("v") is False for c in k), k)
-        bak("A4 ayar kalıcı (ayar.json) ve durum() yansıtır", ayar_oku().get("ses", {}).get("medya_tus") is False and s.durum()["ayar"].get("medya_tus") is False)
-        s.ayar({"medya_tus": True})
-        # sayfanın gerçekten yaptığı çağrıları oynat
-        beklenen = {"oynat/durdur": {"oynat"}, "geç": {"gec"}, "geri": {"geri"}}
-        for kat, (metod, args) in GECERLI.items():
-            n = len(komutlar())
-            try:
-                getattr(s, metod)(*args)
-            except Exception as e:  # noqa: BLE001
-                bak(f"A1 ses.py '{kat}' çağrısı ({metod}) çalışır", False, repr(e)); continue
-            bekle(lambda: len(komutlar()) > n)
-            k = komutlar()[n:]
-            bak(f"A1 ses.py '{kat}' → ses.exe'ye {{komut:medya, eylem:{'|'.join(beklenen[kat])}}}", any(c.get("komut") == "medya" and c.get("eylem") in beklenen[kat] for c in k), k)
-        if not GECERLI:
-            bak("A1 ses.py medya komutları (sayfadan çağrı alınamadı)", False)
-        # X
-        n = len(komutlar()); s.bt_kes(); bekle(lambda: len(komutlar()) > n)
-        k = komutlar()[n:]
-        bak("A7 ses.py bt_kes → ses.exe'ye bt_kes gider", any(c.get("komut") == "bt_kes" for c in k), k)
-        n = len(komutlar()); s.ayar({"oto": True}); s.yol("bt"); time.sleep(1)
-        bak("A7 X sonrası oto/yol yeniden gönderilse de bt_baglan gitmez (bu oturumda durur)", not any(c.get("komut") == "bt_baglan" for c in komutlar()[n:]), komutlar()[n:])
-        bak("A7 X 'oto' ayarını kalıcı kapatmaz (yalnız bu oturum)", ayar_oku().get("ses", {}).get("oto", True) is True)
-    finally:
         try:
-            s.kapat()
-            if NATIVE_EXE:
-                NATIVE_EXE.check_tree()
-        finally:
-            if NATIVE_EXE:
-                NATIVE_EXE.close()
+            getattr(s, metod)(*args)
+        except Exception as e:  # noqa: BLE001
+            bak(f"A1 ses köprüsü '{kat}' çağrısı ({metod}) çalışır", False, repr(e)); continue
+        bekle(lambda: len(komutlar()) > n)
+        k = komutlar()[n:]
+        bak(f"A1 ses köprüsü '{kat}' → ses.exe'ye {{komut:medya, eylem:{'|'.join(beklenen[kat])}}}", any(c.get("komut") == "medya" and c.get("eylem") in beklenen[kat] for c in k), k)
+    if not GECERLI:
+        bak("A1 ses köprüsü medya komutları (sayfadan çağrı alınamadı)", False)
+    # X
+    n = len(komutlar()); s.bt_kes(); bekle(lambda: len(komutlar()) > n)
+    k = komutlar()[n:]
+    bak("A7 ses köprüsü bt_kes → ses.exe'ye bt_kes gider", any(c.get("komut") == "bt_kes" for c in k), k)
+    n = len(komutlar()); s.ayar({"oto": True}); s.yol("bt"); time.sleep(1)
+    bak("A7 X sonrası oto/yol yeniden gönderilse de bt_baglan gitmez (bu oturumda durur)", not any(c.get("komut") == "bt_baglan" for c in komutlar()[n:]), komutlar()[n:])
+    bak("A7 X 'oto' ayarını kalıcı kapatmaz (yalnız bu oturum)", ayar_oku().get("ses", {}).get("oto", True) is True)
+finally:
+    try:
+        s.kapat()
+        NATIVE_EXE.check_tree()
+    finally:
+        NATIVE_EXE.close()
 
 # ============================================================ E: gerçek ses.exe (pencere yok kontrolü)
 EXE = PC / r"ses\bin\Release\net10.0-windows10.0.19041.0\ses.exe"
@@ -422,6 +394,5 @@ else:
             pr.kill()
     except OSError as e:
         bak("E ses.exe başlatılır", False, repr(e))
-print("Arka uç kipi: " + ("Moorline.exe + C# fixture (telefon/ses taklidi)" if NATIVE else "Python + sahte alt süreç"))
 print(f"\nconch-kabul: {sum(SONUC)}/{len(SONUC)} geçti · görüntüler: {OUT}")
 sys.exit(0 if all(SONUC) else 1)

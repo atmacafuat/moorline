@@ -1,12 +1,13 @@
 """Wake gelen önizlemesi — EKRANSIZ deneme (pencere açmaz, hiçbir uygulama başlatmaz).
 
-  py -3.11 tasarim/helm/wake_onizle_dene.py [cikti]    varsayılan tasarim/helm/ekran/wake-onizle
+  MOORLINE_EXE=masaustu/target/release/Moorline.exe py -3.13 pc/tests/wake_onizle_dene.py [cikti]
+      varsayılan çıktı geçici klasör
 
-Gerçek helm/wake.py (Sayfa + 127.0.0.1 HTTP ucu) bellekte, sahte Göz modülüyle; arayüz arayuz.html headless Chromium'da,
-pywebview köprüsü sahte (window.pywebview.api → Python). Aç / Klasörde göster / Kopyala taklit edilir (kaydedilir),
-Sil geçici klasörde gerçek çalışır ama çöp kutusu yerine düz silme. Gerçek İndirilenler'e, eslesme.txt'ye dokunmaz.
+Wake arka ucu Moorline.exe'de (ekransız, deneme kipi, geçici veri; wake_exe_destek.Exe); arayüz arayuz.html headless
+Chromium'da, köprü wake.* çağrılarını exe'ye iletir. Aç / Klasörde göster / Kopyala / Klasör / Seç / Sağ tık taklit edilir
+(kaydedilir), Sil geçici klasörde gerçek çalışır. Gerçek İndirilenler'e dokunmaz.
 """
-import functools, http.server, json, os, shutil, sys, tempfile, threading, time, types, urllib.error, urllib.request
+import functools, http.server, json, os, shutil, sys, tempfile, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -14,17 +15,11 @@ from dil_yardim import DIL, T, dil_url  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 GOZ = Path(__file__).resolve().parents[1]
-OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else GOZ / "tasarim" / "helm" / "ekran" / "wake-onizle"
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="wake-onizle-cikti-"))
 OUT = OUT / DIL
 TMP = Path(tempfile.mkdtemp(prefix="wake-onizle-"))
 K = TMP / "Wake"
 K.mkdir(parents=True)
-os.environ.update(WAKE_KLASOR=str(K), WAKE_PORT="8807", MOORLINE_VERI=str(TMP), GOZ_DENEME="1")
-(TMP / "eslesme.txt").write_text("deneme", encoding="utf-8")
-sys.modules["goz"] = types.SimpleNamespace(DINLEYICI=types.SimpleNamespace(acik=True), ESLESME=TMP / "eslesme.txt", AD="DENEME-PC",
-                                           DENEME=True, PORT=8805, TELEFON={}, WAKE={}, kayit=lambda *a: None)
-sys.path.insert(0, str(GOZ / "helm"))
-import wake  # noqa: E402
 
 # örnek dosyalar
 from PIL import Image, ImageDraw  # noqa: E402
@@ -50,36 +45,18 @@ ADLAR = ["afis-taslak.png", "klip.mp4", "rapor.pdf", "notlar.txt", "IMG_2231.HEI
 simdi = time.time()
 gelen = [{"id": f"{i:012x}", "ad": a, "yol": str(K / a), "boy": (K / a).stat().st_size if (K / a).exists() else 5_400_000,
           "zaman": simdi - i * 700, "hiz": 31.5} for i, a in enumerate(ADLAR)]
-wake.KAYIT = TMP / "wake.json"
-wake.ONB = TMP / "onbellek"  # gerçek wake-onbellek/e yazılmaz
-wake.SPOOL = TMP / "wake-giden.txt"
+KAYIT = TMP / "wake.json"
 giden = [{"id": "a00000000001", "ad": "tasarim-v2.png", "yol": str(KAY / "tasarim-v2.png"), "boy": (KAY / "tasarim-v2.png").stat().st_size,
           "zaman": simdi - 300, "durum": "gitti", "hiz": 42.0},
          {"id": "a00000000002", "ad": "silinen-klip.mov", "yol": str(KAY / "silinen-klip.mov"), "boy": 88_000_000,
           "zaman": simdi - 5000, "durum": "gitti", "hiz": 38.0}]
 for o in giden:
     o["parti"] = "oniz-parti"
-wake.KAYIT.write_text(json.dumps({"giden": giden, "gelen": gelen, "kural": {}, "son": []}), encoding="utf-8")
+KAYIT.write_text(json.dumps({"giden": giden, "gelen": gelen, "kural": {}, "son": []}), encoding="utf-8")
 
 # taklitler: hiçbir şey açılmaz
 CAGRI = []
-wake.cop_kutusu = lambda yol: (os.remove(yol), True)[1]
-EXE_KIP = bool(os.environ.get("MOORLINE_EXE"))
-S = None if EXE_KIP else wake.Sayfa()
-X = None
-if S:
-    _durum = S.durum
-    def fixture_durum():
-        # Yalnız UI fixture'ı; üretim Python Wake'e C5 eklenmez. Native kip bunu Rust'tan alır.
-        d = _durum()
-        l = [o for o in d["giden"] if o.get("parti") == "oniz-parti"]
-        boy = sum(o["boy"] for o in l)
-        d["partiler"] = [{"id": "oniz-parti", "toplam": len(l), "biten": len(l), "boy": boy, "giden_bayt": boy, "hata": 0}]
-        return d
-    S.durum = fixture_durum
-for m in ("ac", "goster", "kopyala", "klasor", "sec", "sagtik"):
-    if S:
-        setattr(S, m, (lambda ad: lambda *a: (CAGRI.append((ad, *a)), True)[1])(m))
+S = X = None
 
 
 def kopru(ad, metod, args):
@@ -110,15 +87,15 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 OUT.mkdir(parents=True, exist_ok=True)
 try:
-    if EXE_KIP:
-        from wake_exe_destek import Exe
-        X = Exe(lambda x: (x.veri / "wake.json").write_text(wake.KAYIT.read_text(encoding="utf-8"), encoding="utf-8"))
-        class Native:
-            def __getattr__(self, m):
-                return lambda *a: X.kopru("wake." + m, *a)
-        S = Native()
-        for m in ("ac", "goster", "kopyala", "klasor", "sec", "sagtik"):
-            setattr(S, m, (lambda ad: lambda *a: (CAGRI.append((ad, *a)), True)[1])(m))
+    from wake_exe_destek import Exe
+    X = Exe(lambda x: (x.veri / "wake.json").write_text(KAYIT.read_text(encoding="utf-8"), encoding="utf-8"))
+
+    class Native:
+        def __getattr__(self, m):
+            return lambda *a: X.kopru("wake." + m, *a)
+    S = Native()
+    for m in ("ac", "goster", "kopyala", "klasor", "sec", "sagtik"):
+        setattr(S, m, (lambda ad: lambda *a: (CAGRI.append((ad, *a)), True)[1])(m))
     with sync_playwright() as pw:
         tar = pw.chromium.launch(headless=True)
         for tema in ("dark", "light"):
@@ -231,8 +208,6 @@ finally:
     srv.shutdown()
     if X:
         X.kapat()
-    elif S:
-        S.kapat()
     shutil.rmtree(TMP, ignore_errors=True)
 print(f"wake-onizle: {sum(SONUC)}/{len(SONUC)}  ekranlar: {OUT}")
 sys.exit(0 if all(SONUC) else 1)

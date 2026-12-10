@@ -1,4 +1,4 @@
-/* PC sayfası (iç ad kumanda, B2): telefondan PC kontrolünün PC tarafı. Arka uç: helm/kumanda.py → Helm.api('kumanda').<metot>().
+/* PC sayfası (iç ad kumanda, B2): telefondan PC kontrolünün PC tarafı. Arka uç: masaustu/src/sayfalar.rs + kumanda.rs → Helm.api('kumanda').<metot>().
    Taslak dili (pc-taslak.html #s-pc): kahraman kart (istek/dk + çizgi + CPU/Bellek/Son istek/Cihaz/Açık), Eşleşme (kod + halka + cihazlar),
    Ses / Parlaklık kaydırıcıları + Medya (/yerel/ses, /yerel/parlaklik, /yerel/medya), Güç (/yerel/calistir kuru:false; Yeniden/Kapat'ta
    tek sayaç Kumanda'nınki, vazgeç /yerel/vazgec), Uygulamalar ızgarası (sürükle sırala, düzenle, dene), Kayıt.

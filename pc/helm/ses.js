@@ -1,4 +1,4 @@
-/* Conch sayfası (telefon sesi PC'de). Arka uç: helm/ses.py → Helm.api('ses').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
+/* Conch sayfası (telefon sesi PC'de). Arka uç: masaustu/src/sayfalar.rs → Helm.api('ses').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
    Üst sıra: kabuk sahnesi (koyu kart: kabuk + halkalar + dalga + durum çipi) ve iki büyük yol kartı (Bluetooth / Yayın).
    Alt sıra: Ses kutusu (sessiz, seviye, denge, kısayollar; çakışınca boştaki birleşim önerisi) + yola göre Bluetooth
    (şimdi çalan + oynat/geç/geri, medya tuşları ve kendiliğinden bağlan anahtarları, cihazlar) ya da yayın tamponu.

@@ -273,7 +273,7 @@
     git,
     gorunur: ad => pencere && etkin === ad,
     degisti: f => dinleyen.push(f),       // her görünürlük değişiminde (sayfa, tepsi) çağrılır
-    pencere(b) { pencere = !!b; bildir(); dinlen(); },  // kabuk (helm.py) çağırır
+    pencere(b) { pencere = !!b; bildir(); dinlen(); },  // kabuk (Moorline.exe) çağırır
     api,
     kapanisSor,
     guncel,

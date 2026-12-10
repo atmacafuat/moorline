@@ -1,4 +1,5 @@
-"""wake_dene.py MOORLINE_EXE kipi. 1 GiB varsayılan; gerçek veri/pencere yok."""
+"""Wake uçtan uca (Moorline.exe, ekransız): telefon↔PC [MB] (varsayılan 1024) sha256; gerçek veri/pencere yok.
+  MOORLINE_EXE=masaustu/target/release/Moorline.exe py -3.13 pc/tests/wake_exe_dene.py [MB]"""
 import ctypes
 import hashlib
 import io
@@ -199,3 +200,7 @@ def run(mb=1024):
         if x:
             x.kapat()
         print(f'wake-exe: {sum(sonuc)}/{len(sonuc)} kontrol; ' + ('TAMAMLANDI' if tamam else 'TAMAMLANMADI'), flush=True)
+
+
+if __name__ == "__main__":
+    run(int(sys.argv[1]) if len(sys.argv) > 1 else 1024)

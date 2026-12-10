@@ -2,7 +2,6 @@
 
 MOORLINE_EXE mutlak yol. Python yan süreci özellikle bulunmayan yola ayarlanır:
 Göz tek başına Rust'ta çalışmalı. ACL kapısı sandbox dışında şef tarafından koşulur.
-MOORLINE_UYUM_KOPYA verilirse yalnız bu kopyadan salt okuma uyumu da sınanır.
 """
 import ctypes
 import hashlib
@@ -10,7 +9,6 @@ import http.client
 import json
 import os
 from pathlib import Path
-import shutil
 import socket
 import ssl
 import subprocess
@@ -36,10 +34,12 @@ while GP == YP:
     YP = bos_port()
 os.environ.update(MOORLINE_VERI=str(TMP / "veri"), APPDATA=str(TMP / "appdata"),
                   GOZ_DENEME="1", GOZ_DENEME_SN=".12", GOZ_PORT=str(GP), GOZ_YEREL_PORT=str(YP))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import goz, guven  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import guven_oku as guven  # noqa: E402
 
 SONUC = []
+(TMP / "veri" / "guven").mkdir(parents=True, exist_ok=True)
+(TMP / "veri" / "guven" / "yerel.jeton").write_text(uuid.uuid4().hex * 2, encoding="ascii")
 J = {"X-Yerel-Jeton": guven.yerel_jeton()}
 ORTAM = os.environ | dict(MOORLINE_PENCERESIZ="1", MOORLINE_PY=str(TMP / "python-yok.exe"))
 exe = None
@@ -146,20 +146,10 @@ try:
         bak("kare kaçışı " + p, istek("GET", p, h=J)[0] in (403, 404))
     bak("is ekle", kopru("goz.is_ekle", "Genel", "Türkçe işi dene", l[1]["id"]))
     isler = kopru("goz.isler")["isler"]
-    bak("Python işler okuyucusu eşit", isler == goz.isler())
     i = isler[0]
-    asli = goz.ISLER
-    ref = TMP / "referans-isler.md"
-    goz.ISLER = ref
-    goz.is_ekle("Genel", "Türkçe işi dene", l[1]["id"], iid=i["id"], tarih=i["tarih"])
-    bak("iş dosya biçimi eşit", ref.read_bytes() == asli.read_bytes())
     bak("is işaretle", kopru("goz.is_isaretle", i["id"], True))
-    goz.is_isaretle(i["id"], True)
-    bak("işaretleme biçimi eşit", ref.read_bytes() == asli.read_bytes())
     bak("is düzenle", kopru("goz.is_duzenle", i["id"], "Yeni metin", "Genel"))
-    goz.is_duzenle(i["id"], "Yeni metin", "Genel")
-    bak("düzenleme biçimi eşit", ref.read_bytes() == asli.read_bytes())
-    goz.ISLER = asli
+    bak("iş dosyası güncel", "Yeni metin" in (TMP / "veri" / "isler.md").read_text(encoding="utf-8"))
     kopru("goz.sira_eylem", "duraklat")
     oid = oge("https://example.org/iptal", parti="iptal")
     bak("bekleyen iptal", kopru("goz.iptal", oid))
@@ -185,44 +175,6 @@ try:
     kopru("goz.sira_eylem", "devam")
     exe.wait(15)
     bak("iş bitince kapanır", exe.returncode == 0)
-    copy = os.environ.get("MOORLINE_UYUM_KOPYA")
-    if copy:
-        # Verilen kopyayı dahi değiştirme: başlatma bakımı yalnız bu ikinci kopyada.
-        copy = Path(copy).resolve()
-        uyum = TMP / "uyum-veri"
-        uyum.mkdir()
-        for ad in ("ilham", "isler.md", "profil.md", "partiler.json"):
-            p = copy / ad
-            if p.is_dir():
-                shutil.copytree(p, uyum / ad)
-            elif p.is_file():
-                shutil.copyfile(p, uyum / ad)
-        adet = len(list(uyum.glob("ilham/*/not.md")))
-        assert adet > 0, "Uyum kopyası boş: gerçek veri uyumu kanıtlanamaz"
-        GP, YP = bos_port(), bos_port()
-        while GP == YP:
-            YP = bos_port()
-        env = ORTAM | dict(MOORLINE_VERI=str(uyum), GOZ_PORT=str(GP), GOZ_YEREL_PORT=str(YP))
-        exe = subprocess.Popen([EXE], env=env, creationflags=subprocess.CREATE_NO_WINDOW)
-        bak("kopya okuyucu başlar", bekle(lambda: (uyum / "guven/yerel.jeton").is_file()))
-        J = {"X-Yerel-Jeton": (uyum / "guven/yerel.jeton").read_text(encoding="ascii").strip()}
-        bak("kopya köprüsü hazır", bekle(lambda: kopru("goz.mesgul") == 0))
-        rust = [kopru(y) for y in ("goz.incelemeler", "goz.isler", "goz.profil", "goz.partiler")]
-        kod = "import json,goz; print(json.dumps([goz.incelemeler(),goz.Kopru().isler(),goz.profil(),goz.partiler_son()],ensure_ascii=False))"
-        ref = subprocess.run([sys.executable, "-c", kod], env=env | {"PYTHONIOENCODING": "utf-8"},
-                             cwd=str(Path(__file__).resolve().parents[1]), capture_output=True,
-                             encoding="utf-8", timeout=20, creationflags=subprocess.CREATE_NO_WINDOW)
-        assert ref.returncode == 0, ref.stderr
-        python = json.loads(ref.stdout)
-        for n, ad in enumerate(("incelemeler", "isler", "profil", "partiler")):
-            bak(f"gerçek kopya JSON eşitliği: {ad} ({adet} inceleme)", rust[n] == python[n])
-        try:
-            kopru("helm.kapat", "simdi")
-        except (OSError, http.client.HTTPException):
-            pass
-        exe.wait(15)
-    else:
-        print("ERTELENDİ gerçek veri uyumu: MOORLINE_UYUM_KOPYA verilmedi", flush=True)
     print(f"SONUÇ {sum(SONUC)}/{len(SONUC)}", flush=True)
 finally:
     if exe and exe.poll() is None:

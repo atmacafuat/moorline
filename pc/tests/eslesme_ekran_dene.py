@@ -1,13 +1,12 @@
 """Eşleşme akışı — EKRANSIZ görüntü denemesi (pencere açmaz; 8787/8788/8790'a dokunmaz; veri geçici klasörde).
 
-  py -3.11 pc/tests/eslesme_ekran_dene.py [cikti]     varsayılan pc/tests/eslesme_ekran/
+  MOORLINE_EXE=masaustu/target/release/Moorline.exe py -3.13 pc/tests/eslesme_ekran_dene.py [cikti]
+      varsayılan çıktı pc/tests/eslesme_ekran/
 
-arayuz.html headless Chromium'da, köprü sahte; goz.cihaz_durum/eslestirme_ac/cihaz_* gerçek guven.py'ye gider
-(MOORLINE_VERI geçici). Adımlar (koyu + açık): ilk açılış kartı (QR kendiliğinden) → telefon QR'ı okutur (gerçek
-guven.eslestir) → Wake sayfasındayken onay kartı ≤1 sn → Onayla → Bağlandı → Cihazlar paneli (izinler kapalı) → izin aç.
-
-  MOORLINE_EXE=masaustu/target/release/Moorline.exe ...   aynı akış Rust'a karşı: goz.* köprü çağrıları exe'nin
-  /deneme/kopru ucuna, telefon gerçek HTTPS (sabitlenmiş) ile POST /eslestir ve GET /durum yapar (exe ekransız, 8831/8832).
+arayuz.html headless Chromium'da; goz.* köprü çağrıları exe'nin /deneme/kopru ucuna (exe ekransız, 8831/8832, MOORLINE_VERI
+geçici), telefon gerçek HTTPS (sabitlenmiş) ile POST /eslestir ve GET /durum yapar. Adımlar (koyu + açık): ilk açılış kartı
+(QR kendiliğinden) → telefon QR'ı okutur → Wake sayfasındayken onay kartı ≤1 sn → Onayla → Bağlandı → Cihazlar paneli
+(izinler kapalı) → izin aç.
 """
 import functools, hashlib, http.client, http.server, json, os, socket, ssl, subprocess, sys, tempfile, threading, time
 from urllib.parse import parse_qs, urlsplit
@@ -19,9 +18,7 @@ from dil_yardim import DIL, T, dil_url  # noqa: E402
 sys.stdout.reconfigure(encoding="utf-8")
 GOZ = Path(__file__).resolve().parents[1]
 os.environ["MOORLINE_VERI"] = tempfile.mkdtemp(prefix="moorline-eslesme-")
-sys.path.insert(0, str(GOZ))
-import base64  # noqa: E402
-import guven  # noqa: E402
+import guven_oku as guven  # noqa: E402
 
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else GOZ / "tests" / "eslesme_ekran" / DIL
 if len(sys.argv) > 1:
@@ -30,7 +27,7 @@ PORT = 8817
 SONUC = []
 
 
-EXE = os.environ.get("MOORLINE_EXE")
+EXE = os.environ["MOORLINE_EXE"]
 
 
 def exe_kopru(yol, *a):
@@ -51,72 +48,46 @@ def telefon(yontem, yol, govde=None, jeton=""):
     return r.status, json.loads(r.read() or b"{}")
 
 
-if EXE:  # Rust'a karşı: yalnız ekran tarafı (arayüz) buradaki Chromium'da; cihaz işleri exe'de
-    _exe = subprocess.Popen([EXE], env=os.environ | {"GOZ_DENEME": "1", "GOZ_PORT": "8831", "GOZ_YEREL_PORT": "8832",
-                                                     "MOORLINE_PENCERESIZ": "1"})
-    for _ in range(150):
-        try:
-            socket.create_connection(("127.0.0.1", 8832), .2).close()
-            break
-        except OSError:
-            time.sleep(.1)
-    JETON = {}
+# yalnız ekran tarafı (arayüz) buradaki Chromium'da; cihaz işleri exe'de
+_exe = subprocess.Popen([EXE], env=os.environ | {"GOZ_DENEME": "1", "GOZ_PORT": "8831", "GOZ_YEREL_PORT": "8832",
+                                                 "MOORLINE_PENCERESIZ": "1"})
+for _ in range(250):
+    try:
+        socket.create_connection(("127.0.0.1", 8832), .2).close()
+        break
+    except OSError:
+        time.sleep(.1)
+JETON = {}
 
-    def eslestirme_acik():
-        return exe_kopru("goz.cihaz_durum")["eslestirme"]["acik"]
 
-    def cihaz_temizle():
-        for c in guven.cihazlar():
-            exe_kopru("goz.cihaz_kaldir", c["id"])
+def eslestirme_acik():
+    return exe_kopru("goz.cihaz_durum")["eslestirme"]["acik"]
 
-    def telefon_okutur(ad, ip):
-        s = parse_qs(urlsplit(exe_kopru("goz.eslestirme_ac")["metin"]).query)["s"][0]
-        t0 = time.time()
-        k, e = telefon("POST", "/eslestir", {"sir": s, "ad": ad})
-        JETON["j"] = e.get("jeton", "")
-        return k, t0
 
-    def telefon_yoklar(cid, ip):
-        telefon("GET", "/durum", jeton=JETON["j"])
-else:
-    def eslestirme_acik():
-        return bool(guven.ESLESME.get("sir")) and guven.eslestirme_durum()["acik"]
+def cihaz_temizle():
+    for c in guven.cihazlar():
+        exe_kopru("goz.cihaz_kaldir", c["id"])
 
-    def cihaz_temizle():
-        for c in guven.cihazlar():
-            guven.iptal(c["id"])
 
-    def telefon_okutur(ad, ip):
-        guven.eslestirme_ac(PORT, ["192.168.1.40"], "MASAUSTU")
-        t0 = time.time()
-        k, _ = guven.eslestir(base64.urlsafe_b64encode(guven.ESLESME["sir"]).decode(), ad, ip)
-        return k, t0
+def telefon_okutur(ad, ip):
+    s = parse_qs(urlsplit(exe_kopru("goz.eslestirme_ac")["metin"]).query)["s"][0]
+    t0 = time.time()
+    k, e = telefon("POST", "/eslestir", {"sir": s, "ad": ad})
+    JETON["j"] = e.get("jeton", "")
+    return k, t0
 
-    def telefon_yoklar(cid, ip):
-        guven.gorundu(cid, ip)
+
+def telefon_yoklar(cid, ip):
+    telefon("GET", "/durum", jeton=JETON["j"])
 
 
 def kopru(ad, metod, args):
-    if EXE and ad == "goz":
+    if ad == "goz":
         return exe_kopru(f"goz.{metod}", *args)
     if ad == "helm":
         return {"sayfalar": ["goz", "wake", "ayarlar"], "tema": "", "ad": "Moorline", "sayfa": "goz"} if metod == "sayfalar" else None
     if ad == "kumanda" and metod == "eylemler":
         return {"eylemler": [{"id": "spotify", "ad": "Spotify", "tur": "uygulama"}, {"id": "obs", "ad": "OBS", "tur": "uygulama"}]}
-    if ad == "goz":
-        d = lambda: {"eslesme": guven.eslesme_ozet(), "cihazlar": guven.cihazlar(), "eslestirme": guven.eslestirme_durum()}
-        if metod == "cihaz_durum":
-            return d()
-        if metod == "eslestirme_ac":
-            return guven.eslestirme_ac(PORT, ["192.168.1.40"], "MASAUSTU")
-        if metod == "eslestirme_kapat":
-            guven.eslestirme_kapat(); return d()
-        if metod == "cihaz_onayla":
-            guven.onayla(args[0]); return d()
-        if metod == "cihaz_kaldir":
-            guven.iptal(args[0]); return d()
-        if metod == "cihaz_izin":
-            guven.izin(*args); return d()
     return None
 
 
@@ -194,7 +165,6 @@ with sync_playwright() as pw:
         ctx.close()
     tar.close()
 srv.shutdown()
-if EXE:
-    _exe.kill()
+_exe.kill()
 print(f"\n{sum(SONUC)}/{len(SONUC)} geçti · görüntüler: {OUT}")
 sys.exit(0 if all(SONUC) else 1)

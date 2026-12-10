@@ -1,7 +1,7 @@
 /* Cihazlar (uygulama düzeyi, her sayfada): başlık çipi (yok · onay bekliyor · bağlı · uzak), Cihazlar paneli,
    ilk açılış "Telefonu bağla" kartı (QR kendiliğinden, süre dolunca yenilenir) ve onay kartı.
    Veri: goz.cihaz_durum() (tek kaynak guven.eslesme_ozet). Pencere görünürken 1 sn yoklama; Göz sayfası zaten
-   durum() çektiğinde onu besler (Helm.cihazVeri). Telefon QR'ı okutunca goz.py Helm.cihazIstek() ile anında haber verir. */
+   durum() çektiğinde onu besler (Helm.cihazVeri). Telefon QR'ı okutunca Moorline.exe (sunucu.rs) Helm.cihazIstek() ile anında haber verir. */
 (() => {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

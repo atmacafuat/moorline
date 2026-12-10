@@ -73,15 +73,13 @@ try:
     bak("/yerel/cik süreci kapatmaz", istek("POST", "/yerel/cik", {}, J)[0] == 200 and (time.sleep(.5) or exe.poll() is None))
 
     def kopru(yol, *a):
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        os.environ["MOORLINE_VERI"] = ORTAM["MOORLINE_VERI"]
-        import guven
+        yj = (TMP / "veri" / "guven" / "yerel.jeton").read_text(encoding="ascii").strip()
         c = http.client.HTTPConnection("127.0.0.1", YP, timeout=10)
-        c.request("POST", "/deneme/kopru", json.dumps({"yol": yol, "args": a}), {"X-Yerel-Jeton": guven.yerel_jeton()})
+        c.request("POST", "/deneme/kopru", json.dumps({"yol": yol, "args": a}), {"X-Yerel-Jeton": yj})
         return json.loads(c.getresponse().read()).get("r")
 
     d = kopru("kumanda.durum")
-    bak("Kumanda sayfası (Python) içerideki çekirdeği görür", d and d.get("hal") == "canli", d and d.get("hal"))
+    bak("Kumanda sayfası içerideki çekirdeği görür", d and d.get("hal") == "canli", d and d.get("hal"))
     a = kopru("helm.ayarlar")
     bak("helm.ayarlar Rust'ta (5 bağımlılık + sürüm)", a and len(a["bagimlilik"]) == 5 and a["surum"], a and a["surum"])
     ps = Path(os.environ.get("SystemRoot", r"C:\Windows")) / r"System32\WindowsPowerShell\v1.0\powershell.exe"  # PATH yalnız System32 olabilir

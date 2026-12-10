@@ -1,4 +1,4 @@
-/* Kamera sayfası (B4, Odak). Arka uç: helm/kamera.py → Helm.api('kamera').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
+/* Kamera sayfası (B4, Odak). Arka uç: masaustu/src/sayfalar.rs → Helm.api('kamera').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
    Görünürken saniyede 2 durum() yoklaması; görünmezken hiç çağrı yok, önizleme img'si bırakılır ve Odak'ta kapatılır.
    Denetimler telefonun caps'inden kurulur: caps'te olmayan denetim hiç çizilmez.
    Düzen (pc-taslak): solda diyaframlı vizör kartı + alt şerit (USB/Wi-Fi, sanal kamera, Kes), sağda Mercek · Renk · Ön ayar · ince ayar kartları. */

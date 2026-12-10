@@ -1,0 +1,29 @@
+"""Testler için: Moorline.exe'nin <MOORLINE_VERI>/guven altına yazdığı dosyaları salt okur (sunucu.rs ile aynı biçim)."""
+import hashlib, json, os, ssl
+from pathlib import Path
+
+YANLIS_EN_COK = 5  # sunucu.rs: eşleşme penceresi bu kadar yanlış sırda kapanır
+
+
+def klasor() -> Path:
+    return Path(os.environ["MOORLINE_VERI"]) / "guven"
+
+
+def kayit() -> Path:
+    return klasor() / "cihazlar.json"
+
+
+def yerel_jeton() -> str:
+    return (klasor() / "yerel.jeton").read_text(encoding="ascii").strip()
+
+
+def parmak_izi() -> str:
+    """Sabit: tüm DER sertifikanın SHA-256'sı, küçük harf hex (iOS ile aynı)."""
+    return hashlib.sha256(ssl.PEM_cert_to_DER_cert((klasor() / "pc.crt").read_text(encoding="ascii"))).hexdigest()
+
+
+def cihazlar() -> list[dict]:
+    try:
+        return json.loads(kayit().read_text(encoding="utf-8")).get("cihazlar", [])
+    except (OSError, ValueError):
+        return []

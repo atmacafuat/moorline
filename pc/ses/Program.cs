@@ -27,7 +27,7 @@ static class Program
     static readonly Medya medya = new();
     static bool kisaAcik, medyaTus = true;
     static string kisaMod = Kisayol.MODLAR[0];
-    const string AUMID = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe";   // goz.py windows_bildirim ile aynı
+    const string AUMID = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe";   // Moorline.exe kabuk.rs TOAST_PS ile aynı
     static string yol = "kapali";
     static float seviye = 1;
     static bool sessiz;

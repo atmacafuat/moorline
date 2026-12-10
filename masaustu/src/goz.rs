@@ -1,4 +1,4 @@
-//! Göz veri sözleşmesi. Python pc/goz.py ile aynı dosyalar ve alan adları.
+//! Göz veri sözleşmesi: <VERI> altındaki dosyalar ve alan adları (eski Python sürümüyle aynı biçim).
 use crate::kabuk::VERI;
 use serde_json::{Map, Value, json};
 use std::{
@@ -1972,38 +1972,6 @@ mod dene {
         assert_eq!(kisalt("a b c", 400), "a b c");
     }
     #[test]
-    fn python_veri_esitligi() {
-        use std::{os::windows::process::CommandExt, process::Command};
-        let kok = std::env::var_os("MOORLINE_UYUM_KOPYA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                std::env::temp_dir().join(format!("goz-rust-uyum-{}", crate::sunucu::yeni_id()))
-            });
-        if !kok.exists() {
-            let d = kok.join("ilham/20261123-120000");
-            fs::create_dir_all(&d).unwrap();
-            fs::write(d.join("not.md"),"**Başlık:** Türkçe başlık\n\n**Ne anlatıyor:** Bir\niki\n\n**İşimize yarar mı:** Dene.\n").unwrap();
-            yaz(d.join("kaynak.json"),&json!({"tur":"link","url":"https://www.youtube.com/shorts/X","goruldu":false,"etiketler":["AI araçları"]})).unwrap();
-            fs::write(d.join("kare1.jpg"), []).unwrap();
-            fs::write(kok.join("profil.md"),"# kullanıcı\n\n## Örüntüler\n- Kodla animasyon — hareket (2 gönderi)\n\n## Gönderilenler\n- 2026-11-23 · youtube.com: Türkçe başlık · 20261123-120000\n").unwrap();
-            fs::write(kok.join("isler.md"),"# İşler\n\n## Genel\n- [x] 2026-11-23 · Paketi dene · [inceleme](ilham/20261123-120000/not.md) <!-- a1b2c3d4 -->\n").unwrap();
-        }
-        let Some(py) = std::env::var_os("MOORLINE_TEST_PY") else {
-            return;
-        };
-        let out=Command::new(py).args(["-c","import json,goz; print(json.dumps([goz.incelemeler(),goz.profil(),goz.isler()],ensure_ascii=False))"]).current_dir(concat!(env!("CARGO_MANIFEST_DIR"),"/../pc")).env("MOORLINE_VERI",&kok).env("GOZ_DENEME","1").env("PYTHONIOENCODING","utf-8").creation_flags(0x0800_0000).output().unwrap();
-        assert!(
-            out.status.success(),
-            "{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        let py: Value = serde_json::from_slice(&out.stdout).unwrap();
-        assert_eq!(
-            json!([incelemeler_kok(&kok), profil_kok(&kok), isler_kok(&kok)]),
-            py
-        );
-    }
-    #[test]
     fn dosya_ve_http_sozlesmesi() {
         use std::{os::windows::process::CommandExt, process::Command};
         let kok = std::env::temp_dir().join(format!("goz-rust-is-{}", crate::sunucu::yeni_id()));
@@ -2175,29 +2143,6 @@ mod dene {
         assert!(gizle(&id, true));
         assert!(inceleme_sil(&id));
         assert_eq!(incelemeler().as_array().unwrap().len(), 2);
-        if let Some(py) = std::env::var_os("MOORLINE_TEST_PY") {
-            use std::{os::windows::process::CommandExt, process::Command};
-            let out = Command::new(py)
-                .args([
-                    "-c",
-                    "import json,goz; print(json.dumps(goz.partiler_son(),ensure_ascii=False))",
-                ])
-                .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../pc"))
-                .env("PYTHONIOENCODING", "utf-8")
-                .creation_flags(0x0800_0000)
-                .output()
-                .unwrap();
-            assert!(
-                out.status.success(),
-                "{}",
-                String::from_utf8_lossy(&out.stderr)
-            );
-            let py: Value = serde_json::from_slice(&out.stdout).unwrap();
-            assert_eq!(
-                json!(parti_islem(|_, _| {}).into_iter().rev().collect::<Vec<_>>()),
-                py
-            );
-        }
         crate::goz_is::kapat();
     }
 }

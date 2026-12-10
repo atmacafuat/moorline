@@ -1,4 +1,4 @@
-/* Ekran sayfası (B3, Flux headless ikinci ekran). Arka uç: helm/ekran.py → Helm.api('ekran').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
+/* Ekran sayfası (B3, Flux headless ikinci ekran). Arka uç: masaustu/src/sayfalar.rs → Helm.api('ekran').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
    Solda önizleme: gerçek kare yok; stilize telefon durum göstergesidir, üstündeki ms/fps/Mbps Flux'un gerçek ölçüleri.
    Sağda Kalite (çözünürlük + bit hızı) ve Yerleşim (1 = PC, 2 = iPhone; telefon sürüklenir/tıklanır = konum, Döndür/R = yön).
    Görünmezken hiçbir çağrı yok; görünürken Flux açıksa saniyede 1 yoklama. */

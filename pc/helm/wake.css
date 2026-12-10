@@ -1,4 +1,4 @@
-/* Wake sayfası (dosya aktarımı; veri helm/wake.py). Kurallar .sayfa[data-sayfa="wake"] altında, yeni renk yok.
+/* Wake sayfası (dosya aktarımı; veri masaustu/src/wake.rs). Kurallar .sayfa[data-sayfa="wake"] altında, yeni renk yok.
    Düzen: üstte Bırak (2 sütun) + telefon; altta Giden · Gelen · Sağ tık, satırlar eşit yükseklikte; listeler kendi içinde kayar. */
 .sayfa[data-sayfa="wake"]{--w-menu:var(--yuzey3);--w-menu-ust:var(--hap)}
 :root[data-tema="acik"] .sayfa[data-sayfa="wake"]{--w-menu:var(--yuzey);--w-menu-ust:var(--yuzey2)}
