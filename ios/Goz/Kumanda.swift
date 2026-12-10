@@ -22,6 +22,7 @@ struct KumandaEkrani: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if esles.hazir != nil, let t = bulucu.taban { GostergeKarti(taban: t).padding(.top, 10) }   // Gosterge.swift
                     dal
                 }
                 .padding(.horizontal, 20)

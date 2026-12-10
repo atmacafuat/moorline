@@ -11,6 +11,7 @@ mod kabuk;
 mod kumanda;
 mod kumanda_os;
 mod sayfalar;
+mod sistem;
 mod sunucu;
 mod telefon;
 mod wake;
