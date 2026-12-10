@@ -29,10 +29,6 @@ struct EkranKaresiDugmesi: ToolbarContent {
 
     private func al() async {
         guard let taban = k.taban else { return }
-        if let iz = k.durum?.izinler, !iz.contains("ekran") {
-            k.goster("Ekran izni kapalı · PC › Cihazlar", ok: false)
-            return
-        }
         mesgul = true
         defer { mesgul = false }
         guard let (d, h) = await Kumanda.imzaliIstek(yontem: "GET", yol: "/kumanda/ekran-karesi", taban: taban) else {
