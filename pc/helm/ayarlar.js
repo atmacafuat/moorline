@@ -49,6 +49,17 @@
     $(`#a-bil .anh[data-y="${b.dataset.y}"]${b.dataset.t ? `[data-t="${b.dataset.t}"]` : ':not([data-t])'}`)?.focus();
   });
 
+  // ---- Dosyalar'da aç: smb://<ip> + Windows paylaşım ayarı ----
+  let SMB = '';
+  const smbAl = async () => { try { const a = await Helm.api('helm').smb_adres(); SMB = a?.url || ''; $('#a-smb-url').textContent = SMB || '—'; } catch (e) { console.error(e); } };
+  $('#a-smb-kop').onclick = async () => {
+    if (!SMB) return;
+    const m = $('#a-smb-kop .m2');
+    m.textContent = await Helm.api('goz').panoya(SMB) ? t('ayar.kopyalandi_k') : t('ayar.kopyalanamadi_k');
+    setTimeout(() => m.textContent = t('ayar.kopyala_k'), 1400);
+  };
+  $('#a-smb-ayar').onclick = () => Helm.api('helm').smb_ayar()?.catch?.(console.error);
+
   // ---- Modüller ----
   const acikMod = () => MODLAR.filter(m => { const r = $(`.rd[data-s="${m}"]`); return r && !r.hidden; });
   function modKur() {
@@ -128,7 +139,7 @@
     baslat() { Helm.seg($('#temasec')); Helm.temaYenile(); bilCiz(); },
     gorunur(acik) {
       if (!acik) { clearTimeout(zam); return; }
-      modKur(); kisayol(); telefon(Helm.tel); bilAl();
+      modKur(); kisayol(); telefon(Helm.tel); bilAl(); smbAl();
       bir_kez().then(kumanda);
     },
   });

@@ -2,7 +2,7 @@
 
   py -3.11 pc/tests/ayarlar_ekran_dene.py [cikti]     varsayılan pc/tests/ayarlar_ekran/
 
-Koyu + açık geniş pencere (telefon bağlı) ve dar pencere (telefon yok): 6 grup görünür, durum satırlarında simge + ad + durum,
+Koyu + açık geniş pencere (telefon bağlı) ve dar pencere (telefon yok): 7 grup görünür, durum satırlarında simge + ad + durum,
 PC → telefon bildirimi varsayılan kapalı, tür anahtarı saklanır, modül satırı sayfaya gider, konsol hatası yok, yatay taşma yok.
 """
 import functools, http.server, sys, threading, time
@@ -18,6 +18,7 @@ PORT = 8829
 SONUC = []
 TEL = {"var": True}
 BIL = {}
+SMB = {}
 SAYFALAR = ["goz", "kumanda", "ekran", "kamera", "wake", "ses", "ayarlar"]
 
 
@@ -42,6 +43,11 @@ def kopru(ad, metod, args):
             if args:
                 BIL["son"] = args[0]
             return BIL.get("son")
+        if metod == "smb_adres":
+            return {"ip": "192.168.1.40", "url": "smb://192.168.1.40"}
+        if metod == "smb_ayar":
+            SMB["ayar"] = True
+            return True
         if metod == "ayarlar":
             return {"surum": "1.4.0", "bagimlilik": [{"ad": "ffmpeg", "kim": "Göz", "var": True}, {"ad": "VDD", "kim": "Ekran", "var": False}]}
         return None
@@ -50,6 +56,9 @@ def kopru(ad, metod, args):
             return goz_durum()
         if metod == "cihaz_durum":
             return {"eslesme": eslesme(), "cihazlar": [], "eslestirme": {"acik": False}}
+        if metod == "panoya":
+            SMB["pano"] = args[0]
+            return True
         if metod == "canli":
             return {"yeni": 2}
         if metod == "kisi":
@@ -89,7 +98,7 @@ SATIRLAR = """(sel) => [...document.querySelectorAll(sel)].filter(r => r.getClie
   simge: !!r.querySelector('.ikon svg'),
   durum: !!(r.querySelector('.m2:not(:empty)') || r.querySelector('.anh') || r.querySelector('.dur[data-d]:not([data-d=""])') || r.querySelector('.dur'))
 }))"""
-GRUPLAR = [T(x) for x in ("Cihazlar", "Modüller", "Bildirimler", "Sen", "Veri ve yedek", "Hakkında")]
+GRUPLAR = [T(x) for x in ("Cihazlar", "Modüller", "Dosyalar'da aç", "Bildirimler", "Sen", "Veri ve yedek", "Hakkında")]
 
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -121,7 +130,7 @@ with sync_playwright() as pw:
         BIL.clear()
         ctx, p, hatalar = ac(tar, tema, 1280, 1180)
         gor = p.evaluate("[...document.querySelectorAll('.sayfa[data-sayfa=ayarlar] .grup-bas')].filter(e=>e.getClientRects().length).map(e=>e.textContent)")
-        bak(f"6 grup görünür ({t})", gor == GRUPLAR, gor)
+        bak(f"7 grup görünür ({t})", gor == GRUPLAR, gor)
         for sel, ad in (("#a-cih .satir", "Cihazlar"), ("#a-mod .satir", "Modüller"), ("#a-bil .satir", "Bildirimler")):
             r = p.evaluate(SATIRLAR, sel)
             eks = [x for x in r if not (x["ad"] and x["simge"] and x["durum"])]
@@ -136,6 +145,11 @@ with sync_playwright() as pw:
         bak(f"telefon → PC açık ({t})", p.get_attribute("#a-bil .anh[data-y=tel_pc]:not([data-t])", "aria-checked") == "true")
         bak(f"PC → telefon varsayılan kapalı ({t})", p.get_attribute("#a-bil .anh[data-y=pc_tel]:not([data-t])", "aria-checked") == "false"
             and p.evaluate("[...document.querySelectorAll('[data-yon=pc_tel] .a-tur')].every(r=>!r.getClientRects().length)"))
+        bak(f"SMB: adres gösterilir, 3 adım ({t})", p.inner_text("#a-smb-url") == "smb://192.168.1.40" and p.evaluate("document.querySelectorAll('#a-smb .a-adim').length") == 3)
+        bak(f"SMB: dokunma hedefi >=44 ({t})", p.evaluate("[...document.querySelectorAll('#a-smb button.satir')].every(b=>b.getBoundingClientRect().height>=44)"))
+        p.click("#a-smb-kop"); p.wait_for_timeout(150)
+        p.click("#a-smb-ayar"); p.wait_for_timeout(150)
+        bak(f"SMB: kopyala + paylaşım ayarı köprüsü ({t})", SMB.get("pano") == "smb://192.168.1.40" and SMB.get("ayar") is True, SMB)
         p.screenshot(path=str(OUT / f"1-ayarlar-{t}.png"))
         # tür anahtarı saklanır
         p.click("#a-bil .anh[data-y=tel_pc][data-t=pil]"); p.wait_for_timeout(150)

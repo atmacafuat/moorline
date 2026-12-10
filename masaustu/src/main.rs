@@ -11,6 +11,7 @@ mod kabuk;
 mod kumanda;
 mod kumanda_os;
 mod sayfalar;
+mod smb_rehber;
 mod sunucu;
 mod telefon;
 mod wake;
@@ -281,6 +282,9 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
                 return wake::k_kopru(app, ad, m, &args);
             }
         }
+    }
+    if let Some(r) = yol.strip_prefix("helm.").and_then(smb_rehber::kopru) {
+        return r;
     }
     let s = |i: usize| args[i].as_str().unwrap_or("").to_string();
     let durum = || goz_durum(app, "goz.durum", json!([]));
