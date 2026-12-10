@@ -84,6 +84,7 @@ struct AyarlarEkrani: View {
                 if esles.kayit == nil { baglaSatiri }
                 pcSatiri
                 if esles.kayit != nil { eslesmeSatiri }
+                NavigationLink { SmbRehber() } label: { Label("PC klasörleri", systemImage: "folder") }
                 NavigationLink(value: Yol.tani) {
                     LabeledContent {
                         Text(depo.taban != nil ? L("Bağlı") : L("PC yok")).font(F.sayiAlt)

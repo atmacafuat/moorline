@@ -35,6 +35,9 @@
 .a-tur .ikon .s,.a-tur .ikon .ic{width:18px;height:18px}
 .a-yon.kapali>.satir:first-child .ikon{color:var(--gumus)}
 
+.a-adim{min-height:48px}
+.a-adim b{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:6px;border-radius:11px;background:var(--yuzey3);font:600 12px var(--mono)}
+#a-smb-url{font-size:15px}
 .a-tehlike .m1,.a-tehlike .ikon{color:var(--kir)}
 
 .gerek{display:flex;gap:8px;flex-wrap:wrap;padding:6px 16px 16px}
