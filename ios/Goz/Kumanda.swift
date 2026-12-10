@@ -260,16 +260,16 @@ struct KumandaEkrani: View {
                     Text("Vazgeç")
                         .font(F.altKalin)
                         .foregroundStyle(T.zemin)
-                        .padding(.horizontal, 12)
-                        .frame(height: 32)
+                        .padding(.horizontal, 14)
+                        .frame(height: 44)
                         .background(T.murekkep, in: Capsule())
                 }
                 .buttonStyle(Bas())
             }
         }
         .padding(.leading, 16)
-        .padding(.trailing, c.id == nil ? 16 : 7)
-        .frame(height: 46)
+        .padding(.trailing, c.id == nil ? 16 : 4)
+        .frame(height: c.id == nil ? 46 : 52)
         .glassEffect(.regular, in: .capsule)
         .padding(.top, 8)
         .accessibilityElement(children: .contain)
@@ -319,6 +319,7 @@ struct GucDugme: View {
     @State private var basili = false
     @State private var vurus = 0
     @State private var tamam = 0
+    @State private var soru = false
     @Environment(\.accessibilityReduceMotion) private var az
 
     private var onay: Bool { e.onay == true }
@@ -342,7 +343,14 @@ struct GucDugme: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint("Basılı tut")
-                    .accessibilityAction { calistir() }
+                    .accessibilityAction { soru = true }   // VoiceOver basılı tutamaz: onay sorulur
+                    .confirmationDialog(e.ad, isPresented: $soru, titleVisibility: .visible) {
+                        Button(e.ad, role: .destructive) {
+                            tamam += 1
+                            calistir()
+                        }
+                        Button("Vazgeç", role: .cancel) {}
+                    }
             } else {
                 Button {
                     vurus += 1

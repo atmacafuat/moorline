@@ -114,7 +114,8 @@ struct OdakLensSecici: View {
                 .foregroundStyle(selected ? OdakTema.text1 : OdakTema.text2)
                 .frame(width: 38, height: 38)
                 .background(Circle().fill(Color.white.opacity(selected ? 0.18 : 0)))
-                .contentShape(Circle())
+                .frame(width: 44, height: 44)   // görünür 38, dokunma 44
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L(label))

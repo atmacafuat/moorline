@@ -242,7 +242,8 @@ private struct Cip: View {
             .padding(.horizontal, 12)
             .frame(minHeight: 34)
             .background(secili ? T.murekkep : T.yuzey, in: Capsule())
-            .contentShape(Capsule())
+            .padding(.vertical, 5)   // görünür 34, dokunma 44
+            .contentShape(Rectangle())
         }
         .buttonStyle(Bas())
         .accessibilityAddTraits(secili ? .isSelected : [])
