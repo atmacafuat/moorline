@@ -49,4 +49,24 @@ def exe_bekle(exe, port: int, sure: float = 90) -> None:
         except OSError:
             pass
         time.sleep(.1)
+    _teshis(exe)
     raise SystemExit(f"Moorline.exe {sure:.0f} sn içinde 127.0.0.1:{port} açmadı ya da pc.crt yazmadı")
+
+
+def _teshis(exe) -> None:
+    """CI'da sessiz kalan exe için: süreçler, dinlenen portlar, veri klasörü, günlükler, WebView2."""
+    import subprocess
+    ps = (f"Get-Process Moorline -ErrorAction SilentlyContinue | Format-Table Id,StartTime,Responding,MainWindowTitle -Auto | Out-String -Width 200;"
+          f"Get-NetTCPConnection -OwningProcess {exe.pid} -ErrorAction SilentlyContinue | Format-Table LocalAddress,LocalPort,State -Auto | Out-String;"
+          "Get-ItemProperty 'HKLM:/SOFTWARE/WOW6432Node/Microsoft/EdgeUpdate/Clients/{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -Name pv -ErrorAction SilentlyContinue | Select-Object pv | Out-String;"
+          "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" -ErrorAction SilentlyContinue | Measure-Object | Select-Object Count | Out-String")
+    print("--- teşhis ---", flush=True)
+    print(subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, errors="replace").stdout, flush=True)
+    kok = klasor().parent
+    for p in sorted(kok.rglob("*")) if kok.exists() else []:
+        print(" ", p.relative_to(kok), p.stat().st_size if p.is_file() else "/", flush=True)
+        if p.is_file() and p.suffix in (".log", ".txt") and p.stat().st_size < 20000:
+            print(p.read_text(encoding="utf-8", errors="replace")[-4000:], flush=True)
+    for g in (os.environ.get("MOORLINE_EXE_LOG"),):
+        if g and os.path.exists(g):
+            print("--- exe çıktısı ---\n" + open(g, encoding="utf-8", errors="replace").read()[-6000:], flush=True)

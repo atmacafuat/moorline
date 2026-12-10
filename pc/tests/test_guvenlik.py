@@ -67,7 +67,9 @@ threading.Thread(target=cek.serve_forever, daemon=True).start()
 EXE = os.environ["MOORLINE_EXE"]
 # var olan, geniş izinli (TEMP'ten miras) veri klasörü: Rust her açılışta yalnız bu kullanıcıya daraltmalı
 guven.jeton_yaz()
-exe = subprocess.Popen([EXE], env=os.environ | {"MOORLINE_PENCERESIZ": "1"})
+os.environ["MOORLINE_EXE_LOG"] = str(TMP / "exe.log")
+exe = subprocess.Popen([EXE], env=os.environ | {"MOORLINE_PENCERESIZ": "1", "RUST_BACKTRACE": "1"},
+                       stdout=open(TMP / "exe.log", "w"), stderr=subprocess.STDOUT)
 guven.exe_bekle(exe, 8822)
 
 
