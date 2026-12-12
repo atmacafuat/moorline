@@ -277,3 +277,28 @@
 "Adresi yapıştır" = "Paste the address";
 "Kopyala" = "Copy";
 "Dosyalar'ı aç" = "Open Files";
+
+/* Kısayol ızgarası (Deck.swift) */
+"Kısayollar" = "Shortcuts";
+"Düzenle" = "Edit";
+"Sayfa" = "Page";
+"Çalışıyor" = "Running";
+"Uzun bas" = "Long press";
+"Tuş ekle" = "Add key";
+"Tuş" = "Key";
+"Ad" = "Name";
+"Simge" = "Icon";
+"Uygulama" = "App";
+"Kısayol" = "Key combo";
+"Metin" = "Text";
+"Medya" = "Media";
+"Bekle" = "Wait";
+"Sıralı" = "Sequence";
+"Eylem" = "Action";
+"Adım" = "Step";
+"Adımı sil" = "Delete step";
+"Oynat/Duraklat" = "Play/Pause";
+"Sonraki" = "Next";
+"Önceki" = "Previous";
+"Kaydedilemedi" = "Couldn't save";
+"Dokun" = "Tap";
