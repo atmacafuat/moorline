@@ -11,6 +11,7 @@ pub mod goz_is;
 mod kabuk;
 mod kumanda;
 mod kumanda_os;
+mod pano_gecmis;
 mod sayfalar;
 mod sistem;
 mod smb_rehber;
@@ -984,6 +985,7 @@ fn main() {
             sunucu::kopru_bagla(move |yol, args| ana_kopru(&a, yol, args));
             ag_adini_bildir();
             goz_is::baslat();
+            pano_gecmis::baslat();
             goz_ag_ac();
             wake::baslat(&app);
             sayfalar::baslat();
