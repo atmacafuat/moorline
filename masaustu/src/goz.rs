@@ -620,17 +620,19 @@ pub fn parti_islem(f: impl FnOnce(&mut Vec<Value>, f64)) -> Vec<Value> {
         if !m.is_empty() && p["ogeler"].as_array().is_some_and(|o| o.iter().any(|x| x["kaynak"] == "telefon")) {
             crate::telefon::kuyruga("inceleme", crate::kabuk::m("İnceleme bitti", "Review finished"), &m.join(" · "));
         }
+        let etiket = format!("goz-{}", s(&p["id"]));
         if !m.is_empty() {
-            crate::goz_bildir(
+            // Pencere öne değilse goz_bildir'in toast'ı ilerleme toast'ının yerine geçer.
+            crate::toast::etiketle(&etiket, || crate::goz_bildir(
                 &m.join(" · "),
                 if say["hata"].as_u64().unwrap_or(0) > 0 && say["hazir"] == 0 {
                     "hata"
                 } else {
                     "hazir"
                 },
-            );
+            ));
         }
-        crate::toast::kaldir(&format!("goz-{}", s(&p["id"]))); // sonuç toast'ı gelmediyse (pencere öndeyse)
+        crate::toast::kaldir(&etiket); // sonuç toast'ı gelmediyse (pencere öndeyse)
     }
     l
 }

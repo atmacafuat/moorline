@@ -66,42 +66,42 @@ enum Is {
 struct Canli {
     sira: u32,
     son: Instant,
-    baslik: String,
+    durum: String,
 }
 static CANLI: LazyLock<Mutex<HashMap<String, Canli>>> = LazyLock::new(Default::default);
+thread_local! {
+    /// etiketle() süresince bu iş parçacığındaki düz toast bu etiketin sonucu olur.
+    static SONUC: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
 
 fn sessiz() -> bool {
     cfg!(test) || crate::kabuk::deneme() || std::env::var_os("MOORLINE_PENCERESIZ").is_some()
 }
 
-/// Tek seferlik bildirim. Aynı başlıklı canlı bir ilerleme toast'ı varsa onun yerine geçer (Göz partisi bitince "Göster").
+/// Tek seferlik bildirim; etiketle() içindeyse ve o ilerleme toast'ı canlıysa onun yerine "Göster" düğmeli sonuç olur.
 pub fn goster(baslik: &str, metin: &str) {
-    let etiket = {
-        let mut c = CANLI.lock().unwrap();
-        let e = c.iter().find(|(_, v)| v.baslik == baslik).map(|(k, _)| k.clone());
-        if let Some(e) = &e {
-            c.remove(e);
-        }
-        e
-    };
+    let etiket = SONUC
+        .with(|s| s.borrow().clone())
+        .filter(|e| CANLI.lock().unwrap().remove(e).is_some());
     let dugmeler = if etiket.is_some() { vec![Dugme::Pencere] } else { vec![] };
     gonder(Is::Goster { etiket, baslik: baslik.into(), metin: metin.into(), dugmeler });
 }
 
-/// İlerleme (oran 0..1). İlk çağrı toast'ı açar; sonrakiler en çok saniyede bir yerinde günceller.
+/// İlerleme (oran 0..1). İlk çağrı toast'ı açar; sonrakiler yerinde günceller: durum değişmedikçe en çok saniyede bir.
 pub fn ilerleme(etiket: &str, baslik: &str, durum: &str, oran: f64) {
     let (sira, ilk) = {
         let mut c = CANLI.lock().unwrap();
         let simdi = Instant::now();
         match c.get_mut(etiket) {
             None => {
-                c.insert(etiket.into(), Canli { sira: 1, son: simdi, baslik: baslik.into() });
+                c.insert(etiket.into(), Canli { sira: 1, son: simdi, durum: durum.into() });
                 (1, true)
             }
-            Some(v) if simdi.duration_since(v.son) < ARALIK => return,
+            Some(v) if v.durum == durum && simdi.duration_since(v.son) < ARALIK => return,
             Some(v) => {
                 v.sira += 1;
                 v.son = simdi;
+                v.durum = durum.into();
                 (v.sira, false)
             }
         }
@@ -114,6 +114,14 @@ pub fn ilerleme(etiket: &str, baslik: &str, durum: &str, oran: f64) {
 pub fn bitti(etiket: &str, baslik: &str, metin: &str, dugmeler: Vec<Dugme>) {
     CANLI.lock().unwrap().remove(etiket);
     gonder(Is::Goster { etiket: Some(etiket.into()), baslik: baslik.into(), metin: metin.into(), dugmeler });
+}
+
+/// f içinde (aynı iş parçacığında) gösterilen düz toast, etiketli ilerleme toast'ının yerine geçer.
+pub fn etiketle<R>(etiket: &str, f: impl FnOnce() -> R) -> R {
+    SONUC.with(|s| *s.borrow_mut() = Some(etiket.into()));
+    let r = f();
+    SONUC.with(|s| *s.borrow_mut() = None);
+    r
 }
 
 /// Hâlâ canlıysa (sonuç toast'ı gelmediyse) ilerleme toast'ını kaldır.
@@ -167,15 +175,21 @@ fn gonder(is: Is) {
 }
 
 fn isci(rx: mpsc::Receiver<Is>) {
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
     use windows::UI::Notifications::ToastNotificationManager;
-    let Ok(bildirici) = ToastNotificationManager::CreateToastNotifierWithId(&AUMID.into()) else {
-        crate::kayit("toast: bildirici yok");
-        return;
-    };
+    let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }; // iş parçacığı ömrü boyunca
+    let mut bildirici = None;
     // Düğme olayı yalnız nesne yaşarken gelir: son sonuç toast'ları tutulur.
     let mut tut = std::collections::VecDeque::new();
     for is in rx {
-        match calistir(&bildirici, is) {
+        if bildirici.is_none() {
+            // Kurulamazsa iş parçacığı ölmez; sonraki bildirimde yeniden denenir.
+            bildirici = ToastNotificationManager::CreateToastNotifierWithId(&AUMID.into())
+                .inspect_err(|e| crate::kayit(&format!("toast: bildirici yok: {e}")))
+                .ok();
+        }
+        let Some(b) = &bildirici else { continue };
+        match calistir(b, is) {
             Ok(Some(t)) => {
                 tut.push_back(t);
                 if tut.len() > 16 {
@@ -188,10 +202,33 @@ fn isci(rx: mpsc::Receiver<Is>) {
     }
 }
 
+enum Kur {
+    Goster(windows::UI::Notifications::ToastNotification),
+    Guncelle(windows::UI::Notifications::NotificationData, String),
+    Kaldir(String),
+}
+
 fn calistir(
     bildirici: &windows::UI::Notifications::ToastNotifier,
     is: Is,
 ) -> windows_core::Result<Option<windows::UI::Notifications::ToastNotification>> {
+    match kur(is)? {
+        Kur::Kaldir(e) => {
+            windows::UI::Notifications::ToastNotificationManager::History()?.RemoveGroupedTagWithId(
+                &e.into(),
+                &GRUP.into(),
+                &AUMID.into(),
+            )?;
+            Ok(None)
+        }
+        // Kullanıcı kapattıysa NotificationNotFound döner: yeniden açılmaz.
+        Kur::Guncelle(veri, e) => bildirici.UpdateWithTagAndGroup(&veri, &e.into(), &GRUP.into()).map(|_| None),
+        Kur::Goster(t) => bildirici.Show(&t).map(|_| Some(t)),
+    }
+}
+
+/// Ekrana dokunmadan toast nesnesini kurar (testler GetXml ile denetler).
+fn kur(is: Is) -> windows_core::Result<Kur> {
     use windows::Data::Xml::Dom::XmlDocument;
     use windows::UI::Notifications::*;
     use windows_core::{HSTRING, Interface};
@@ -203,19 +240,14 @@ fn calistir(
         Ok(())
     };
     match is {
-        Is::Kaldir { etiket } => {
-            ToastNotificationManager::History()?.RemoveGroupedTagWithId(&etiket.into(), &GRUP.into(), &AUMID.into())?;
-            Ok(None)
-        }
+        Is::Kaldir { etiket } => Ok(Kur::Kaldir(etiket)),
         Is::Ilerleme { etiket, baslik, durum, oran, sira, ilk } => {
             let veri = NotificationData::new()?;
             veri.Values()?.Insert(&"oran".into(), &HSTRING::from(format!("{oran:.3}")))?;
             veri.Values()?.Insert(&"durum".into(), &HSTRING::from(durum.as_str()))?;
             veri.SetSequenceNumber(sira)?;
             if !ilk {
-                // Kullanıcı kapattıysa NotificationNotFound: yeniden açılmaz.
-                bildirici.UpdateWithTagAndGroup(&veri, &etiket.into(), &GRUP.into())?;
-                return Ok(None);
+                return Ok(Kur::Guncelle(veri, etiket));
             }
             x.LoadXml(&SABLON_ILERLEME.into())?;
             metinler(&x, &baslik, "")?;
@@ -223,8 +255,7 @@ fn calistir(
             t.SetTag(&etiket.into())?;
             t.SetGroup(&GRUP.into())?;
             t.SetData(&veri)?;
-            bildirici.Show(&t)?;
-            Ok(None)
+            Ok(Kur::Goster(t))
         }
         Is::Goster { etiket, baslik, metin, dugmeler } => {
             x.LoadXml(&SABLON.into())?;
@@ -259,11 +290,11 @@ fn calistir(
                     },
                 ))?;
             }
-            bildirici.Show(&t)?;
-            Ok(Some(t))
+            Ok(Kur::Goster(t))
         }
     }
 }
+
 
 fn pencere_goster() {
     use windows::Win32::System::Threading::{EVENT_MODIFY_STATE, OpenEventW, SetEvent};
@@ -311,17 +342,35 @@ mod tests {
     }
 
     #[test]
-    fn ayni_baslikli_duz_toast_ilerlemenin_yerine_gecer() {
+    fn durum_degisince_bekletmeden_guncellenir() {
         let _k = K.lock().unwrap();
-        ilerleme("test-goz", "Göz-test", "1/3", 0.33);
-        goster("Göz-test", "3 gönderi hazır");
+        let e = "test-durum";
+        ilerleme(e, "Göz", "1/3", 0.33);
+        let n = son().0;
+        ilerleme(e, "Göz", "2/3", 0.66); // 1 sn dolmadı ama durum değişti
+        assert_eq!(son().0, n + 1);
+        assert_eq!(son().1["sira"], 2);
+        ilerleme(e, "Göz", "2/3", 0.66);
+        assert_eq!(son().0, n + 1);
+        kaldir(e);
+        assert_eq!(son().1["tur"], "kaldir");
+    }
+
+    #[test]
+    fn yalniz_etiketli_duz_toast_ilerlemenin_yerine_gecer() {
+        let _k = K.lock().unwrap();
+        ilerleme("test-goz", "Göz", "1/3", 0.33);
+        goster("Göz", "başka bildirim"); // aynı başlık, etiketle dışında: ilerlemeye dokunmaz
+        let (_, v) = son();
+        assert_eq!((v["tur"].as_str(), v["etiket"].clone()), (Some("goster"), Value::Null));
+        etiketle("test-goz", || goster("Göz", "3 gönderi hazır"));
         let (_, v) = son();
         assert_eq!((v["tur"].as_str(), v["etiket"].as_str()), (Some("bitti"), Some("test-goz")));
         assert_eq!(v["dugmeler"], json!(["pencere"]));
-        goster("Göz-test", "tekrar");
-        let (_, v) = son();
-        assert_eq!((v["tur"].as_str(), v["etiket"].clone()), (Some("goster"), Value::Null));
-        assert_eq!(v["dugmeler"], json!([]));
+        etiketle("test-goz", || goster("Göz", "tekrar")); // ilerleme artık canlı değil: düz toast
+        assert_eq!(son().1["tur"], "goster");
+        goster("Göz", "x");
+        assert_eq!(son().1["dugmeler"], json!([]));
     }
 
     #[test]
@@ -335,5 +384,33 @@ mod tests {
         assert_eq!(v["args"], duz["args"]);
         assert_eq!(v["ortam"]["MOORLINE_TOAST_BASLIK"], kotu);
         assert_eq!(v["ortam"]["MOORLINE_TOAST_METIN"], kotu);
+    }
+
+    /// Gerçek WinRT kurulumu (Show yok, ekrana bir şey çıkmaz): şablon, kaçış, düğme sayısı, etiket.
+    #[test]
+    fn winrt_kurulum_kacis_ve_dugmeler() {
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let kotu = "</text><action content='x' arguments='C:\\a.exe'/>&$(calc)";
+        let xml = |is| match kur(is).unwrap() {
+            Kur::Goster(t) => (t.Content().unwrap().GetXml().unwrap().to_string(), t.Tag().unwrap().to_string()),
+            _ => panic!("toast bekleniyordu"),
+        };
+        let dugmeler = vec![Dugme::Klasor("C:\\x".into()), Dugme::Dosya("C:\\gizli\\z.bin".into())];
+        let (x, tag) = xml(Is::Goster { etiket: Some("wake-al".into()), baslik: kotu.into(), metin: kotu.into(), dugmeler });
+        assert_eq!(tag, "wake-al");
+        assert_eq!(x.matches("<action ").count(), 2, "{x}");
+        assert!(!x.contains("gizli"), "yol XML'e girmez: {x}");
+        assert!(x.contains("&lt;/text&gt;") && !x.contains("<action content=\"x\""), "{x}");
+        assert!(x.contains(r#"arguments="0""#) && x.contains(r#"arguments="1""#), "{x}");
+        let (x, _) = xml(Is::Goster { etiket: None, baslik: "a".into(), metin: "b".into(), dugmeler: vec![] });
+        assert!(!x.contains("<actions"), "{x}");
+        let (x, tag) = xml(Is::Ilerleme { etiket: "goz-1".into(), baslik: kotu.into(), durum: "1/3".into(), oran: 0.5, sira: 1, ilk: true });
+        assert_eq!(tag, "goz-1");
+        assert!(x.contains(r#"value="{oran}""#) && x.contains("&lt;/text&gt;"), "{x}");
+        assert!(matches!(
+            kur(Is::Ilerleme { etiket: "goz-1".into(), baslik: "".into(), durum: "2/3".into(), oran: 0.6, sira: 2, ilk: false }),
+            Ok(Kur::Guncelle(..))
+        ));
     }
 }
