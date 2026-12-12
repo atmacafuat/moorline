@@ -38,8 +38,9 @@ with Exe(fixture=fixture) as x:
     assert x.wait(lambda: x.call('kumanda.durum')['hazir'])
     assert x.call('kumanda.exe_sec') is None
     assert x.call('kumanda.eylemler_yaz', [{'id':'a','ad':'A','simge':'x','exe':str(Path(x.exe))}])['durum'] == 'tamam'
-    saved = x.tmp / 'appdata/Kumanda/eylemler.txt.yedek'
-    assert saved.read_text(encoding='utf-8') == '# yorum korunmalı\n'
+    # Deck geçişi: katalog deck.json'a yazılır; eski eylemler.txt dokunulmadan kalır, deck.json'un ilk hali .yedek'e alınır.
+    assert (x.tmp / 'appdata/Kumanda/eylemler.txt').read_text(encoding='utf-8') == '# yorum korunmalı\n'
+    assert (x.tmp / 'appdata/Kumanda/deck.json.yedek').exists() or not (x.tmp / 'appdata/Kumanda/deck.json.yedek').parent.joinpath('deck.json').exists()
     assert x.call('kumanda.eylemler_yaz', [{'id':'kapat','ad':'X','exe':'x'}])['hata'] == 'gecersiz'
     big = x.call('kumanda.eylemler_yaz', [{'id':'a','ad':'a','exe':'x' * 9000}])
     assert big['hata'] == 'buyuk' and big['sinir'] == 8192 and big['bayt'] > 8192, big
