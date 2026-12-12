@@ -111,9 +111,11 @@ enum Eslestirici {
                   let jeton = j["jeton"] as? String, !jeton.isEmpty,
                   let kumanda = j["kumanda"] as? String, Data(base64Encoded: kumanda)?.count == 32
             else { return .ulasilamadi }
+            let ag = j["ag"] as? [String: Any]   // Wake-on-LAN bilgisi (yoksa nil)
             let ad = (j["ad"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? q.ad
             return .tamam(PcKaydi(pin: q.pin, cihaz: cihaz, jeton: jeton, kumanda: kumanda, ad: ad,
-                                  hosts: [h] + q.hosts.filter { $0 != h }, onay: false))
+                                  hosts: [h] + q.hosts.filter { $0 != h }, onay: false,
+                                  mac: ag?["mac"] as? String, yayin: ag?["yayin"] as? String))
         }
         return .ulasilamadi
     }

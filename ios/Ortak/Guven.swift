@@ -14,6 +14,8 @@ struct PcKaydi: Codable, Equatable, Sendable {
     var ad: String
     var hosts: [String]    // "ip:port", son çalışan önde
     var onay: Bool         // PC'de onaylandı (GET /durum 200)
+    var mac: String? = nil     // Wake-on-LAN: PC ağ kartı, 12 küçük hex (PC kapalıyken uyandırmak için son bilinen)
+    var yayin: String? = nil   // Wake-on-LAN: yayın adresi
 }
 
 enum Kasa {

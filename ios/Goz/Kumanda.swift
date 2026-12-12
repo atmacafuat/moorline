@@ -25,6 +25,7 @@ struct KumandaEkrani: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if esles.hazir != nil, let t = bulucu.taban { GostergeKarti(taban: t).padding(.top, 10) }   // Gosterge.swift
                     dal
+                    UyandirSatiri(taban: bulucu.taban)   // Uyandir.swift: Wake-on-LAN
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)

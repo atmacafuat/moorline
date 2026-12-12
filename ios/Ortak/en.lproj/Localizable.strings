@@ -302,3 +302,6 @@
 "Önceki" = "Previous";
 "Kaydedilemedi" = "Couldn't save";
 "Dokun" = "Tap";
+"Uyandır" = "Wake";
+"Uyandırma paketi gönderildi" = "Wake packet sent";
+"Gönderilemedi" = "Could not send";
