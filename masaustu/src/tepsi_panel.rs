@@ -1,7 +1,7 @@
 //! Paket 8, tepsi açılır paneli: tepsi simgesine sol tık → saatin üstünde çerçevesiz küçük pencere (pc/helm/tepsi.html).
 //! İçinde iPhone durumu (eşleşme + pil + Wake çevrimiçi), son aktarım (Wake giden/gelen) ve 3 hızlı eylem:
 //! Gönder (Wake dosya seçici), Ekran karesi (PC ekranı → JPEG → Wake ile telefona), Kilitle (PC'yi kilitler).
-//! Odak kaybedince kapanır. Yalnız yerel köprü ("tepsi" etiketli pencere); ağa yeni uç açmaz, gönderim Wake'in
+//! Odak kaybedince kapanır. Ekransız görüntü kabulü: py -3.11 pc/tests/tepsi_ekran_dene.py. Yalnız yerel köprü ("tepsi" etiketli pencere); ağa yeni uç açmaz, gönderim Wake'in
 //! eşleşmiş-cihaz yolundan gider. Deneme kipinde eylemler yapılmaz, sayaçla sayılır.
 
 use serde_json::{Value, json};
