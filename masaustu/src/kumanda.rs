@@ -582,7 +582,7 @@ fn eylemleri_yaz(j: &Value) -> Result<usize, usize> {
         None if !yol.exists() => deck::ice_aktar(Vec::new()),
         None => return Err(liste.len()), // bozuk dosyanın üzerine yazma
     };
-    d.uygulamalar = yeni;
+    d.katalog_guncelle(yeni);
     deck::yaz(&yol, &d).map_err(|_| liste.len())?;
     Ok(liste.len())
 }
@@ -649,16 +649,17 @@ fn yurut(e: &deck::Eylem, d: &deck::Deck, kuru: bool) -> Value {
             None => json!({"durum":"hata","neden":"tuslar"}),
         },
         E::Metin { metin } => girdi(&deck::metin_dizisi(metin), kuru),
-        E::Medya { islem } => {
-            if kuru {
+        E::Medya { islem } => match deck::medya_tusu(islem) {
+            None => json!({"durum":"hata","neden":"islem"}),
+            Some(_) if kuru => {
                 KURU_GIRDI.fetch_add(2, std::sync::atomic::Ordering::SeqCst);
-            } else if let Some(s) = islem.strip_prefix("ses") {
-                os::ses_tus(if s.is_empty() { "sessiz" } else { s });
-            } else {
-                os::medya_tus(islem);
+                json!({"durum":"basladi"})
             }
-            json!({"durum":"basladi"})
-        }
+            Some((ses, k)) => {
+                if ses { os::ses_tus(k) } else { os::medya_tus(k) };
+                json!({"durum":"basladi"})
+            }
+        },
         E::Bekle { ms } => {
             std::thread::sleep(Duration::from_millis((*ms).min(10_000)));
             json!({"durum":"basladi"})

@@ -1130,13 +1130,7 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
             if s == 0 {
                 return yanit(r.get_mut(), 503, &kapali);
             }
-            let mut d = d;
-            for u in d["uygulamalar"].as_array_mut().into_iter().flatten() {
-                if let Some(o) = u.as_object_mut() {
-                    o.retain(|k, _| !matches!(k.as_str(), "exe" | "arg" | "surec"));
-                }
-            }
-            return yanit(r.get_mut(), s, &d);
+            return yanit(r.get_mut(), s, &deck_suz(d, &iz));
         }
         ("POST", "/kumanda/deck/bas") | ("POST", "/kumanda/deck/tus") => {
             let mut g = Value::Object(j.clone());
@@ -1146,7 +1140,7 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
                 g["izinler"] = json!(izl); // telefonun gönderdiği "izinler" ezilir
             }
             let (s, cevap) = kumanda_istek(&format!("/yerel/deck/{}", yol.rsplit('/').next().unwrap()), Some(&g), 2.0, c["ad"].as_str().unwrap_or(""));
-            return if s == 0 { yanit(r.get_mut(), 503, &kapali) } else { yanit(r.get_mut(), s, &cevap) };
+            return if s == 0 { yanit(r.get_mut(), 503, &kapali) } else { yanit(r.get_mut(), s, &deck_suz(cevap, &iz)) };
         }
         _ => {}
     }
@@ -1172,6 +1166,18 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
     };
     let (s, cevap) = kumanda_istek(&format!("/yerel/{}", yol.rsplit('/').next().unwrap()), Some(&g), 2.0, c["ad"].as_str().unwrap_or(""));
     if s == 0 { yanit(r.get_mut(), 503, &kapali) } else { yanit(r.get_mut(), s, &cevap) }
+}
+
+/// Telefona giden deck: katalogda yalnız izinli uygulamalar, exe/arg/surec yok (durum ucunun kuralı).
+/// Deck olmayan yanıt (hata, basma sonucu) olduğu gibi geçer.
+fn deck_suz(mut d: Value, iz: &HashSet<String>) -> Value {
+    if let Some(l) = d.get_mut("uygulamalar").and_then(Value::as_array_mut) {
+        l.retain(|u| iz.contains(&format!("uygulama:{}", metin(&u["id"]))));
+        for u in l.iter_mut().filter_map(Value::as_object_mut) {
+            u.retain(|k, _| !matches!(k.as_str(), "exe" | "arg" | "surec"));
+        }
+    }
+    d
 }
 
 /// Tüm iş uçları native; bilinmeyen uç başka sürece aktarılmaz.
@@ -1222,6 +1228,14 @@ mod dene {
         assert_eq!(x509_zaman(0), der(0x17, b"700101000000Z"));
         assert_eq!(x509_zaman(2524608000), der(0x18, b"20500101000000Z")); // 2050-01-01
         assert_eq!(x509_zaman(951782400 + 3661), der(0x17, b"000229010101Z")); // 2000-02-29 01:01:01
+    }
+
+    #[test]
+    fn deck_telefona_suzulur() {
+        let iz: HashSet<String> = ["deck".to_string(), "uygulama:obs".to_string()].into();
+        let d = json!({"uygulamalar":[{"id":"obs","ad":"OBS","exe":"C:\\o.exe","arg":"-x","surec":"obs64.exe"},{"id":"gizli","ad":"G","exe":"g"}],"sayfalar":[]});
+        assert_eq!(deck_suz(d, &iz), json!({"uygulamalar":[{"id":"obs","ad":"OBS"}],"sayfalar":[]}));
+        assert_eq!(deck_suz(json!({"durum":"basladi"}), &iz), json!({"durum":"basladi"}));
     }
 
     #[test]

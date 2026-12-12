@@ -108,6 +108,25 @@ impl Deck {
         Ok(())
     }
 
+    /// Helm'den gelen yeni katalog. Yeni uygulama ilk boş yere tuş olarak düşer (yer yoksa yeni sayfa);
+    /// silinen uygulamanın tuşu kalır (basınca "bulunamadi").
+    pub fn katalog_guncelle(&mut self, yeni: Vec<Uygulama>) {
+        let eski: Vec<String> = self.uygulamalar.iter().map(|u| u.id.clone()).collect();
+        for u in yeni.iter().filter(|u| !eski.contains(&u.id)) {
+            let bos = self.sayfalar.iter().enumerate().find_map(|(s, p)| p.tuslar.iter().position(Option::is_none).map(|k| (s, k)));
+            let (s, k) = match bos {
+                Some(y) => y,
+                None if self.sayfalar.len() < SAYFA_EN_COK => {
+                    self.sayfalar.push(Sayfa { ad: String::new(), tuslar: vec![None; TUS_SAYI] });
+                    (self.sayfalar.len() - 1, 0)
+                }
+                None => continue,
+            };
+            self.sayfalar[s].tuslar[k] = Some(Tus { ad: u.ad.clone(), simge: u.simge.clone(), kisa: Eylem::Uygulama { id: u.id.clone() }, uzun: None });
+        }
+        self.uygulamalar = yeni;
+    }
+
     /// Telefona giden biçim: katalogdan exe/arg/surec çıkar (durum ucu gibi).
     pub fn telefona(&self) -> Value {
         let mut v = json!(self);
@@ -230,6 +249,19 @@ fn eylem_dogrula(e: &Eylem, d: &Deck, ic: bool) -> Result<(), &'static str> {
 }
 
 pub const MEDYA: [&str; 6] = ["oynat", "ileri", "geri", "ses+", "ses-", "sessiz"];
+
+/// medya işlemi → (ses tuşu mu, kumanda_os::ses_tus / medya_tus argümanı).
+pub fn medya_tusu(islem: &str) -> Option<(bool, &'static str)> {
+    Some(match islem {
+        "oynat" => (false, "oynat"),
+        "ileri" => (false, "ileri"),
+        "geri" => (false, "geri"),
+        "ses+" => (true, "+"),
+        "ses-" => (true, "-"),
+        "sessiz" => (true, "sessiz"),
+        _ => return None,
+    })
+}
 
 /// Eylemin (ve adımlarının) bağlandığı uygulama kimlikleri: proxy `uygulama:<id>` iznine bakar.
 pub fn uygulama_idleri(e: &Eylem) -> Vec<&str> {
@@ -435,6 +467,34 @@ mod test {
         assert_eq!(d.sayfalar.len(), 1, "sondaki boş sayfa düşer");
         d.tus_koy(0, 0, None).unwrap();
         assert_eq!(d.sayfalar.len(), 1, "ilk sayfa kalır");
+    }
+
+    #[test]
+    fn medya_esleme() {
+        for m in MEDYA {
+            let (ses, k) = medya_tusu(m).unwrap();
+            let gecerli: &[&str] = if ses { &["+", "-", "sessiz"] } else { &["oynat", "ileri", "geri"] };
+            assert!(gecerli.contains(&k), "{m}");
+        }
+        assert_eq!(medya_tusu("sessiz"), Some((true, "sessiz")));
+        assert!(medya_tusu("x").is_none());
+    }
+
+    #[test]
+    fn helm_yeni_uygulama_tusa_duser() {
+        let u = |id: &str| Uygulama { id: id.into(), ad: id.into(), exe: "x".into(), ..Default::default() };
+        let mut d = ice_aktar((0..12).map(|i| u(&format!("u{i}"))).collect());
+        d.sayfalar[0].tuslar[3] = None; // kullanıcı bir tuşu silmiş
+        let mut yeni: Vec<Uygulama> = d.uygulamalar[1..].to_vec(); // u0 silindi
+        yeni.extend([u("a"), u("b")]);
+        d.katalog_guncelle(yeni.clone());
+        assert_eq!(d.uygulamalar, yeni);
+        assert_eq!(d.sayfalar[0].tuslar[3].as_ref().unwrap().kisa, Eylem::Uygulama { id: "a".into() });
+        assert_eq!(d.sayfalar.len(), 2);
+        assert_eq!(d.sayfalar[1].tuslar[0].as_ref().unwrap().kisa, Eylem::Uygulama { id: "b".into() });
+        assert_eq!(d.sayfalar[0].tuslar[0].as_ref().unwrap().kisa, Eylem::Uygulama { id: "u0".into() }, "silinen uygulamanın tuşu kalır");
+        d.katalog_guncelle(yeni.clone());
+        assert_eq!(d.sayfalar.len(), 2, "var olan uygulama yeniden eklenmez");
     }
 
     #[test]
