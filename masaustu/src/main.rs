@@ -19,6 +19,7 @@ mod smb_rehber;
 mod sunucu;
 mod telefon;
 mod uyandir;
+mod toast;
 mod wake;
 mod wake_sagtik;
 

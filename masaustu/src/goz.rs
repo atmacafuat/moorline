@@ -600,6 +600,10 @@ pub fn parti_islem(f: impl FnOnce(&mut Vec<Value>, f64)) -> Vec<Value> {
         l
     };
     crate::goz_baslik(son_parti(&l));
+    if let Some(p) = son_parti(&l).filter(|p| p["bitti"] != true && p["toplam"].as_u64().unwrap_or(0) > 1) {
+        let (biten, toplam) = (["hazir", "tekrar", "hata"].iter().map(|k| p["say"][*k].as_u64().unwrap_or(0)).sum::<u64>(), p["toplam"].as_u64().unwrap_or(1));
+        crate::toast::ilerleme(&format!("goz-{}", s(&p["id"])), "Göz", &format!("{biten}/{toplam}"), biten as f64 / toplam as f64);
+    }
     for p in biten {
         let say = &p["say"];
         let mut m = vec![];
@@ -616,16 +620,19 @@ pub fn parti_islem(f: impl FnOnce(&mut Vec<Value>, f64)) -> Vec<Value> {
         if !m.is_empty() && p["ogeler"].as_array().is_some_and(|o| o.iter().any(|x| x["kaynak"] == "telefon")) {
             crate::telefon::kuyruga("inceleme", crate::kabuk::m("İnceleme bitti", "Review finished"), &m.join(" · "));
         }
+        let etiket = format!("goz-{}", s(&p["id"]));
         if !m.is_empty() {
-            crate::goz_bildir(
+            // Pencere öne değilse goz_bildir'in toast'ı ilerleme toast'ının yerine geçer.
+            crate::toast::etiketle(&etiket, || crate::goz_bildir(
                 &m.join(" · "),
                 if say["hata"].as_u64().unwrap_or(0) > 0 && say["hazir"] == 0 {
                     "hata"
                 } else {
                     "hazir"
                 },
-            );
+            ));
         }
+        crate::toast::kaldir(&etiket); // sonuç toast'ı gelmediyse (pencere öndeyse)
     }
     l
 }
