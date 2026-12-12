@@ -10,7 +10,7 @@ final class Telefon: NSObject, UNUserNotificationCenterDelegate {
 
     private struct PanoYaniti: Decodable { let surum: Int; let metin: String?; let kaynak: String? }
     private struct Ogeler: Decodable {
-        struct Oge: Decodable { let id: Int; let tur: String; let baslik: String; let metin: String }
+        struct Oge: Decodable { let id: Int; let tur: String; let baslik: String; let metin: String; let zaman: Int? }
         let son: Int
         let ogeler: [Oge]
     }
@@ -153,7 +153,7 @@ final class Telefon: NSObject, UNUserNotificationCenterDelegate {
     // MARK: Bildirim PC → telefon (§4)
 
     func bildirimleriYokla(taban: URL) async {
-        guard !Demo.acik, Self.acik("bildirim.pcTel", varsayilan: false), !yoklaMesgul else { return }
+        guard !Demo.acik, !yoklaMesgul else { return }
         yoklaMesgul = true
         defer { yoklaMesgul = false }
         let ud = UserDefaults.standard
@@ -161,7 +161,12 @@ final class Telefon: NSObject, UNUserNotificationCenterDelegate {
         guard let (kod, d) = await istek("GET", "telefon/bildirimler/\(son)", taban), kod == 200,
               let y = try? JSONDecoder().decode(Ogeler.self, from: d) else { return }
         if y.son < son { ud.set(y.son, forKey: "bildirim.pcTel.son"); return }   // PC yeniden başladı: imleci eşitle
-        for o in y.ogeler where o.id > son && Self.acik("bildirim.pcTel.\(o.tur)") {
+        for o in y.ogeler where o.id > son {
+            if o.tur == "caldir" {   // PC düğmesi: bildirim ayarından bağımsız
+                Task { await TelefonCaldir.calis(zaman: o.zaman, baslik: o.baslik, bildirimNo: o.id) }
+                continue
+            }
+            guard Self.acik("bildirim.pcTel", varsayilan: false), Self.acik("bildirim.pcTel.\(o.tur)") else { continue }
             let ic = UNMutableNotificationContent()
             ic.title = o.baslik
             ic.body = o.metin

@@ -23,6 +23,7 @@
     pano: '<rect x="5.5" y="4.5" width="13" height="16" rx="2.5"/><path d="M9.5 4.5V3.5h5v1M9 10h6M9 14h4"/>',
     conch: '<rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14.5" r="3"/><path d="M12 7.5h.01"/>',
     ekran: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/><circle cx="12" cy="10.5" r="2.5"/>',
+    caldir: '<path d="M12 4.5a5 5 0 0 0-5 5c0 5-2 6-2 6h14s-2-1-2-6a5 5 0 0 0-5-5zM10 19a2 2 0 0 0 4 0"/>',
   };
   // 3 adım: telefonda Moorline · tara · burada onayla (çizim, yazı yok denecek kadar az)
   const ADIM = [
@@ -31,7 +32,7 @@
     [t('cihaz.onayla'), `<rect x="6" y="10" width="44" height="30" rx="4"/><path d="M20 48h16M28 40v8"/><rect x="16" y="17" width="24" height="16" rx="3"/><rect class="cb-kirf" x="22" y="26" width="12" height="4" rx="2"/>`],
   ];
   const adimHTML = () => `<ol class="cb-adim">${ADIM.map(([t, d], i) => `<li style="--i:${i}"><svg viewBox="0 0 56 56" aria-hidden="true">${d}</svg><span class="mono">${i + 1}</span><b>${t}</b></li>`).join('<li class="cb-ok" aria-hidden="true"></li>')}</ol>`;
-  const IZIN = [['ses', t('cihaz.izin_ses'), 'ses'], ['kilitle', t('cihaz.izin_kilitle'), 'kilitle'], ['uyku', t('cihaz.izin_uyku'), 'uyku'], ['guc', t('cihaz.izin_guc'), 'guc'], ['conch', 'Conch', 'conch'], ['pano', t('cihaz.izin_pano'), 'pano'], ['ekran', t('cihaz.izin_ekran'), 'ekran']];
+  const IZIN = [['ses', t('cihaz.izin_ses'), 'ses'], ['kilitle', t('cihaz.izin_kilitle'), 'kilitle'], ['uyku', t('cihaz.izin_uyku'), 'uyku'], ['guc', t('cihaz.izin_guc'), 'guc'], ['conch', 'Conch', 'conch'], ['pano', t('cihaz.izin_pano'), 'pano'], ['ekran', t('cihaz.izin_ekran'), 'ekran'], ['caldir', t('cihaz.izin_caldir'), 'caldir']];
   const once = ts => { const s = Date.now() / 1000 - ts; return s < 60 ? t('cihaz.simdi') : s < 3600 ? t('cihaz.dk', { n: Math.floor(s / 60) }) : s < 86400 ? t('cihaz.sa', { n: Math.floor(s / 3600) }) : t('cihaz.g', { n: Math.floor(s / 86400) }); };
 
   let D = null, sonBes = 0, zam = 0, surdu = false, UYG = [], parlat = '', yeniAcik = false;
