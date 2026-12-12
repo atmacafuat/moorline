@@ -600,6 +600,10 @@ pub fn parti_islem(f: impl FnOnce(&mut Vec<Value>, f64)) -> Vec<Value> {
         l
     };
     crate::goz_baslik(son_parti(&l));
+    if let Some(p) = son_parti(&l).filter(|p| p["bitti"] != true && p["toplam"].as_u64().unwrap_or(0) > 1) {
+        let (biten, toplam) = (["hazir", "tekrar", "hata"].iter().map(|k| p["say"][*k].as_u64().unwrap_or(0)).sum::<u64>(), p["toplam"].as_u64().unwrap_or(1));
+        crate::toast::ilerleme(&format!("goz-{}", s(&p["id"])), "Göz", &format!("{biten}/{toplam}"), biten as f64 / toplam as f64);
+    }
     for p in biten {
         let say = &p["say"];
         let mut m = vec![];
@@ -626,6 +630,7 @@ pub fn parti_islem(f: impl FnOnce(&mut Vec<Value>, f64)) -> Vec<Value> {
                 },
             );
         }
+        crate::toast::kaldir(&format!("goz-{}", s(&p["id"]))); // sonuç toast'ı gelmediyse (pencere öndeyse)
     }
     l
 }

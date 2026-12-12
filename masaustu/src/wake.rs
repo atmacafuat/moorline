@@ -732,9 +732,14 @@ fn al<S: Read + Write>(r: &mut BufReader<S>, i: &sunucu::Istek) {
             }
             f.write_all(&b[..n])?;
             kalan -= n as u64;
-            if let Some(c) = D.lock().unwrap().canli.get_mut(&oid) {
-                c["alinan"] = json!(boy - kalan)
-            }
+            let oran = {
+                let mut d = D.lock().unwrap();
+                if let Some(c) = d.canli.get_mut(&oid) {
+                    c["alinan"] = json!(boy - kalan)
+                }
+                gelen_oran(&d)
+            };
+            crate::toast::ilerleme(TOAST_AL, crate::kabuk::m("Telefondan alınıyor", "Receiving from phone"), &ad, oran);
         }
         drop(f);
         let d = D.lock().unwrap();
@@ -744,6 +749,7 @@ fn al<S: Read + Write>(r: &mut BufReader<S>, i: &sunucu::Istek) {
     })();
     let mut d = D.lock().unwrap();
     let c = d.canli.remove(&oid).unwrap();
+    let son_gelen = !d.canli.values().any(|c| c["yon"] == "gelen");
     match sonuc {
         Ok(p) => {
             let v = json!({"ok":true,"ad":p.file_name().unwrap_or_default().to_string_lossy()});
@@ -754,6 +760,11 @@ fn al<S: Read + Write>(r: &mut BufReader<S>, i: &sunucu::Istek) {
                 crate::kayit(&format!("wake: kayıt yazılamadı: {e}"));
             }
             drop(d);
+            if son_gelen {
+                let dugme = p.parent().map(|k| crate::toast::Dugme::Klasor(k.into()));
+                let dugmeler = dugme.into_iter().chain([crate::toast::Dugme::Dosya(p.clone())]).collect();
+                crate::toast::bitti(TOAST_AL, crate::kabuk::m("Telefondan alındı", "Received from phone"), s(&v["ad"]), dugmeler);
+            }
             cevap(r.get_mut(), 200, &v)
         }
         Err(_) => {
@@ -763,9 +774,21 @@ fn al<S: Read + Write>(r: &mut BufReader<S>, i: &sunucu::Istek) {
             c["neden"] = json!(neden);
             d.hata.insert(oid, c);
             drop(d);
+            if son_gelen && neden == "iptal" {
+                crate::toast::kaldir(TOAST_AL);
+            } else if son_gelen {
+                crate::toast::bitti(TOAST_AL, crate::kabuk::m("Aktarım durdu", "Transfer stopped"), &format!("{ad} · {neden}"), vec![]);
+            }
             cevap(r.get_mut(), status, &json!({"ok":false}));
         }
     }
+}
+
+const TOAST_AL: &str = "wake-al";
+/// Süren tüm gelen aktarımların toplam oranı (tek toast hepsini gösterir).
+fn gelen_oran(d: &Durum) -> f64 {
+    let (a, b) = d.canli.values().filter(|c| c["yon"] == "gelen").fold((0, 0), |(a, b), c| (a + n(&c["alinan"]), b + n(&c["boy"])));
+    a as f64 / b.max(1) as f64
 }
 
 /// Yalnız boş alt dizinleri alttan sil; köke, dolu dizine ve bağlantılara dokunma.
