@@ -113,6 +113,8 @@ struct UyandirSatiri: View {
         Group {
             if taban == nil, esles.hazir != nil, let mac {
                 satir(mac)
+            } else {
+                Color.clear.frame(height: 0)   // .task boş Group'ta tetiklenmez: PC bağlıyken de MAC tazelensin
             }
         }
         .task(id: taban) {

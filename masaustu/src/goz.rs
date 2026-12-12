@@ -602,7 +602,7 @@ pub fn parti_islem(f: impl FnOnce(&mut Vec<Value>, f64)) -> Vec<Value> {
     crate::goz_baslik(son_parti(&l));
     if let Some(p) = son_parti(&l).filter(|p| p["bitti"] != true && p["toplam"].as_u64().unwrap_or(0) > 1) {
         let (biten, toplam) = (["hazir", "tekrar", "hata"].iter().map(|k| p["say"][*k].as_u64().unwrap_or(0)).sum::<u64>(), p["toplam"].as_u64().unwrap_or(1));
-        crate::toast::ilerleme(&format!("goz-{}", s(&p["id"])), "Göz", &format!("{biten}/{toplam}"), biten as f64 / toplam as f64);
+        crate::toast::ilerleme(&parti_etiket(&p["id"]), "Göz", &format!("{biten}/{toplam}"), biten as f64 / toplam as f64);
     }
     for p in biten {
         let say = &p["say"];
@@ -1893,9 +1893,19 @@ fn oge_al(
     Ok(json_cevap(200, json!({"ok":true})))
 }
 
+/// Toast etiketi: WinRT SetTag 64 karakter üstünü reddeder ("goz-" + en çok 60).
+fn parti_etiket(id: &Value) -> String {
+    format!("goz-{}", s(id).chars().take(60).collect::<String>())
+}
+
 #[cfg(test)]
 mod dene {
     use super::*;
+    #[test]
+    fn parti_etiketi_64u_asmaz() {
+        assert_eq!(parti_etiket(&json!("a".repeat(200))).len(), 64);
+        assert_eq!(parti_etiket(&json!("p1")), "goz-p1");
+    }
     #[test]
     fn disari_ve_wake_acma_guvenli() {
         let saldiri = r"https://a,/root,C:\Windows";

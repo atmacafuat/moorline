@@ -10,7 +10,7 @@ struct CaldirDugmesi: ToolbarContent {
     @State private var mesgul = false
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .secondaryAction) {
             Button {
                 Task { await caldir() }
             } label: {

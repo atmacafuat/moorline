@@ -46,14 +46,15 @@ pub fn bilgi() -> Value {
 fn ara() -> Option<([u8; 6], Ipv4Addr)> {
     let ip = ana_ip()?;
     let mut boy = 16384u32;
-    let mut tampon = vec![0u8; boy as usize];
+    // 8 bayt hizalı tampon (IP_ADAPTER_ADDRESSES_LH hizası)
+    let mut tampon = vec![0u64; (boy as usize).div_ceil(8)];
     let bayrak = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
     // SAFETY: tampon boy kadar; API yalnız onu yazar. Zincir tampon içinde kalır, tampon bu fonksiyonun sonuna dek yaşar.
     unsafe {
         let mut r = GetAdaptersAddresses(AF_INET.0 as u32, bayrak, None, Some(tampon.as_mut_ptr().cast()), &mut boy);
         if r == 111 {
             // ERROR_BUFFER_OVERFLOW: istenen boyutla bir kez daha
-            tampon = vec![0u8; boy as usize];
+            tampon = vec![0u64; (boy as usize).div_ceil(8)];
             r = GetAdaptersAddresses(AF_INET.0 as u32, bayrak, None, Some(tampon.as_mut_ptr().cast()), &mut boy);
         }
         if r != 0 {
@@ -66,7 +67,7 @@ fn ara() -> Option<([u8; 6], Ipv4Addr)> {
             while !u.is_null() {
                 let ua = &*u;
                 let sa = ua.Address.lpSockaddr;
-                if !sa.is_null() && ad.PhysicalAddressLength == 6 {
+                if !sa.is_null() && ad.PhysicalAddressLength == 6 && ua.Address.iSockaddrLength as usize >= std::mem::size_of::<SOCKADDR_IN>() {
                     let v4 = &*(sa as *const SOCKADDR_IN);
                     if Ipv4Addr::from(u32::from_be(v4.sin_addr.S_un.S_addr)) == ip {
                         let mut m = [0u8; 6];
