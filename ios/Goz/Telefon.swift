@@ -137,8 +137,13 @@ final class Telefon: NSObject, UNUserNotificationCenterDelegate {
         guard kod == 200, let y = try? JSONDecoder().decode(PanoYaniti.self, from: d) else { return }
         defer { pcSurum = y.surum }
         guard let onceki = pcSurum, y.surum > onceki, y.kaynak == "pc", let m = y.metin, !m.isEmpty else { return }   // sayı küçüldüyse PC sıfırlanmış: yalnız kaydet
+        panoyaYaz(m)
+    }
+
+    /// Uygulamanın kendi pano yazması (PC'den gelen ya da pano geçmişinden seçilen): eşitleme bunu PC'ye geri yollamaz.
+    func panoyaYaz(_ m: String) {
         UIPasteboard.general.string = m
-        telefonSayac = UIPasteboard.general.changeCount   // kendi yazdığımız: geri yollama
+        telefonSayac = UIPasteboard.general.changeCount
         sonMetin = m
     }
 

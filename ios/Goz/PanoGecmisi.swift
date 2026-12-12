@@ -11,22 +11,28 @@ struct PanoOgesi: Decodable, Identifiable {
 
 private struct PanoListesi: Decodable { let ogeler: [PanoOgesi] }
 
+/// Sheet açılışındaki adres: k.taban sonradan nil olsa da açık sayfa boşalmaz.
+private struct PanoAdresi: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
 @MainActor
 struct PanoDugmesi: ToolbarContent {
     @ObservedObject var k: Kumanda
-    @State private var acik = false
+    @State private var acik: PanoAdresi?
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Button {
-                acik = true
+                acik = k.taban.map(PanoAdresi.init)
             } label: {
                 Label("Pano", systemImage: "list.clipboard")
             }
             .frame(minWidth: 44, minHeight: 44)
             .disabled(k.taban == nil || Demo.acik)
-            .sheet(isPresented: $acik) {
-                if let t = k.taban { PanoGecmisi(taban: t) }
+            .sheet(item: $acik) { a in
+                PanoGecmisi(taban: a.url)
             }
         }
     }
@@ -97,7 +103,7 @@ struct PanoGecmisi: View {
     }
 
     private func kopyala(_ o: PanoOgesi) {
-        UIPasteboard.general.string = o.metin
+        Telefon.ortak.panoyaYaz(o.metin)   // eşitleme bunu yeni kopya sanıp PC'ye geri yollamasın
         kopyalanan = o.id
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }

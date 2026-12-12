@@ -161,12 +161,8 @@ fn pano_yanit(surum: u64, metin: &Option<String>, kaynak: &str, cid: &str) -> Va
 
 fn pano_ver(cid: &str, m: &str) -> Option<u64> {
     let mut p = PANO.lock().unwrap();
-    crate::pano_gecmis::telefondan(Some(m)); // telefonun metni PC geçmişine girmez
-    if !yaz(m) {
-        crate::pano_gecmis::telefondan(None); // yazılamadı: işaret kalırsa kullanıcının aynı kopyası atlanırdı
-        return None;
-    }
-    p.0 = Some(sira());
+    // Telefonun metni PC geçmişine girmez: yazma sonrası sıra numarası geçmiş dinleyicisine bildirilir.
+    p.0 = Some(crate::pano_gecmis::telefondan(|| yaz(m).then(sira))?);
     p.1 += 1;
     p.2 = Some(m.into());
     p.3 = cid.into();
