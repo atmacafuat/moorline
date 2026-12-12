@@ -398,7 +398,7 @@ struct DokunmatikYuzey: UIViewRepresentable {
         let dokun = UITapGestureRecognizer(target: c, action: #selector(Koordinator.sol))
         let dokun2 = UITapGestureRecognizer(target: c, action: #selector(Koordinator.sag))
         dokun2.numberOfTouchesRequired = 2
-        [tek, iki, dokun, dokun2].forEach(v.addGestureRecognizer)
+        for g: UIGestureRecognizer in [tek, iki, dokun, dokun2] { v.addGestureRecognizer(g) }
 
         v.isAccessibilityElement = true
         v.accessibilityLabel = L("Dokunmatik yüzey")
