@@ -180,21 +180,24 @@ final class DokunmatikKanal: ObservableObject {
 @MainActor
 struct DokunmatikDugmesi: ToolbarContent {
     @ObservedObject var k: Kumanda
-    @State private var acik = false
-    @State private var adres: URL?   // açılıştaki adres: k.taban keşifte nil olursa ekran boş kalmasın
+    @State private var hedef: Acilis?   // açılıştaki adres: k.taban keşifte nil olursa ekran boş/"/" açılmasın
+
+    struct Acilis: Identifiable {
+        let id = UUID()
+        let adres: URL
+    }
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Button {
-                adres = k.taban
-                acik = adres != nil
+                if let t = k.taban { hedef = Acilis(adres: t) }
             } label: {
                 Label("Dokunmatik", systemImage: "rectangle.and.hand.point.up.left")
             }
             .frame(minWidth: 44, minHeight: 44)
             .disabled(k.taban == nil || Demo.acik)
-            .fullScreenCover(isPresented: $acik) {
-                DokunmatikEkrani(taban: adres ?? URL(fileURLWithPath: "/"), ad: k.durum?.ad)
+            .fullScreenCover(item: $hedef) { h in
+                DokunmatikEkrani(taban: h.adres, ad: k.durum?.ad)
             }
         }
     }

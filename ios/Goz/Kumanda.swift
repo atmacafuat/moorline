@@ -40,8 +40,13 @@ struct KumandaEkrani: View {
                 }
                 await k.yenile()
             }
-            .toolbar { EkranKaresiDugmesi(k: k); DokunmatikDugmesi(k: k); CaldirDugmesi(k: k); AyarlarDugmesi() }   // Dokunmatik.swift
-            .toolbar { PanoDugmesi(k: k) }   // PanoGecmisi.swift
+            .toolbar {   // tek blok: Ayarlar en sonda; Çaldır taşma menüsünde (.secondaryAction)
+                EkranKaresiDugmesi(k: k)
+                DokunmatikDugmesi(k: k)
+                PanoDugmesi(k: k)
+                CaldirDugmesi(k: k)
+                AyarlarDugmesi()
+            }
             .ayarlarYolu()
         }
         .modifier(DikeyYenile())

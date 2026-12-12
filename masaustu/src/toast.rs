@@ -97,7 +97,7 @@ pub fn ilerleme(etiket: &str, baslik: &str, durum: &str, oran: f64) {
                 c.insert(etiket.into(), Canli { sira: 1, son: simdi, durum: durum.into() });
                 (1, true)
             }
-            Some(v) if v.durum == durum && simdi.duration_since(v.son) < ARALIK => return,
+            Some(v) if (v.durum == durum || etiket == "wake-al") && simdi.duration_since(v.son) < ARALIK => return,
             Some(v) => {
                 v.sira += 1;
                 v.son = simdi;
@@ -339,6 +339,16 @@ mod tests {
         let n = son().0;
         kaldir(e); // sonuç geldiyse kaldırma yok
         assert_eq!(son().0, n);
+    }
+
+    #[test]
+    fn wake_al_durum_degisse_de_kisitlanir() {
+        let _k = K.lock().unwrap();
+        ilerleme("wake-al", "Al", "a.jpg", 0.1);
+        let n = son().0;
+        ilerleme("wake-al", "Al", "b.jpg", 0.2); // farklı dosya adı, 1 sn dolmadı: atlanır
+        assert_eq!(son().0, n);
+        kaldir("wake-al");
     }
 
     #[test]

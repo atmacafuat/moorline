@@ -56,7 +56,7 @@ pub fn harita() -> Value {
                 .collect::<Map<_, _>>()
         );
     }
-    for k in ["mesgul", "mesgul_ayrinti", "bagimliliklar", "surum", "bildirim", "guncel", "guncel_indir", "guncel_kur", "smb_adres", "smb_ayar"] {
+    for k in ["mesgul", "mesgul_ayrinti", "bagimliliklar", "surum", "bildirim", "guncel", "guncel_indir", "guncel_kur", "smb_adres", "smb_ayar", "kilit_ayar", "telefon_caldir"] {
         h["helm"][k] = json!(0);
     }
     h
@@ -1272,5 +1272,7 @@ mod dene {
             assert_eq!(h[ad].as_object().unwrap().len(), n);
             assert!(h[ad].as_object().unwrap().values().all(|v| v == 0));
         }
+        // yakinlik::kopru metotlari kopru.js'te olusmali (ayarlar.js cagirir)
+        assert!(h["helm"]["kilit_ayar"] == 0 && h["helm"]["telefon_caldir"] == 0);
     }
 }

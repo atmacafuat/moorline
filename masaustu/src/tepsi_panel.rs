@@ -29,7 +29,7 @@ fn yeni_kapandi(kapanis: Option<Instant>, simdi: Instant) -> bool {
     kapanis.is_some_and(|k| simdi.saturating_duration_since(k) < SEKME)
 }
 
-/// Fiziksel çalışma alanı (x, y, g, y) ve tık noktası → mantıksal pencere konumu. Panel simgeye ortalanır,
+/// Fiziksel çalışma alanı (x, y, g, y) ve tık noktası → fiziksel pencere konumu (set_position(PhysicalPosition); mantıksal konum çok monitörde yanlış ekranı seçer). Panel simgeye ortalanır,
 /// çalışma alanına sıkıştırılır: görev çubuğu altta/üstte/yanda olsun, saatin yanında kalır.
 fn yer(alan: (f64, f64, f64, f64), nokta: (f64, f64), olcek: f64) -> (f64, f64) {
     let s = olcek.max(0.5);
@@ -38,7 +38,7 @@ fn yer(alan: (f64, f64, f64, f64), nokta: (f64, f64), olcek: f64) -> (f64, f64) 
     let sik = |v: f64, alt: f64, ust: f64| v.min(ust).max(alt);
     let x = sik(nokta.0 - pw / 2.0, ax + k, ax + ag - pw - k);
     let y = sik(nokta.1 - ph / 2.0, ay + k, ay + ah - ph - k);
-    (x / s, y / s)
+    (x, y)
 }
 
 /// Tepsi sol tık (fiziksel tık noktası).
@@ -63,10 +63,11 @@ pub fn tikla(app: &AppHandle, x: f64, y: f64) {
     crate::pencere_ac(
         app,
         &json!({"ad": AD, "baslik": "Moorline", "url": format!("helm/tepsi.html?tema={tema}&dil={}", crate::kabuk::dil()),
-                "harita": harita, "w": W, "h": H, "x": px, "y": py, "min": [W, H],
+                "harita": harita, "w": W, "h": H, "x": px / olcek.max(0.5), "y": py / olcek.max(0.5), "min": [W, H],
                 "cercevesiz": true, "boyut": false, "ustte": true, "renk": "#0B0C0E"}),
     );
     if let Some(w) = app.get_webview_window(AD) {
+        let _ = w.set_position(tauri::PhysicalPosition::new(px.round() as i32, py.round() as i32));
         let _ = w.set_skip_taskbar(true);
         let _ = w.set_focus();
         let w2 = w.clone();
@@ -199,10 +200,9 @@ mod tests {
         // sol görev çubuğu: solda, tık yüksekliğine ortalı
         let (x, y) = yer((60.0, 0.0, 1860.0, 1080.0), (30.0, 900.0), 1.0);
         assert_eq!((x, y), (60.0 + KENAR, 900.0 - H / 2.0));
-        // %150 ölçek: sonuç mantıksal, fiziksel karşılığı alan içinde
+        // %150 ölçek: sonuç fiziksel, panel (ölçekli boyut) alan içinde
         let (x, y) = yer((0.0, 0.0, 2880.0, 1548.0), (2800.0, 1580.0), 1.5);
-        assert!((x * 1.5 + W * 1.5) <= 2880.0 && (y * 1.5 + H * 1.5) <= 1548.0);
-        assert_eq!((x, y), (2880.0 / 1.5 - W - KENAR, 1548.0 / 1.5 - H - KENAR));
+        assert_eq!((x, y), (2880.0 - (W + KENAR) * 1.5, 1548.0 - (H + KENAR) * 1.5));
         // ikinci monitör negatif koordinatta
         let (x, _) = yer((-1920.0, 0.0, 1920.0, 1040.0), (-40.0, 1060.0), 1.0);
         assert_eq!(x, -W - KENAR);
