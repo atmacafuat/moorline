@@ -15,6 +15,7 @@ mod sayfalar;
 mod sistem;
 mod smb_rehber;
 mod sunucu;
+mod tepsi_panel;
 mod telefon;
 mod wake;
 mod wake_sagtik;
@@ -250,6 +251,8 @@ async fn kopru(w: WebviewWindow, yol: String, args: Value) -> Result<Value, Stri
     tauri::async_runtime::spawn_blocking(move || {
         if ad == "ana" {
             ana_kopru(&app, &yol, args)
+        } else if ad == "tepsi" {
+            tepsi_panel::kopru(&app, &yol)
         } else if ad.starts_with('k') {
             wake::k_kopru(&app, &ad, &yol, &args)
         } else {
@@ -805,10 +808,11 @@ fn tepsi(app: &AppHandle) {
                 if let TrayIconEvent::Click {
                     button: MouseButton::Left,
                     button_state: MouseButtonState::Up,
+                    position,
                     ..
                 } = e
                 {
-                    ana_ac(t.app_handle());
+                    tepsi_panel::tikla(t.app_handle(), position.x, position.y);
                 }
             })
             .build(app)?;

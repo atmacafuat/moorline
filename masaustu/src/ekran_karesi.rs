@@ -61,7 +61,7 @@ fn hata(w: &mut impl Write, k: u16, h: &str) {
     crate::sunucu::yanit(w, k, &json!({"hata": h}))
 }
 
-fn sanal() -> RECT {
+pub(crate) fn sanal() -> RECT {
     unsafe {
         let (x, y) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN));
         RECT { left: x, top: y, right: x + GetSystemMetrics(SM_CXVIRTUALSCREEN), bottom: y + GetSystemMetrics(SM_CYVIRTUALSCREEN) }
@@ -83,7 +83,7 @@ fn monitorler() -> Vec<RECT> {
 }
 
 /// Alanı 32 bpp BGRx (yukarıdan aşağı) olarak yakalar. Kilitli/güvenli masaüstünde None.
-fn yakala(r: RECT) -> Option<(u32, u32, Vec<u8>)> {
+pub(crate) fn yakala(r: RECT) -> Option<(u32, u32, Vec<u8>)> {
     let (w, h) = (r.right - r.left, r.bottom - r.top);
     if w <= 0 || h <= 0 {
         return None;
@@ -131,7 +131,7 @@ fn olcek(w: u32, h: u32) -> (u32, u32) {
 }
 
 /// 32 bpp BGRx → JPEG (WIC). (bayt, genişlik, yükseklik).
-fn jpeg(w: u32, h: u32, px: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
+pub(crate) fn jpeg(w: u32, h: u32, px: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
     unsafe {
         // her bağlantı ayrı thread: başarılı init dengelenmezse MTA sayacı birikir. Koruyucu COM nesnelerinden önce
         // tanımlanır, böylece en son (onlar bırakıldıktan sonra) düşer.
