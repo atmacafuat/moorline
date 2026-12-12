@@ -98,7 +98,7 @@ mod dene {
     }
 
     #[test]
-    fn izin_yoksa_403_varsa_200() {
+    fn izin_yoksa_403() {
         let mut o = Vec::new();
         http(&mut o, &json!({}), &HashSet::new());
         assert!(String::from_utf8_lossy(&o).starts_with("HTTP/1.0 403"));

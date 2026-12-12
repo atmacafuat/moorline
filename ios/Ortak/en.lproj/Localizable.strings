@@ -277,3 +277,7 @@
 "Adresi yapıştır" = "Paste the address";
 "Kopyala" = "Copy";
 "Dosyalar'ı aç" = "Open Files";
+"PC'yi çaldır" = "Ring PC";
+"PC çaldırılamadı" = "Couldn't ring PC";
+"Çaldır izni kapalı · PC › Cihazlar" = "Ring permission off · PC › Devices";
+"PC çalıyor" = "PC ringing";
