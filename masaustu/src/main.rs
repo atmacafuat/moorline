@@ -9,6 +9,7 @@ mod ffmpeg;
 pub mod goz;
 pub mod goz_is;
 mod kabuk;
+mod deck;
 mod kumanda;
 mod kumanda_os;
 mod sayfalar;

@@ -1052,8 +1052,8 @@ fn kumanda_kopru(app: &tauri::AppHandle, m: &str, args: &Value) -> Result<Value,
         "durum" => ("durum", None),
         "eylemler" => ("eylemler", None),
         "eylemler_yaz" => {
-            let f = kumanda_os::eylem_dosyasi();
-            let y = f.with_file_name("eylemler.txt.yedek");
+            let f = kumanda::deck_yolu();
+            let y = f.with_file_name("deck.json.yedek");
             if f.exists() && !y.exists() && std::fs::copy(&f, y).is_err() {
                 return Ok(json!({"hata":"yedek"}));
             }

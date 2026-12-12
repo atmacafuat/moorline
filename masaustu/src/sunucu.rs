@@ -32,7 +32,7 @@ use crate::kabuk::VERI;
 const SIR_SN: f64 = 120.0;
 pub const YANLIS_EN_COK: u32 = 5;
 const PENCERE_SN: f64 = 30.0;
-const IZINLER: [&str; 7] = ["ses", "kilitle", "uyku", "guc", "pano", "conch", "ekran"];
+const IZINLER: [&str; 9] = ["ses", "kilitle", "uyku", "guc", "pano", "conch", "ekran", "deck", "deck_duzen"];
 const EN_COK_BAGLANTI: usize = 64;
 
 fn simdi() -> f64 {
@@ -1115,6 +1115,40 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
     }
     if (i.yontem.as_str(), yol) == ("GET", "/kumanda/ekran-karesi") {
         return crate::ekran_karesi::http(r.get_mut(), &i.hedef, c, &iz);
+    }
+    // Kısayol ızgarası: okuma + basma "deck", tuş yazma "deck_duzen" (tuşla Win+R yazılabilir: ayrı izin, varsayılan kapalı).
+    // Uygulamaya bağlı tuş ayrıca `uygulama:<id>` ister; çekirdek bunu vekilin ilettiği izin listesine bakarak denetler.
+    match (i.yontem.as_str(), yol) {
+        ("GET", "/kumanda/deck") | ("POST", "/kumanda/deck/bas") if !iz.contains("deck") => {
+            return yanit(r.get_mut(), 403, &json!({"hata": "izin"}));
+        }
+        ("POST", "/kumanda/deck/tus") if !iz.contains("deck_duzen") => {
+            return yanit(r.get_mut(), 403, &json!({"hata": "izin"}));
+        }
+        ("GET", "/kumanda/deck") => {
+            let (s, d) = kumanda_istek("/yerel/deck", None, 1.0, "");
+            if s == 0 {
+                return yanit(r.get_mut(), 503, &kapali);
+            }
+            let mut d = d;
+            for u in d["uygulamalar"].as_array_mut().into_iter().flatten() {
+                if let Some(o) = u.as_object_mut() {
+                    o.retain(|k, _| !matches!(k.as_str(), "exe" | "arg" | "surec"));
+                }
+            }
+            return yanit(r.get_mut(), s, &d);
+        }
+        ("POST", "/kumanda/deck/bas") | ("POST", "/kumanda/deck/tus") => {
+            let mut g = Value::Object(j.clone());
+            if yol.ends_with("/bas") {
+                let mut izl: Vec<&String> = iz.iter().collect();
+                izl.sort();
+                g["izinler"] = json!(izl); // telefonun gönderdiği "izinler" ezilir
+            }
+            let (s, cevap) = kumanda_istek(&format!("/yerel/deck/{}", yol.rsplit('/').next().unwrap()), Some(&g), 2.0, c["ad"].as_str().unwrap_or(""));
+            return if s == 0 { yanit(r.get_mut(), 503, &kapali) } else { yanit(r.get_mut(), s, &cevap) };
+        }
+        _ => {}
     }
     if i.yontem != "POST" || !matches!(yol, "/kumanda/calistir" | "/kumanda/vazgec" | "/kumanda/ses") {
         return yanit(r.get_mut(), 404, &json!({"hata": "yok"}));

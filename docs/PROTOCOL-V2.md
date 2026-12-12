@@ -141,8 +141,20 @@ X-Imza:  hex( HMAC-SHA256( key, METHOD + "\n" + PATH + "\n" + X-Zaman + "\n" + X
 **Only actions the device is permitted to run are listed.** `ses` is `null` without the `ses` permission.
 
 Permissions (`izinler`), all off for a new device, toggled only on the PC (Moorline ▸ Göz ▸ Settings ▸ device):
-`ses` (volume keys) · `kilitle` (lock) · `uyku` (sleep) · `guc` (restart + shutdown + cancel) · `uygulama:<id>` (one app).
+`ses` (volume keys) · `kilitle` (lock) · `uyku` (sleep) · `guc` (restart + shutdown + cancel) · `uygulama:<id>` (one app) · `deck` (shortcut grid: read + press) · `deck_duzen` (edit grid keys).
 With no permissions the PC tab shows an empty state: "Enable actions on the PC (Moorline ▸ Göz ▸ Settings)".
+
+**Shortcut grid (deck).** Stored in `%APPDATA%\Kumanda\deck.json` (replaces `eylemler.txt`; on first start the old file is imported once and left in place).
+`{"surum":1,"uygulamalar":[<former eylemler.txt rows>],"sayfalar":[{"ad","tuslar":[12 × null | {"ad","simge","kisa":<eylem>,"uzun"?:<eylem>}]}]}`.
+`eylem` (`tur`): `uygulama {id}` (catalog app, open or bring to front) · `ac {hedef}` (file/URL; from the phone only `http(s)`) · `tus {tuslar:"ctrl+shift+esc"}` · `metin {metin}` (≤500 chars, Unicode) · `medya {islem: oynat|ileri|geri|ses+|ses-|sessiz}` · `coklu {adimlar:[…≤10, may contain bekle {ms}, total wait ≤10 s]}` · `sayfa {sayfa:n}` (phone-side page change).
+
+| request | permission | response |
+|---|---|---|
+| `GET /kumanda/deck` | `deck` | the deck without `exe`/`arg`/`surec` |
+| `POST /kumanda/deck/bas` `{"sayfa":n,"konum":0-11,"uzun"?:bool}` | `deck` (+ `uygulama:<id>` for every app the action touches) | `{"durum":"basladi"\|"zaten"\|"sayfa","sayfa"?:n}` · `{"durum":"hata","neden":…}` |
+| `POST /kumanda/deck/tus` `{"sayfa":n,"konum":0-11,"tus":{…}\|null}` | `deck_duzen` | the new deck (as `GET`) · 400 `{"hata":"gecersiz","neden":…}` |
+
+`sayfa` = page count appends a page; trailing empty pages are dropped. Multi actions return `basladi` immediately and run on the PC.
 
 ## 7. Errors
 

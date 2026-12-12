@@ -496,7 +496,7 @@
     const m = r.hata === 'buyuk' ? [t('kumanda.sinir_asildi'), t('kumanda.kb_bayt', { kb: ((r.bayt || 0) / 1024).toFixed(1), n: r.sinir || SINIR })]
       : r.hata === 'gecersiz' ? [t('kumanda.gecersiz_eylem'), l[r.sira]?.ad || t('kumanda.sira', { n: r.sira + 1 })]
           : r.hata === 'alan' ? [t('kumanda.alan_hata'), ''] : r.hata === 'bulunamadi' ? [t('kumanda.eylem_yok'), '']
-        : r.hata === 'kapali' ? [t('kumanda.yanit_yok'), ''] : r.hata === 'yedek' ? [t('kumanda.yedek_yok'), 'eylemler.txt.yedek'] : [t('kumanda.kaydedilemedi'), String(r.hata || '')];
+        : r.hata === 'kapali' ? [t('kumanda.yanit_yok'), ''] : r.hata === 'yedek' ? [t('kumanda.yedek_yok'), 'deck.json.yedek'] : [t('kumanda.kaydedilemedi'), String(r.hata || '')];
     el.innerHTML = `${ic(CARPI)}<div><b>${esc(m[0])}</b>${m[1] ? `<small>${esc(m[1])}</small>` : ''}</div>`;
     el.hidden = false;
     el.classList.remove('sars'); void el.offsetWidth; el.classList.add('sars');
