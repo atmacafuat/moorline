@@ -1,4 +1,4 @@
-# Tepsi paneli (pc/helm/tepsi.html) başsız görüntü kabulü: sahte köprüyle 1x ve 2x ölçekte PNG, pencere açılmaz.
+﻿# Tepsi paneli (pc/helm/tepsi.html) başsız görüntü kabulü: sahte köprüyle 1x ve 2x ölçekte PNG, pencere açılmaz.
 #   powershell -NoProfile -File pc/tests/tepsi_ekran_dene.ps1 [çıktı klasörü]
 # Chromium/Edge --headless kullanılır (Playwright gerekmez); PNG boyutu ölçekle eşleşmeli.
 param([string]$Cikti = (Join-Path $env:TEMP 'moorline-tepsi-ekran'))
@@ -35,6 +35,6 @@ foreach ($s in 1, 2) {
   $y = if ($b.Length -gt 24) { ([int]$b[20] -shl 24) -bor ([int]$b[21] -shl 16) -bor ([int]$b[22] -shl 8) -bor $b[23] } else { 0 }
   $ok = $g -eq 320 * $s -and $y -eq 236 * $s
   if (-not $ok) { $kalan++ }
-  Write-Output ("{0} {1}x  {2}x{3}  {4}" -f ($(if ($ok) { 'GEÇTİ' } else { 'KALDI' })), $s, $g, $y, $png)
+  Write-Output ("{0} {1}x  {2}x{3}  {4}" -f ($(if ($ok) { 'GECTI' } else { 'KALDI' })), $s, $g, $y, $png)
 }
 exit $kalan

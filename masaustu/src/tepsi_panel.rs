@@ -68,10 +68,21 @@ pub fn tikla(app: &AppHandle, x: f64, y: f64) {
     );
     if let Some(w) = app.get_webview_window(AD) {
         let _ = w.set_skip_taskbar(true);
+        let _ = w.set_focus();
         let w2 = w.clone();
         w.on_window_event(move |e| {
+            // tao, odak WebView2 alt penceresine geçince de Focused(false) yollar: kısa süre sonra ön plan
+            // penceresinin kökü hâlâ panelse kapatma.
             if let WindowEvent::Focused(false) = e {
-                kapat(&w2);
+                let w3 = w2.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(150));
+                    use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetForegroundWindow};
+                    let on = unsafe { GetAncestor(GetForegroundWindow(), GA_ROOT) };
+                    if w3.hwnd().map_or(true, |h| h.0 != on.0) {
+                        kapat(&w3);
+                    }
+                });
             }
         });
     }

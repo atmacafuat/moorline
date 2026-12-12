@@ -25,7 +25,6 @@ const once = s => (s = Math.max(0, s | 0)) < 60 ? (EN ? 'now' : 'şimdi') : s < 
 
 for (const k of ['gonder', 'ekran', 'kilitle']) { $(k).querySelector('span').textContent = L[k]; $(k).setAttribute('aria-label', L[k]); }
 $('ac').setAttribute('aria-label', L.ac);
-$('ac').title = L.ac;
 
 const api = () => window.pywebview?.api;
 const ciz = d => {
