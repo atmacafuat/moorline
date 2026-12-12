@@ -91,9 +91,9 @@ pub(crate) fn ham_oku() -> Option<Ham> {
     }
 }
 
-/// Telefon PC panosuna yazmadan hemen önce çağırır (telefon.rs pano_ver).
-pub(crate) fn telefondan(m: &str) {
-    *TELEFONDAN.lock().unwrap() = Some(m.into());
+/// Telefon PC panosuna yazmadan hemen önce çağırır (telefon.rs pano_ver); yazma başarısızsa None ile silinir.
+pub(crate) fn telefondan(m: Option<&str>) {
+    *TELEFONDAN.lock().unwrap() = m.map(Into::into);
 }
 
 /// Listeye alındıysa true.
@@ -179,7 +179,7 @@ mod test {
         assert!(kopya(false, None, "normal"));
         assert!(!kopya(false, None, "  "));
         // Telefondan gelen metin bir kez atlanır.
-        telefondan("telefon");
+        telefondan(Some("telefon"));
         assert!(!kopya(false, None, "telefon"));
         assert!(kopya(false, None, "telefon"));
         // Yinelenen başa geçer, en çok 20.
