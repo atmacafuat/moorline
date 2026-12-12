@@ -2,7 +2,7 @@
 
   py -3.11 pc/tests/ayarlar_ekran_dene.py [cikti]     varsayılan pc/tests/ayarlar_ekran/
 
-Koyu + açık geniş pencere (telefon bağlı) ve dar pencere (telefon yok): 7 grup görünür, durum satırlarında simge + ad + durum,
+Koyu + açık geniş pencere (telefon bağlı) ve dar pencere (telefon yok): 8 grup görünür, durum satırlarında simge + ad + durum,
 PC → telefon bildirimi varsayılan kapalı, tür anahtarı saklanır, modül satırı sayfaya gider, konsol hatası yok, yatay taşma yok.
 """
 import functools, http.server, sys, threading, time
@@ -98,7 +98,7 @@ SATIRLAR = """(sel) => [...document.querySelectorAll(sel)].filter(r => r.getClie
   simge: !!r.querySelector('.ikon svg'),
   durum: !!(r.querySelector('.m2:not(:empty)') || r.querySelector('.anh') || r.querySelector('.dur[data-d]:not([data-d=""])') || r.querySelector('.dur'))
 }))"""
-GRUPLAR = [T(x) for x in ("Cihazlar", "Modüller", "Dosyalar'da aç", "Bildirimler", "Sen", "Veri ve yedek", "Hakkında")]
+GRUPLAR = [T(x) for x in ("Cihazlar", "Modüller", "Dosyalar'da aç", "Yakınlık", "Bildirimler", "Sen", "Veri ve yedek", "Hakkında")]
 
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -130,7 +130,7 @@ with sync_playwright() as pw:
         BIL.clear()
         ctx, p, hatalar = ac(tar, tema, 1280, 1180)
         gor = p.evaluate("[...document.querySelectorAll('.sayfa[data-sayfa=ayarlar] .grup-bas')].filter(e=>e.getClientRects().length).map(e=>e.textContent)")
-        bak(f"7 grup görünür ({t})", gor == GRUPLAR, gor)
+        bak(f"8 grup görünür ({t})", gor == GRUPLAR, gor)
         for sel, ad in (("#a-cih .satir", "Cihazlar"), ("#a-mod .satir", "Modüller"), ("#a-bil .satir", "Bildirimler")):
             r = p.evaluate(SATIRLAR, sel)
             eks = [x for x in r if not (x["ad"] and x["simge"] and x["durum"])]
