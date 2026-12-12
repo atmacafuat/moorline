@@ -46,6 +46,7 @@
   'ayar.yakinlik': "Proximity",
   'ayar.dinamik_kilit': "Dynamic Lock",
   'ayar.telefonu_caldir': "Ring phone",
+  'cihaz.izin_dokunmatik': "Touchpad",
   'cihaz.simdi': "now",
   'cihaz.dk': "{n} min",
   'cihaz.sa': "{n} h",

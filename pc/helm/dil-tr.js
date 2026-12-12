@@ -46,6 +46,7 @@
   'ayar.yakinlik': "Yakınlık",
   'ayar.dinamik_kilit': "Dynamic Lock",
   'ayar.telefonu_caldir': "Telefonu çaldır",
+  'cihaz.izin_dokunmatik': "Dokunmatik",
   'cihaz.simdi': "şimdi",
   'cihaz.dk': "{n} dk",
   'cihaz.sa': "{n} sa",

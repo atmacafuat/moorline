@@ -309,3 +309,14 @@
 "PC çaldırılamadı" = "Couldn't ring PC";
 "Çaldır izni kapalı · PC › Cihazlar" = "Ring permission off · PC › Devices";
 "PC çalıyor" = "PC ringing";
+"Dokunmatik" = "Touchpad";
+"Dokunmatik yüzey" = "Touchpad surface";
+"Sol tık" = "Left click";
+"Sağ tık" = "Right click";
+"Yaz" = "Type";
+"Sekme" = "Tab";
+"Geri sil" = "Backspace";
+"Sol ok" = "Left arrow";
+"Yukarı ok" = "Up arrow";
+"Aşağı ok" = "Down arrow";
+"Sağ ok" = "Right arrow";

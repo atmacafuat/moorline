@@ -32,7 +32,7 @@ use crate::kabuk::VERI;
 const SIR_SN: f64 = 120.0;
 pub const YANLIS_EN_COK: u32 = 5;
 const PENCERE_SN: f64 = 30.0;
-const IZINLER: [&str; 10] = ["ses", "kilitle", "uyku", "guc", "pano", "conch", "ekran", "deck", "deck_duzen", "caldir"];
+const IZINLER: [&str; 11] = ["ses", "kilitle", "uyku", "guc", "pano", "conch", "ekran", "deck", "deck_duzen", "caldir", "dokunmatik"];
 const EN_COK_BAGLANTI: usize = 64;
 
 fn simdi() -> f64 {
@@ -574,6 +574,13 @@ pub fn iptal(cid: &str) -> io::Result<bool> {
     r
 }
 
+/// Onaylı, iptal edilmemiş cihazda `ad` izni açık mı (uzun ömürlü kanalların yeniden denetimi).
+pub(crate) fn izinli(cid: &str, ad: &str) -> bool {
+    let _k = KILIT.lock().unwrap();
+    !IPTAL.lock().unwrap().contains(cid)
+        && oku().iter().any(|c| c["id"] == cid && c["onayli"] == true && c["izinler"].as_array().is_some_and(|a| a.iter().any(|x| x == ad)))
+}
+
 static OTURUM: LazyLock<Mutex<HashMap<String, HashMap<u64, TcpStream>>>> = LazyLock::new(Mutex::default);
 static NONCE: LazyLock<Mutex<HashMap<String, f64>>> = LazyLock::new(Mutex::default);
 
@@ -954,6 +961,7 @@ fn tls_baglanti(tcp: TcpStream, cfg: Arc<rustls::ServerConfig>) {
             Ok(_) => {}
         }
     }
+    let _ = tcp.set_nodelay(true); // dokunmatik kanalı: küçük çerçeveler Nagle beklemesine takılmasın
     let _ = (tcp.set_read_timeout(Some(Duration::from_secs(60))), tcp.set_write_timeout(Some(Duration::from_secs(60))));
     let ip = tcp.peer_addr().map(|a| a.ip().to_string()).unwrap_or_default();
     let k = tcp.try_clone().ok();
@@ -1149,6 +1157,9 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
             return if s == 0 { yanit(r.get_mut(), 503, &kapali) } else { yanit(r.get_mut(), s, &deck_suz(cevap, &iz)) };
         }
         _ => {}
+    }
+    if (i.yontem.as_str(), yol) == ("GET", "/kumanda/dokunmatik") {
+        return crate::dokunmatik::http(r, i, c, &iz); // WebSocket, bağlantı kapanana dek
     }
     if i.yontem != "POST" || !matches!(yol, "/kumanda/calistir" | "/kumanda/vazgec" | "/kumanda/ses") {
         return yanit(r.get_mut(), 404, &json!({"hata": "yok"}));
