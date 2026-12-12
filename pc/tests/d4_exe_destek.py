@@ -129,9 +129,15 @@ class Exe:
 
     def check_tree(self):
         ps = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
-        raw = subprocess.check_output([str(ps), '-NoProfile', '-NonInteractive', '-Command',
-            'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name | ConvertTo-Json -Compress'],
-            creationflags=subprocess.CREATE_NO_WINDOW, timeout=20)
+        cmd = [str(ps), '-NoProfile', '-NonInteractive', '-Command',
+            'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name | ConvertTo-Json -Compress']
+        for deneme in range(3):  # CI runner'da WMI ilk sorguda 20 sn'yi aşabiliyor
+            try:
+                raw = subprocess.check_output(cmd, creationflags=subprocess.CREATE_NO_WINDOW, timeout=60)
+                break
+            except subprocess.TimeoutExpired:
+                if deneme == 2:
+                    raise
         rows = json.loads(raw.decode('utf-8-sig', errors='replace'))
         self._record(rows if isinstance(rows, list) else [rows])
         bad = [r for r in list(self.seen.values()) if str(r['Name']).lower() in ('python.exe', 'pythonw.exe', 'py.exe')]
