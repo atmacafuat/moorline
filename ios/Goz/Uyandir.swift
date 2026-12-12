@@ -29,11 +29,14 @@ enum Uyandir {
         return d
     }
 
-    // Yayın adresine ve 255.255.255.255'e gönderir; biri gittiyse true.
-    static func uyandir(mac: String, yayin: String?) async -> Bool {
+    // Yayın adresine, 255.255.255.255'e ve PC'nin son bilinen IP'sine (tekli) gönderir; biri gittiyse true.
+    // iOS yayın göndermeye com.apple.developer.networking.multicast yetkisi ister; yetki yokken yayın düşer,
+    // tekli paket yine gider (uyuyan ağ kartı ARP yanıtlıyorsa ya da telefonun ARP önbelleğinde PC varsa uyanır).
+    static func uyandir(mac: String, yayin: String?, ip: String? = nil) async -> Bool {
         guard let veri = paket(mac: mac) else { return false }
         var hedefler = ["255.255.255.255"]
         if let y = yayin, IPv4Address(y) != nil, y != hedefler[0] { hedefler.insert(y, at: 0) }
+        if let i = ip, IPv4Address(i) != nil, !hedefler.contains(i) { hedefler.append(i) }
         var gitti = false
         for h in hedefler {
             if await yolla(veri, host: h) { gitti = true }
@@ -163,9 +166,10 @@ struct UyandirSatiri: View {
 
     private func gonder(_ mac: String) {
         let yayin = esles.kayit?.yayin
+        let ip = esles.kayit?.hosts.first.flatMap { $0.split(separator: ":").first.map(String.init) }   // "ip:port"
         durum = .gidiyor
         Task {
-            let ok = Demo.acik ? true : await Uyandir.uyandir(mac: mac, yayin: yayin)
+            let ok = Demo.acik ? true : await Uyandir.uyandir(mac: mac, yayin: yayin, ip: ip)
             durum = ok ? .tamam : .olmadi
             UIAccessibility.post(notification: .announcement, argument: L(ok ? "Uyandırma paketi gönderildi" : "Gönderilemedi"))
             try? await Task.sleep(for: .seconds(2))
