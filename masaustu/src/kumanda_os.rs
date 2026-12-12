@@ -463,7 +463,23 @@ pub fn gonder(g: &[crate::deck::Girdi]) -> bool {
     unsafe { SendInput(&v, size_of::<INPUT>() as i32) as usize == v.len() }
 }
 
-/// Dosya ya da URL varsayılan uygulamayla (Explorer üzerinden; kabuk komutu yok). `hedef` tırnak içermez (deck doğrular).
+/// Dosya ya da URL varsayılan uygulamayla (kabuk komutu yok).
+/// URL telefondan yazılabilir: ortam değişkeni genişletilmez (`%API_KEY%` sızmasın), Explorer argv'sine girmez
+/// (ShellExecute, lpParameters NULL). Yerel yol yalnız PC'de yazılır (deck.json); `%USERPROFILE%` gibi açılır.
 pub fn dosya_ac(hedef: &str) -> bool {
+    if hedef.starts_with("http://") || hedef.starts_with("https://") {
+        return crate::kabuk::hedef_ac(hedef);
+    }
     baslat(&ortam_ac(r"%SystemRoot%\explorer.exe"), &format!("\"{}\"", ortam_ac(hedef).replace('"', "")))
+}
+
+#[cfg(test)]
+mod dene {
+    #[test]
+    fn url_explorer_argvine_girmez() {
+        // Geçersiz URL ShellExecute'a varmadan düşer (eskiden Explorer'a ham argüman olarak gidip "açıldı" dönerdi).
+        for h in [r#"https://a.com/"/select,C:\"#, "https://a.com/,/root,C:\\", "https://a.com/x <y>", "http://a\u{7}b"] {
+            assert!(!super::dosya_ac(h), "{h}");
+        }
+    }
 }

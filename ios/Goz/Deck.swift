@@ -45,6 +45,9 @@ struct DeckIzgara: View {
         .onChange(of: sayfaSayisi) { _, n in
             if sayfa >= n { sayfa = max(n - 1, 0) }
         }
+        .onChange(of: duzen) { _, d in
+            if !d { duzenKipi = false }   // izin kapanınca kalem gizlenir; kip açık kalırsa dokunuşlar kilitlenir
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: vurus)
         .sensoryFeedback(.impact(weight: .medium), trigger: uzunVurus)
         .sheet(item: $secili) { y in

@@ -1136,7 +1136,7 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
         ("GET", "/kumanda/deck") | ("POST", "/kumanda/deck/bas") if !iz.contains("deck") => {
             return yanit(r.get_mut(), 403, &json!({"hata": "izin"}));
         }
-        ("POST", "/kumanda/deck/tus") if !iz.contains("deck_duzen") => {
+        ("POST", "/kumanda/deck/tus") if !iz.contains("deck") || !iz.contains("deck_duzen") => {
             return yanit(r.get_mut(), 403, &json!({"hata": "izin"}));
         }
         ("GET", "/kumanda/deck") => {
@@ -1148,11 +1148,9 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
         }
         ("POST", "/kumanda/deck/bas") | ("POST", "/kumanda/deck/tus") => {
             let mut g = Value::Object(j.clone());
-            if yol.ends_with("/bas") {
-                let mut izl: Vec<&String> = iz.iter().collect();
-                izl.sort();
-                g["izinler"] = json!(izl); // telefonun gönderdiği "izinler" ezilir
-            }
+            let mut izl: Vec<&String> = iz.iter().collect();
+            izl.sort();
+            g["izinler"] = json!(izl); // telefonun gönderdiği "izinler" ezilir; tus da yalnız izinli uygulamaya bağlanır
             let (s, cevap) = kumanda_istek(&format!("/yerel/deck/{}", yol.rsplit('/').next().unwrap()), Some(&g), 2.0, c["ad"].as_str().unwrap_or(""));
             return if s == 0 { yanit(r.get_mut(), 503, &kapali) } else { yanit(r.get_mut(), s, &deck_suz(cevap, &iz)) };
         }
@@ -1186,12 +1184,42 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
 }
 
 /// Telefona giden deck: katalogda yalnız izinli uygulamalar, exe/arg/surec yok (durum ucunun kuralı).
+/// Sayfalarda izinsiz uygulamaya bağlı tuş boş görünür, yerel dosya yolu (URL olmayan `ac.hedef`) gizlenir.
 /// Deck olmayan yanıt (hata, basma sonucu) olduğu gibi geçer.
 fn deck_suz(mut d: Value, iz: &HashSet<String>) -> Value {
     if let Some(l) = d.get_mut("uygulamalar").and_then(Value::as_array_mut) {
         l.retain(|u| iz.contains(&format!("uygulama:{}", metin(&u["id"]))));
         for u in l.iter_mut().filter_map(Value::as_object_mut) {
             u.retain(|k, _| !matches!(k.as_str(), "exe" | "arg" | "surec"));
+        }
+    }
+    fn izinli(e: &Value, iz: &HashSet<String>) -> bool {
+        match e["tur"].as_str() {
+            Some("uygulama") => iz.contains(&format!("uygulama:{}", metin(&e["id"]))),
+            Some("coklu") => e["adimlar"].as_array().into_iter().flatten().all(|a| izinli(a, iz)),
+            _ => true,
+        }
+    }
+    fn yol_gizle(e: &mut Value) {
+        match e["tur"].as_str() {
+            Some("ac") if !e["hedef"].as_str().is_some_and(crate::kabuk::dis_url_gecerli) => e["hedef"] = json!(""),
+            Some("coklu") => e["adimlar"].as_array_mut().into_iter().flatten().for_each(yol_gizle),
+            _ => {}
+        }
+    }
+    let tuslar = d.get_mut("sayfalar").and_then(Value::as_array_mut).into_iter().flatten().filter_map(|s| s.get_mut("tuslar")?.as_array_mut());
+    for t in tuslar.flatten() {
+        if t.is_null() {
+            continue;
+        }
+        if !izinli(&t["kisa"], iz) || !izinli(&t["uzun"], iz) {
+            *t = Value::Null;
+            continue;
+        }
+        for k in ["kisa", "uzun"] {
+            if let Some(e) = t.get_mut(k) {
+                yol_gizle(e);
+            }
         }
     }
     d
@@ -1253,6 +1281,20 @@ mod dene {
         let d = json!({"uygulamalar":[{"id":"obs","ad":"OBS","exe":"C:\\o.exe","arg":"-x","surec":"obs64.exe"},{"id":"gizli","ad":"G","exe":"g"}],"sayfalar":[]});
         assert_eq!(deck_suz(d, &iz), json!({"uygulamalar":[{"id":"obs","ad":"OBS"}],"sayfalar":[]}));
         assert_eq!(deck_suz(json!({"durum":"basladi"}), &iz), json!({"durum":"basladi"}));
+        let d = json!({"uygulamalar":[],"sayfalar":[{"tuslar":[
+            {"ad":"G","kisa":{"tur":"uygulama","id":"gizli"}},
+            {"ad":"C","kisa":{"tur":"medya","islem":"oynat"},"uzun":{"tur":"coklu","adimlar":[{"tur":"uygulama","id":"gizli"}]}},
+            {"ad":"D","kisa":{"tur":"ac","hedef":"C:\\Users\\a\\gizli.docx"},"uzun":{"tur":"coklu","adimlar":[{"tur":"ac","hedef":"%USERPROFILE%\\x"}]}},
+            {"ad":"U","kisa":{"tur":"ac","hedef":"https://ornek.com/a"}},
+            {"ad":"O","kisa":{"tur":"uygulama","id":"obs"}},
+            null]}]});
+        let t = deck_suz(d, &iz)["sayfalar"][0]["tuslar"].clone();
+        assert!(t[0].is_null() && t[1].is_null(), "izinsiz uygulama tuşu boş");
+        assert_eq!(t[2]["kisa"]["hedef"], "");
+        assert_eq!(t[2]["uzun"]["adimlar"][0]["hedef"], "");
+        assert_eq!(t[3]["kisa"]["hedef"], "https://ornek.com/a");
+        assert_eq!(t[4]["kisa"]["id"], "obs");
+        assert!(t[5].is_null());
     }
 
     #[test]
