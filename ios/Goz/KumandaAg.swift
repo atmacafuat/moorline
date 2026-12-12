@@ -27,6 +27,42 @@ struct PcDurum: Decodable, Equatable {
     var izinler: [String]?
 }
 
+// Kısayol ızgarası (deck.json, PROTOCOL-V2 §6.3). Eylem düz yapı: `tur` hangi alanın dolu olduğunu söyler.
+struct DeckEylem: Codable, Equatable {
+    var tur: String
+    var id: String? = nil        // uygulama
+    var hedef: String? = nil     // ac (http/https)
+    var tuslar: String? = nil    // tus ("ctrl+shift+esc")
+    var metin: String? = nil     // metin
+    var islem: String? = nil     // medya
+    var adimlar: [DeckEylem]? = nil   // coklu
+    var ms: Int? = nil           // bekle (yalnız coklu içinde)
+    var sayfa: Int? = nil        // sayfa (telefonda)
+}
+
+struct DeckTus: Codable, Equatable {
+    var ad: String
+    var simge: String
+    var kisa: DeckEylem
+    var uzun: DeckEylem?
+}
+
+struct DeckSayfa: Codable, Equatable {
+    var ad: String?
+    var tuslar: [DeckTus?]
+}
+
+struct DeckUygulama: Codable, Equatable, Identifiable {
+    let id: String
+    let ad: String
+    let simge: String
+}
+
+struct Deck: Codable, Equatable {
+    var uygulamalar: [DeckUygulama]
+    var sayfalar: [DeckSayfa]
+}
+
 @MainActor
 final class Kumanda: ObservableObject {
     struct Kapsul: Equatable {
@@ -38,6 +74,7 @@ final class Kumanda: ObservableObject {
 
     @Published var taban: URL?
     @Published private(set) var durum: PcDurum?
+    @Published private(set) var deck: Deck?   // yalnız "deck" izniyle
     @Published private(set) var bagli = false
     @Published private(set) var gecikme: Int?
     @Published private(set) var calisan: Set<String> = []
@@ -53,8 +90,49 @@ final class Kumanda: ObservableObject {
     private struct HataYaniti: Decodable { let hata: String }
 
     func yenile() async {
-        if Demo.acik { durum = Demo.kumanda(); bagli = true; gecikme = 4; return }
-        if let d: PcDurum = await istek("GET", "durum") { durum = d }
+        if Demo.acik { durum = Demo.kumanda(); deck = Demo.deck(); bagli = true; gecikme = 4; return }
+        guard let d: PcDurum = await istek("GET", "durum") else { return }
+        durum = d
+        if d.izinler?.contains("deck") == true {
+            if let y: Deck = await istek("GET", "deck") { deck = y }
+        } else {
+            deck = nil
+        }
+    }
+
+    private struct DeckBas: Encodable { let sayfa: Int; let konum: Int; let uzun: Bool }
+    private struct DeckYaz: Encodable { let sayfa: Int; let konum: Int; let tus: DeckTus? }
+    private struct DeckCevap: Decodable { let durum: String }
+
+    // Izgara tuşu PC'de çalışır (sayfa eylemi telefonda, ağa gitmez). Hata kapsülle.
+    func deckBas(_ sayfa: Int, _ konum: Int, uzun: Bool, ad: String) async {
+        let anahtar = "deck:\(sayfa):\(konum)"
+        guard !calisan.contains(anahtar) else { return }
+        if Demo.acik { goster(ad); return }
+        calisan.insert(anahtar)
+        defer { calisan.remove(anahtar) }
+        let ham = try? JSONEncoder().encode(DeckBas(sayfa: sayfa, konum: konum, uzun: uzun))
+        guard let c: DeckCevap = await istek("POST", "deck/bas", ham: ham), c.durum != "hata" else {
+            if kapsul == nil { goster(ad, ok: false) }
+            return
+        }
+    }
+
+    // Tek tuş yaz/sil (nil = sil); PC yeni deck'i döner. Başarısızsa false.
+    func deckYaz(_ sayfa: Int, _ konum: Int, _ tus: DeckTus?) async -> Bool {
+        if Demo.acik, var d = deck {
+            while d.sayfalar.count <= sayfa { d.sayfalar.append(DeckSayfa(ad: nil, tuslar: [DeckTus?](repeating: nil, count: 12))) }
+            d.sayfalar[sayfa].tuslar[konum] = tus
+            deck = d
+            return true
+        }
+        let ham = try? JSONEncoder().encode(DeckYaz(sayfa: sayfa, konum: konum, tus: tus))
+        guard let y: Deck = await istek("POST", "deck/tus", ham: ham) else {
+            if kapsul == nil { goster("Kaydedilemedi", ok: false) }
+            return false
+        }
+        deck = y
+        return true
     }
 
     func calistir(_ e: Eylem) async {
@@ -90,10 +168,14 @@ final class Kumanda: ObservableObject {
     // İmzalı istek (§6.3); 200 değilse nil. İmza/saat/nonce reddi bir kez yeni nonce'la yeniden denenir.
     // 401 jeton → Kasa.denetle kaydı siler (yeniden eşleştir); 403 izin / 503 kapalı → kapsül.
     private func istek<C: Decodable>(_ yontem: String, _ yol: String, _ govde: [String: String]? = nil) async -> C? {
+        await istek(yontem, yol, ham: govde.flatMap { try? JSONSerialization.data(withJSONObject: $0) })
+    }
+
+    private func istek<C: Decodable>(_ yontem: String, _ yol: String, ham: Data?) async -> C? {
         guard let taban, let e = Kasa.kayit, e.onay, Data(base64Encoded: e.kumanda) != nil else { return nil }
         let t0 = Date()
         let tani: @Sendable (String) -> Void = { [weak self] s in Task { @MainActor in self?.sonIstek = s } }
-        guard let (d, h) = await Self.imzaliIstek(yontem: yontem, yol: "/kumanda/\(yol)", govde: govde, taban: taban, tani: tani) else {
+        guard let (d, h) = await Self.imzaliIstek(yontem: yontem, yol: "/kumanda/\(yol)", ham: ham, taban: taban, tani: tani) else {
             bagli = false; kopma += 1; return nil
         }
         gecikme = Int(Date().timeIntervalSince(t0) * 1000)
@@ -108,10 +190,11 @@ final class Kumanda: ObservableObject {
     // İmzalı istek çekirdeği (Siri niyetleri de kullanır). `yol` tam yol ("/kumanda/calistir").
     // Yanıt hangi kodla olursa dönür (401 zaman/nonce/imza/tekrar bir kez yeniden denenir); ağ hatası ve
     // eşleşme/anahtar yoksa nil. `tani`: "GET /kumanda/durum · HTTP 401 zaman · 23 ms" satırı.
-    nonisolated static func imzaliIstek(yontem: String, yol: String, govde: [String: String]? = nil, taban: URL,
+    // `ham`: iç içe JSON gövdesi (deck tuşu); verilirse `govde` yok sayılır. İmza tam bu baytların üstünde.
+    nonisolated static func imzaliIstek(yontem: String, yol: String, govde: [String: String]? = nil, ham: Data? = nil, taban: URL,
                                         tani: (@Sendable (String) -> Void)? = nil) async -> (Data, HTTPURLResponse)? {
         guard let e = Kasa.kayit, e.onay, let anahtar = Data(base64Encoded: e.kumanda) else { return nil }
-        let veri = govde.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
+        let veri = ham ?? govde.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
         let ne = "\(yontem) \(yol)"
         for deneme in 0..<2 {
             let zaman = String(Int(Date().timeIntervalSince1970))

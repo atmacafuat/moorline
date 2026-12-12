@@ -40,6 +40,8 @@
   'cihaz.izin_guc': "Power",
   'cihaz.izin_pano': "Clipboard",
   'cihaz.izin_ekran': "Screen",
+  'cihaz.izin_deck': "Shortcut grid",
+  'cihaz.izin_deck_duzen': "Edit grid",
   'cihaz.simdi': "now",
   'cihaz.dk': "{n} min",
   'cihaz.sa': "{n} h",

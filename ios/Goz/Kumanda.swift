@@ -16,6 +16,7 @@ struct KumandaEkrani: View {
     private var one: Eylem? { eylemler.first { $0.tur == "uygulama" && $0.one == true } }
     private var uygulamalar: [Eylem] { eylemler.filter { $0.tur == "uygulama" && $0.one != true } }
     private var guc: [Eylem] { eylemler.filter { $0.tur == "guc" } }
+    private var duzenIzni: Bool { Demo.acik || k.durum?.izinler?.contains("deck_duzen") == true }
     private var acikSayi: Int { eylemler.filter { $0.tur == "uygulama" && $0.acik == true }.count }
 
     var body: some View {
@@ -61,7 +62,7 @@ struct KumandaEkrani: View {
             } else {
                 PCYok { bulucu.yeniden() }.padding(.top, 24)
             }
-        } else if let d = k.durum, d.eylemler.isEmpty, d.ses == nil {
+        } else if let d = k.durum, d.eylemler.isEmpty, d.ses == nil, k.deck == nil {
             izinYok.padding(.top, 24)
         } else {
             ana
@@ -80,7 +81,10 @@ struct KumandaEkrani: View {
 
     @ViewBuilder private var ana: some View {
         if let o = one { kahraman(o).padding(.top, 10) }
-        if !uygulamalar.isEmpty {
+        if let dk = k.deck {
+            // ızgara "Aç" kutularının yerini alır (uygulamalar ızgarada tuş olarak durur)
+            DeckIzgara(k: k, deck: dk, duzen: duzenIzni).padding(.top, 18)
+        } else if !uygulamalar.isEmpty {
             Etiket(metin: "Aç", sag: String(localized: "\(acikSayi) açık"))
                 .padding(.horizontal, 4).padding(.top, 18).padding(.bottom, 8)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {

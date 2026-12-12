@@ -436,3 +436,34 @@ pub fn uygulama_adi(a: &str) -> String {
     let a = a.strip_suffix(".exe").or_else(|| a.strip_suffix(".EXE")).unwrap_or(a);
     a.rsplit('.').next().unwrap_or(a).to_string()
 }
+
+// ---------- kısayol ızgarası ----------
+
+/// deck::Girdi dizisini tek SendInput çağrısıyla gönderir (yönetici pencerelerine UIPI yüzünden ulaşmaz).
+pub fn gonder(g: &[crate::deck::Girdi]) -> bool {
+    use crate::deck::Girdi;
+    let v: Vec<INPUT> = g
+        .iter()
+        .map(|x| {
+            let ki = match *x {
+                Girdi::Vk { vk, yukari, ext } => KEYBDINPUT {
+                    wVk: VIRTUAL_KEY(vk),
+                    dwFlags: KEYBD_EVENT_FLAGS(if yukari { KEYEVENTF_KEYUP.0 } else { 0 } | if ext { KEYEVENTF_EXTENDEDKEY.0 } else { 0 }),
+                    ..Default::default()
+                },
+                Girdi::Uni { k, yukari } => KEYBDINPUT {
+                    wScan: k,
+                    dwFlags: KEYBD_EVENT_FLAGS(KEYEVENTF_UNICODE.0 | if yukari { KEYEVENTF_KEYUP.0 } else { 0 }),
+                    ..Default::default()
+                },
+            };
+            INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }
+        })
+        .collect();
+    unsafe { SendInput(&v, size_of::<INPUT>() as i32) as usize == v.len() }
+}
+
+/// Dosya ya da URL varsayılan uygulamayla (Explorer üzerinden; kabuk komutu yok). `hedef` tırnak içermez (deck doğrular).
+pub fn dosya_ac(hedef: &str) -> bool {
+    baslat(&ortam_ac(r"%SystemRoot%\explorer.exe"), &format!("\"{}\"", ortam_ac(hedef).replace('"', "")))
+}

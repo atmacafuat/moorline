@@ -55,7 +55,7 @@ Kurallar: |şimdi − X-Zaman| > 30 sn → 401; son 60 sn'de görülen nonce →
   - Kod **üretmez**: geçerli kod yoksa `"kod":"","kalan":0`.
 - `POST /yerel/kod` → yeni kod `{"kod":"482913","kalan":60}` (60 sn, tek kullanımlık; eskisi geçersiz olur).
 - `GET /yerel/eylemler` → `{"eylemler":[...]}`: imzalı `/durum` ile aynı liste; uygulamalarda ayrıca ham `exe`, `arg`, `surec`.
-- `POST /yerel/eylemler {"eylemler":[{"id","ad","simge","exe","arg","surec","one"}]}` → `eylemler.txt`'i baştan yazar
+- `POST /yerel/eylemler {"eylemler":[{"id","ad","simge","exe","arg","surec","one"}]}` → `deck.json` uygulama kataloğunu baştan yazar (Dalga 2: `eylemler.txt` yerine `deck.json`, ilk açılışta bir kez içe aktarılır; ızgara uçları `GET /yerel/deck`, `POST /yerel/deck/bas`, `POST /yerel/deck/tus`, bkz. PROTOCOL-V2 §6.3)
   (yalnız uygulamalar; `#` ile kapalı satırlar ve yorumlar gider) → `{"durum":"tamam","sayi":n}`.
   Boş id/ad/exe, `|` ya da kontrol karakteri, yinelenen id, güç id'si → 400 `{"hata":"gecersiz","sira":i}`, dosya değişmez.
 - `POST /yerel/calistir {"id","kuru":true|false}` (varsayılan kuru):

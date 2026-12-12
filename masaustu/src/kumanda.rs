@@ -3,6 +3,7 @@
 //! `X-Yerel: <%APPDATA%\Kumanda\yerel.jeton>` + `Host: 127.0.0.1:<port>`; telefon Göz ucu üzerinden gelir (sunucu.rs vekili).
 //! Tek bloklayan istek döngüsü, timer yok. tiny_http yerine std: yalnız yerel, tek istek/bağlantı (Connection: close).
 //! Fark: /yerel/cik ve /yerel/tepsi yalnız "tamam" der (süreç Moorline'ın; tepsi Moorline'ın), eylemler.txt %APPDATA%\Kumanda'da.
+use crate::deck;
 use crate::kumanda_os as os;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -32,17 +33,8 @@ pub fn dogrudan(y: &str, g: Option<&Value>) -> (u16, Value) {
 const ONAY_SN: u64 = 5;
 const SINIR: usize = 8192;
 
-struct Eylem {
-    id: String,
-    ad: String,
-    simge: String,
-    exe: String,
-    arg: String,
-    surec: String,
-    one: bool,
-    /// Telefonda açılacak adres (öne çıkan kart); boşsa telefonda bir şey açılmaz.
-    telefon: String,
-}
+/// Kuru kipte SendInput yerine sayılan girdi sayısı (testler bununla doğrular).
+pub static KURU_GIRDI: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 struct Durum {
     uyanma: Vec<Instant>,
@@ -71,7 +63,7 @@ pub fn calis() {
         return;
     };
     let jeton = jeton_hazirla(); // bağlandıktan sonra: çalışan örneğin jetonu ezilmesin
-    eylem_dosyasi_hazirla();
+    deck_hazirla();
     crate::kayit("kumanda: başlatıldı");
     *DURUM.lock().unwrap() = Some(Durum {
         uyanma: Vec::new(),
@@ -141,6 +133,7 @@ pub fn calis() {
                 400 => "Bad Request",
                 403 => "Forbidden",
                 404 => "Not Found",
+                500 => "Internal Server Error",
                 _ => "Payload Too Large",
             },
             g.len()
@@ -295,24 +288,67 @@ impl Durum {
                     return json!({"durum":"hata","neden":"bulunamadi"});
                 };
                 self.kaydet(kim, id);
-                let ps = os::pencereler();
-                if let Some(p) = os::bul(&ps, &e.surec) {
-                    if !self.kuru {
-                        os::one_getir(p.hwnd);
-                    }
-                    return json!({"durum":"zaten"});
-                }
-                let exe = os::ortam_ac(&e.exe);
-                if !PathBuf::from(&exe).exists() {
-                    return json!({"durum":"hata","neden":"bulunamadi"});
-                }
-                if self.kuru || os::baslat(&exe, &os::ortam_ac(&e.arg)) {
-                    json!({"durum":"basladi"})
-                } else {
-                    json!({"durum":"hata","neden":"baslatilamadi"})
-                }
+                uygulama_ac(&e, self.kuru)
             }
         }
+    }
+
+    /// Izgara tuşu: {sayfa, konum, uzun?, izinler?}. `izinler` vekilden gelir (telefonun izinleri); PC'den gelince yok = serbest.
+    fn deck_bas(&mut self, kim: Option<&str>, j: &Value) -> (u16, Value) {
+        let (Some(s), Some(k)) = (j["sayfa"].as_u64(), j["konum"].as_u64()) else {
+            return (400, json!({"hata":"alan"}));
+        };
+        let Some(d) = deck_oku() else {
+            return (200, json!({"durum":"hata","neden":"bulunamadi"}));
+        };
+        let uzun = j["uzun"].as_bool() == Some(true);
+        let tus = d.sayfalar.get(s as usize).and_then(|p| p.tuslar.get(k as usize)).and_then(Option::as_ref);
+        let Some((ad, e)) = tus.and_then(|t| if uzun { t.uzun.as_ref() } else { Some(&t.kisa) }.map(|e| (t.ad.clone(), e.clone())))
+        else {
+            return (200, json!({"durum":"hata","neden":"bulunamadi"}));
+        };
+        if let Some(iz) = j["izinler"].as_array() {
+            let var = |id: &str| iz.iter().any(|x| x.as_str() == Some(&format!("uygulama:{id}")));
+            if !deck::uygulama_idleri(&e).into_iter().all(var) {
+                return (403, json!({"hata":"izin"}));
+            }
+        }
+        if let deck::Eylem::Sayfa { sayfa } = e {
+            return (200, json!({"durum":"sayfa","sayfa":sayfa}));
+        }
+        self.kaydet(kim, &format!("deck {ad}{}", if uzun { " · uzun" } else { "" }));
+        if matches!(e, deck::Eylem::Coklu { .. }) && !self.kuru {
+            // beklemeler çekirdeği ve vekilin 2 sn'lik isteğini tutmasın
+            let kuru = self.kuru;
+            std::thread::spawn(move || yurut(&e, &d, kuru));
+            return (200, json!({"durum":"basladi"}));
+        }
+        (200, yurut(&e, &d, self.kuru))
+    }
+
+    /// Tek tuş yaz/sil: {sayfa, konum, tus: {...}|null}. Dosya bozuksa yazılmaz (üzerine yazıp kaybetmesin).
+    fn deck_tus(&mut self, kim: Option<&str>, j: &Value) -> (u16, Value) {
+        let (Some(s), Some(k)) = (j["sayfa"].as_u64(), j["konum"].as_u64()) else {
+            return (400, json!({"hata":"alan"}));
+        };
+        let tus: Option<deck::Tus> = match &j["tus"] {
+            Value::Null => None,
+            t => match serde_json::from_value(t.clone()) {
+                Ok(t) => Some(t),
+                Err(_) => return (400, json!({"hata":"gecersiz","neden":"sema"})),
+            },
+        };
+        let Some(mut d) = deck_oku() else {
+            return (500, json!({"hata":"deck"}));
+        };
+        if let Err(n) = d.tus_koy(s as usize, k as usize, tus) {
+            return (400, json!({"hata":"gecersiz","neden":n}));
+        }
+        if deck::yaz(&deck_yolu(), &d).is_err() {
+            return (500, json!({"hata":"yazilamadi"}));
+        }
+        self.kaydet(kim, &format!("deck düzenlendi {s}/{k}"));
+        (200, d.telefona())
     }
 
     fn kaydet(&self, kim: Option<&str>, ne: &str) {
@@ -341,6 +377,12 @@ impl Durum {
                     }),
                 )
             }
+            ("GET", "deck") => match deck_oku() {
+                Some(d) => (200, json!(d)),
+                None => (500, json!({"hata":"deck"})),
+            },
+            ("POST", "deck/bas") => self.deck_bas(kim, &j),
+            ("POST", "deck/tus") => self.deck_tus(kim, &j),
             ("GET", "eylemler") => (200, json!({"eylemler": self.eylem_listesi(true)})),
             ("POST", "eylemler") => match eylemleri_yaz(&j) {
                 Ok(n) => (200, json!({"durum":"tamam","sayi":n})),
@@ -484,69 +526,64 @@ fn kayit_yaz(satir: &str, kuru: bool) {
     }
 }
 
-// ---------- eylemler.txt ----------
+// ---------- deck.json (eylemler.txt'in yerine) ----------
 
-fn eylemleri_oku() -> Vec<Eylem> {
-    let s = std::fs::read_to_string(os::eylem_dosyasi()).unwrap_or_default();
-    s.lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .filter_map(|l| {
-            let p: Vec<&str> = l.split('|').map(str::trim).collect();
-            let g = |i: usize| p.get(i).copied().unwrap_or("").to_string();
-            if p.len() < 4 || p[0].is_empty() || p[0] == "conch" {
-                return None;
-            }
-            Some(Eylem {
-                id: g(0),
-                ad: g(1),
-                simge: g(2),
-                exe: g(3),
-                arg: g(4),
-                surec: g(5),
-                one: g(6) == "1",
-                // eski dosyalarda 8. sütun yok: Claude kartı önceki gibi telefonda Claude'u açar
-                telefon: match g(7) {
-                    t if t.is_empty() && p[0] == "claude" => "claude://".to_string(),
-                    t => t,
-                },
-            })
-        })
-        .collect()
+pub fn deck_yolu() -> PathBuf {
+    os::veri_dizini().join("deck.json")
+}
+
+/// Okunamazsa (yok/bozuk) None: yazan uçlar o zaman yazmaz, dosya ezilmez.
+fn deck_oku() -> Option<deck::Deck> {
+    deck::oku(&deck_yolu())
+}
+
+/// Uygulama kataloğu (eski eylemler.txt satırları).
+fn eylemleri_oku() -> Vec<deck::Uygulama> {
+    deck_oku().map(|d| d.uygulamalar).unwrap_or_default()
 }
 
 const GUC: [&str; 4] = ["kilitle", "uyku", "yeniden", "kapat"];
 
-/// {"eylemler":[{id,ad,simge,exe,arg,surec,one}]} → eylemler.txt. Hatalı öğenin sırasını döner.
+/// {"eylemler":[{id,ad,simge,exe,arg,surec,one,telefon}]} → deck.json kataloğu (Helm düzenleyicisi). Hatalı öğenin sırasını döner.
+/// Tuşlar kimlikle bağlı: silinen uygulamanın tuşu kalır, basınca "bulunamadi" der.
 fn eylemleri_yaz(j: &Value) -> Result<usize, usize> {
     let liste = j["eylemler"].as_array().ok_or(0usize)?;
-    let mut s = String::from("# id|ad|simge|exe|argüman|süreç adı|one|telefon\n");
-    let mut idler: Vec<&str> = Vec::new();
+    let mut yeni = Vec::new();
     for (i, e) in liste.iter().enumerate() {
-        let a = |k: &str| e[k].as_str().unwrap_or("").trim();
-        let alanlar = [a("id"), a("ad"), a("simge"), a("exe"), a("arg"), a("surec"), a("telefon")];
-        let bozuk = alanlar
-            .iter()
-            .any(|f| f.contains('|') || f.chars().any(char::is_control));
-        let id = alanlar[0];
+        let a = |k: &str| e[k].as_str().unwrap_or("").trim().to_string();
+        let u = deck::Uygulama {
+            id: a("id"),
+            ad: a("ad"),
+            simge: a("simge"),
+            exe: a("exe"),
+            arg: a("arg"),
+            surec: a("surec"),
+            one: e["one"].as_bool() == Some(true),
+            telefon: a("telefon"),
+        };
+        let alanlar = [&u.id, &u.ad, &u.simge, &u.exe, &u.arg, &u.surec, &u.telefon];
+        let bozuk = alanlar.iter().any(|f| f.contains('|') || f.chars().any(char::is_control));
         if bozuk
-            || id.is_empty()
-            || id.starts_with('#')
-            || alanlar[1].is_empty()
-            || alanlar[3].is_empty()
-            || GUC.contains(&id)
-            || id == "conch"
-            || idler.contains(&id)
+            || u.id.is_empty()
+            || u.id.starts_with('#')
+            || u.ad.is_empty()
+            || u.exe.is_empty()
+            || GUC.contains(&u.id.as_str())
+            || u.id == "conch"
+            || yeni.iter().any(|x: &deck::Uygulama| x.id == u.id)
         {
             return Err(i);
         }
-        idler.push(id);
-        s += &alanlar[..6].join("|");
-        s += if e["one"].as_bool() == Some(true) { "|1|" } else { "||" };
-        s += alanlar[6];
-        s += "\n";
+        yeni.push(u);
     }
-    std::fs::write(os::eylem_dosyasi(), s).map_err(|_| liste.len())?;
+    let yol = deck_yolu();
+    let mut d = match deck::oku(&yol) {
+        Some(d) => d,
+        None if !yol.exists() => deck::ice_aktar(Vec::new()),
+        None => return Err(liste.len()), // bozuk dosyanın üzerine yazma
+    };
+    d.katalog_guncelle(yeni);
+    deck::yaz(&yol, &d).map_err(|_| liste.len())?;
     Ok(liste.len())
 }
 
@@ -567,31 +604,104 @@ fn kuru_calistir(id: &str) -> Value {
            "var": PathBuf::from(&exe).exists(),"acik": os::bul(&ps, &e.surec).is_some()})
 }
 
-fn eylem_dosyasi_hazirla() {
-    let yol = os::eylem_dosyasi();
-    if yol.exists() {
-        return;
+/// Açıksa öne getir, değilse başlat.
+fn uygulama_ac(e: &deck::Uygulama, kuru: bool) -> Value {
+    let ps = os::pencereler();
+    if let Some(p) = os::bul(&ps, &e.surec) {
+        if !kuru {
+            os::one_getir(p.hwnd);
+        }
+        return json!({"durum":"zaten"});
     }
+    let exe = os::ortam_ac(&e.exe);
+    if !PathBuf::from(&exe).exists() {
+        return json!({"durum":"hata","neden":"bulunamadi"});
+    }
+    if kuru || os::baslat(&exe, &os::ortam_ac(&e.arg)) {
+        json!({"durum":"basladi"})
+    } else {
+        json!({"durum":"hata","neden":"baslatilamadi"})
+    }
+}
+
+/// Klavye dizisi: kuru kipte yalnız sayılır.
+fn girdi(g: &[deck::Girdi], kuru: bool) -> Value {
+    if kuru {
+        KURU_GIRDI.fetch_add(g.len(), std::sync::atomic::Ordering::SeqCst);
+        return json!({"durum":"basladi"});
+    }
+    if os::gonder(g) { json!({"durum":"basladi"}) } else { json!({"durum":"hata","neden":"girdi"}) }
+}
+
+/// Izgara eylemi (izin vekilde/deck_bas'ta denetlendi). Çoklu, adımları sırayla bekleyerek çalıştırır.
+fn yurut(e: &deck::Eylem, d: &deck::Deck, kuru: bool) -> Value {
+    use deck::Eylem as E;
+    match e {
+        E::Uygulama { id } => match d.uygulama(id) {
+            Some(u) => uygulama_ac(u, kuru),
+            None => json!({"durum":"hata","neden":"bulunamadi"}),
+        },
+        E::Ac { hedef } => {
+            if kuru || os::dosya_ac(hedef) { json!({"durum":"basladi"}) } else { json!({"durum":"hata","neden":"baslatilamadi"}) }
+        }
+        E::Tus { tuslar } => match deck::tus_dizisi(tuslar) {
+            Some(g) => girdi(&g, kuru),
+            None => json!({"durum":"hata","neden":"tuslar"}),
+        },
+        E::Metin { metin } => girdi(&deck::metin_dizisi(metin), kuru),
+        E::Medya { islem } => match deck::medya_tusu(islem) {
+            None => json!({"durum":"hata","neden":"islem"}),
+            Some(_) if kuru => {
+                KURU_GIRDI.fetch_add(2, std::sync::atomic::Ordering::SeqCst);
+                json!({"durum":"basladi"})
+            }
+            Some((ses, k)) => {
+                if ses { os::ses_tus(k) } else { os::medya_tus(k) };
+                json!({"durum":"basladi"})
+            }
+        },
+        E::Bekle { ms } => {
+            std::thread::sleep(Duration::from_millis((*ms).min(10_000)));
+            json!({"durum":"basladi"})
+        }
+        E::Coklu { adimlar } => {
+            let mut son = json!({"durum":"basladi"});
+            for a in adimlar {
+                son = yurut(a, d, kuru);
+            }
+            son
+        }
+        E::Sayfa { sayfa } => json!({"durum":"sayfa","sayfa":sayfa}),
+    }
+}
+
+/// eylemler.txt yoksa ilk kurulum adayları (bulunamayan satır # ile kapalı).
+fn varsayilan_txt() -> String {
     let adaylar = [
         r"claude|Claude|sparkle|C:\Windows\explorer.exe|shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude|Claude.exe|1",
         r"anydesk|AnyDesk|display.2|C:\Program Files (x86)\AnyDesk\AnyDesk.exe||AnyDesk.exe|",
     ];
-    let mut s = String::from(
-        "# id|ad|simge|exe|argüman|süreç adı|one|telefon\n\
-         # süreç adı .exe ile bitiyorsa süreç adına, bitmiyorsa tam pencere başlığına bakılır (açık mı / öne getir).\n\
-         # Güç (kilitle, uyku, yeniden, kapat) ve ses yerleşiktir. Bulunamayan satırlar # ile kapalıdır.\n",
-    );
+    let mut s = String::new();
     for a in adaylar {
         let exe = os::ortam_ac(a.split('|').nth(3).unwrap_or(""));
-        let var = PathBuf::from(&exe).exists()
-            && a.split('|').nth(4).is_none_or(|g| {
-                !g.ends_with(".py\"") || PathBuf::from(g.trim_matches('"')).exists()
-            });
-        s += if var { "" } else { "# " };
+        s += if PathBuf::from(&exe).exists() { "" } else { "# " };
         s += a;
         s += "\n";
     }
-    let _ = std::fs::write(yol, s);
+    s
+}
+
+/// İlk açılışta deck.json: eski eylemler.txt (varsa; dosyaya dokunulmaz) ya da varsayılan adaylar içe aktarılır.
+fn deck_hazirla() {
+    let yol = deck_yolu();
+    if yol.exists() {
+        return;
+    }
+    let txt = std::fs::read_to_string(os::eylem_dosyasi()).unwrap_or_else(|_| varsayilan_txt());
+    match deck::yaz(&yol, &deck::ice_aktar(deck::txt_coz(&txt))) {
+        Ok(()) => crate::kayit("kumanda: deck.json oluşturuldu"),
+        Err(e) => crate::kayit(&format!("kumanda: deck.json yazılamadı: {e}")),
+    }
 }
 
 // ---------- kodlama ----------
@@ -618,5 +728,31 @@ mod test {
             "ZuneMusic"
         );
         assert_eq!(crate::kumanda_os::uygulama_adi("Chrome"), "Chrome");
+    }
+}
+
+#[cfg(test)]
+mod deck_test {
+    use super::*;
+    use std::sync::atomic::Ordering;
+
+    /// Kuru kip: SendInput çağrılmaz, girdi sayısı sayaçta; çoklu adımları sırayla bekler.
+    #[test]
+    fn kuru_yurutme_sayaci() {
+        let d = deck::ice_aktar(Vec::new());
+        let e: deck::Eylem = serde_json::from_value(json!({"tur":"coklu","adimlar":[
+            {"tur":"tus","tuslar":"ctrl+shift+esc"},
+            {"tur":"bekle","ms":20},
+            {"tur":"metin","metin":"aş\n"},
+            {"tur":"medya","islem":"ses+"}
+        ]}))
+        .unwrap();
+        let once = KURU_GIRDI.load(Ordering::SeqCst);
+        let t = Instant::now();
+        assert_eq!(yurut(&e, &d, true), json!({"durum":"basladi"}));
+        assert!(t.elapsed() >= Duration::from_millis(20));
+        assert_eq!(KURU_GIRDI.load(Ordering::SeqCst) - once, 6 + 6 + 2);
+        assert_eq!(yurut(&deck::Eylem::Uygulama { id: "yok".into() }, &d, true)["neden"], "bulunamadi");
+        assert_eq!(yurut(&deck::Eylem::Sayfa { sayfa: 2 }, &d, true), json!({"durum":"sayfa","sayfa":2}));
     }
 }

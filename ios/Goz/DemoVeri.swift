@@ -135,6 +135,32 @@ extension Demo {
         }
     }
 
+    @MainActor static func deck() -> Deck {
+        let uyg: [DeckUygulama] = [
+            DeckUygulama(id: "claude", ad: "Claude", simge: "sparkle"),
+            DeckUygulama(id: "obs", ad: "OBS", simge: "record.circle"),
+        ]
+        let t: (String, String, DeckEylem, DeckEylem?) -> DeckTus = { ad, simge, kisa, uzun in
+            DeckTus(ad: ad, simge: simge, kisa: kisa, uzun: uzun)
+        }
+        var ilk: [DeckTus?] = [
+            t("Claude", "sparkle", DeckEylem(tur: "uygulama", id: "claude"), nil),
+            t("OBS", "record.circle", DeckEylem(tur: "uygulama", id: "obs"), DeckEylem(tur: "tus", tuslar: "ctrl+shift+r")),
+            t("Mikrofon", "mic.slash", DeckEylem(tur: "tus", tuslar: "ctrl+shift+m"), nil),
+            t("Oynat", "playpause", DeckEylem(tur: "medya", islem: "oynat"), DeckEylem(tur: "medya", islem: "ileri")),
+            t("Görev", "list.bullet.rectangle", DeckEylem(tur: "tus", tuslar: "ctrl+shift+esc"), nil),
+            t("Masaüstü", "display", DeckEylem(tur: "tus", tuslar: "win+d"), nil),
+            t("İmza", "text.cursor", DeckEylem(tur: "metin", metin: "Sevgiler"), nil),
+            t("Sabah", "sun.max", DeckEylem(tur: "coklu", adimlar: [DeckEylem(tur: "uygulama", id: "claude"), DeckEylem(tur: "bekle", ms: 500),
+                                                                      DeckEylem(tur: "medya", islem: "oynat")]), nil),
+        ]
+        ilk += [DeckTus?](repeating: nil, count: 3)
+        ilk.append(t("2", "chevron.right", DeckEylem(tur: "sayfa", sayfa: 1), nil))
+        var iki: [DeckTus?] = [t("1", "chevron.left", DeckEylem(tur: "sayfa", sayfa: 0), nil)]
+        iki += [DeckTus?](repeating: nil, count: 11)
+        return Deck(uygulamalar: uyg, sayfalar: [DeckSayfa(ad: nil, tuslar: ilk), DeckSayfa(ad: nil, tuslar: iki)])
+    }
+
     @MainActor static func kumanda() -> PcDurum {
         PcDurum(ad: "Bilgisayar", eylemler: [
             Eylem(id: "claude", ad: "Claude", simge: "sparkle", tur: "uygulama", acik: true, one: true),
