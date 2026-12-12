@@ -15,6 +15,7 @@ mod kumanda_os;
 mod pano_gecmis;
 mod sayfalar;
 mod sistem;
+mod yakinlik;
 mod smb_rehber;
 mod sunucu;
 mod tepsi_panel;
@@ -292,7 +293,7 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
             }
         }
     }
-    if let Some(r) = yol.strip_prefix("helm.").and_then(smb_rehber::kopru) {
+    if let Some(r) = yol.strip_prefix("helm.").and_then(|m| smb_rehber::kopru(m).or_else(|| yakinlik::kopru(m))) {
         return r;
     }
     let s = |i: usize| args[i].as_str().unwrap_or("").to_string();

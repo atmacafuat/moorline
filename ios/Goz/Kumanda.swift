@@ -40,7 +40,7 @@ struct KumandaEkrani: View {
                 }
                 await k.yenile()
             }
-            .toolbar { EkranKaresiDugmesi(k: k); AyarlarDugmesi() }
+            .toolbar { EkranKaresiDugmesi(k: k); CaldirDugmesi(k: k); AyarlarDugmesi() }
             .toolbar { PanoDugmesi(k: k) }   // PanoGecmisi.swift
             .ayarlarYolu()
         }

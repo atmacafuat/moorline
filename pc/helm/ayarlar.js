@@ -59,6 +59,8 @@
     setTimeout(() => m.textContent = t('ayar.kopyala_k'), 1400);
   };
   $('#a-smb-ayar').onclick = () => Helm.api('helm').smb_ayar()?.catch?.(console.error);
+  $('#a-kilit').onclick = () => Helm.api('helm').kilit_ayar()?.catch?.(console.error);
+  $('#a-caldir').onclick = () => Helm.api('helm').telefon_caldir()?.catch?.(console.error);
 
   // ---- Modüller ----
   const acikMod = () => MODLAR.filter(m => { const r = $(`.rd[data-s="${m}"]`); return r && !r.hidden; });

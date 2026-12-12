@@ -32,7 +32,7 @@ use crate::kabuk::VERI;
 const SIR_SN: f64 = 120.0;
 pub const YANLIS_EN_COK: u32 = 5;
 const PENCERE_SN: f64 = 30.0;
-const IZINLER: [&str; 9] = ["ses", "kilitle", "uyku", "guc", "pano", "conch", "ekran", "deck", "deck_duzen"];
+const IZINLER: [&str; 10] = ["ses", "kilitle", "uyku", "guc", "pano", "conch", "ekran", "deck", "deck_duzen", "caldir"];
 const EN_COK_BAGLANTI: usize = 64;
 
 fn simdi() -> f64 {
@@ -1115,6 +1115,9 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
         let mut izl: Vec<&String> = iz.iter().collect();
         izl.sort();
         return yanit(r.get_mut(), 200, &json!({"ad": ad(), "eylemler": l, "ses": ses, "izinler": izl}));
+    }
+    if (i.yontem.as_str(), yol) == ("POST", "/kumanda/caldir") {
+        return crate::yakinlik::http(r.get_mut(), c, &iz);
     }
     if (i.yontem.as_str(), yol) == ("GET", "/kumanda/ekran-karesi") {
         return crate::ekran_karesi::http(r.get_mut(), &i.hedef, c, &iz);

@@ -305,3 +305,7 @@
 "Uyandır" = "Wake";
 "Uyandırma paketi gönderildi" = "Wake packet sent";
 "Gönderilemedi" = "Could not send";
+"PC'yi çaldır" = "Ring PC";
+"PC çaldırılamadı" = "Couldn't ring PC";
+"Çaldır izni kapalı · PC › Cihazlar" = "Ring permission off · PC › Devices";
+"PC çalıyor" = "PC ringing";

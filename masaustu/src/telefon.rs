@@ -48,9 +48,13 @@ fn izinli(yon: &str, tur: &str) -> bool {
 static KUYRUK: Mutex<(u64, VecDeque<Value>)> = Mutex::new((1, VecDeque::new()));
 
 pub fn kuyruga(tur: &str, baslik: &str, metin: &str) {
-    if !izinli("pc_tel", tur) {
-        return;
+    if izinli("pc_tel", tur) {
+        zorla(tur, baslik, metin);
     }
+}
+
+/// Ayar süzgeci olmadan (kullanıcının PC düğmesi: telefonu çaldır).
+pub fn zorla(tur: &str, baslik: &str, metin: &str) {
     let mut k = KUYRUK.lock().unwrap();
     k.0 += 1;
     let o = json!({"id": k.0, "tur": tur, "baslik": kes(baslik, 60), "metin": kes(metin, 200), "zaman": crate::goz_is::simdi() as i64});
