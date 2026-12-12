@@ -40,6 +40,7 @@
   'cihaz.izin_guc': "Güç",
   'cihaz.izin_pano': "Pano",
   'cihaz.izin_ekran': "Ekran",
+  'cihaz.izin_dokunmatik': "Dokunmatik",
   'cihaz.simdi': "şimdi",
   'cihaz.dk': "{n} dk",
   'cihaz.sa': "{n} sa",

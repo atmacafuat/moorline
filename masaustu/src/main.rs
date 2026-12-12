@@ -4,6 +4,7 @@
 
 pub mod ai;
 mod duyuru;
+mod dokunmatik;
 mod ekran_karesi;
 mod ffmpeg;
 pub mod goz;
