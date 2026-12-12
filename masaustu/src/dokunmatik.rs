@@ -323,6 +323,16 @@ mod dene {
     #[test]
     fn rfc6455_kabul() {
         assert_eq!(kabul("dGhlIHNhbXBsZSBub25jZQ=="), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=");
+        let istek = |b: &[(&str, &str)]| crate::sunucu::Istek {
+            yontem: "GET".into(),
+            hedef: "/kumanda/dokunmatik".into(),
+            basliklar: b.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+        };
+        let tam = [("upgrade", "WebSocket"), ("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ=="), ("Sec-WebSocket-Version", "13")];
+        assert_eq!(el_sikis(&istek(&tam)).as_deref(), Some("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
+        assert!(el_sikis(&istek(&tam[1..])).is_none(), "Upgrade yok");
+        assert!(el_sikis(&istek(&[tam[0], tam[1], ("Sec-WebSocket-Version", "12")])).is_none());
+        assert!(el_sikis(&istek(&[tam[0], ("Sec-WebSocket-Key", " "), tam[2]])).is_none());
     }
 
     #[test]

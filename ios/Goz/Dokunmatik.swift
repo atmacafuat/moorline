@@ -134,11 +134,11 @@ final class DokunmatikKanal: ObservableObject {
         modlar = []
     }
 
-    // Değiştirici kilitlenir, sonraki tuşa eklenir. Tek başına kilitliyken yeniden dokunmak onu yalnız gönderir (Win = Başlat).
+    // Değiştirici kilitlenir, sonraki tuşa eklenir. Win tek başına kilitliyken yeniden dokunmak onu yalnız gönderir (Başlat).
     func mod(_ m: String) {
         if modlar.contains(m) {
             modlar.remove(m)
-            if modlar.isEmpty { gonder(["t": "tus", "ad": m]) }
+            if m == "win", modlar.isEmpty { gonder(["t": "tus", "ad": m]) }   // tek Alt menü çubuğunu açardı
         } else {
             modlar.insert(m)
         }
@@ -181,18 +181,20 @@ final class DokunmatikKanal: ObservableObject {
 struct DokunmatikDugmesi: ToolbarContent {
     @ObservedObject var k: Kumanda
     @State private var acik = false
+    @State private var adres: URL?   // açılıştaki adres: k.taban keşifte nil olursa ekran boş kalmasın
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Button {
-                acik = true
+                adres = k.taban
+                acik = adres != nil
             } label: {
                 Label("Dokunmatik", systemImage: "rectangle.and.hand.point.up.left")
             }
             .frame(minWidth: 44, minHeight: 44)
             .disabled(k.taban == nil || Demo.acik)
             .fullScreenCover(isPresented: $acik) {
-                if let t = k.taban { DokunmatikEkrani(taban: t, ad: k.durum?.ad) }
+                DokunmatikEkrani(taban: adres ?? URL(fileURLWithPath: "/"), ad: k.durum?.ad)
             }
         }
     }
@@ -250,10 +252,9 @@ struct DokunmatikEkrani: View {
 
     private var yuzey: some View {
         let sekil = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        let alan: some View = DokunmatikYuzey(k: k)
+        return DokunmatikYuzey(k: k)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(T.yuzey, in: sekil)
-        return alan
             .overlay { sekil.strokeBorder(T.cizgi, lineWidth: 1) }
             .overlay {
                 if k.hal == .izinYok {
@@ -267,17 +268,19 @@ struct DokunmatikEkrani: View {
             }
     }
 
-    private var yaziSatiri: some View {
-        let alan: some View = TextField("Yaz", text: $metin, axis: .vertical)
+    private var yaziAlani: some View {
+        TextField("Yaz", text: $metin, axis: .vertical)
             .lineLimit(1...4)
             .font(F.govde)
-            .submitLabel(.send)
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
             .frame(minHeight: 44)
             .background(T.yuzey2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        return HStack(spacing: 8) {
-            alan
+    }
+
+    private var yaziSatiri: some View {
+        HStack(spacing: 8) {
+            yaziAlani
             Button {
                 k.yaz(metin)
                 metin = ""
@@ -401,8 +404,8 @@ struct DokunmatikYuzey: UIViewRepresentable {
         v.accessibilityLabel = L("Dokunmatik yüzey")
         v.accessibilityTraits = .allowsDirectInteraction
         v.accessibilityCustomActions = [
-            UIAccessibilityCustomAction(name: L("Sol tık")) { [weak c] _ in MainActor.assumeIsolated { c?.sol() }; return true },
-            UIAccessibilityCustomAction(name: L("Sağ tık")) { [weak c] _ in MainActor.assumeIsolated { c?.sag() }; return true },
+            UIAccessibilityCustomAction(name: L("Sol tık"), target: c, selector: #selector(Koordinator.solErisim)),
+            UIAccessibilityCustomAction(name: L("Sağ tık"), target: c, selector: #selector(Koordinator.sagErisim)),
         ]
         return v
     }
@@ -438,5 +441,9 @@ struct DokunmatikYuzey: UIViewRepresentable {
             titresim.impactOccurred(intensity: 0.8)
             k.tik("sag")
         }
+
+        // VoiceOver özel eylemleri (seçici Bool döner)
+        @objc func solErisim() -> Bool { sol(); return true }
+        @objc func sagErisim() -> Bool { sag(); return true }
     }
 }
