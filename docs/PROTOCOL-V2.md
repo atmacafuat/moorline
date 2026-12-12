@@ -136,6 +136,7 @@ X-Imza:  hex( HMAC-SHA256( key, METHOD + "\n" + PATH + "\n" + X-Zaman + "\n" + X
 | `POST /kumanda/calistir` `{"id": "<action id>"}` | `{"durum":"basladi"}` · `{"durum":"zaten"}` · `{"durum":"bekliyor","sure":5}` (restart/shutdown after 5 s) · `{"durum":"hata","neden":"bulunamadi"\|"baslatilamadi"}` |
 | `POST /kumanda/vazgec` `{}` | cancels the pending restart/shutdown: `{"durum":"iptal","id":"kapat"}` or `{"durum":"hata","neden":"bekleyen yok"}` |
 | `POST /kumanda/ses` `{"islem": "+"\|"-"\|"sessiz"}` | `{"seviye": n\|null, "sessiz": bool}` |
+| `GET /kumanda/ag` | Wake-on-LAN info, any approved device, no permission: `{"mac":"<12 hex>","yayin":"<IPv4 broadcast>"}` or `{}`. Also returned as `ag` in the `POST /eslestir` reply. Phone stores it and, with the PC off, sends a magic packet (6x `FF` + MAC x16, 102 bytes) by UDP to port 9 (broadcast address and 255.255.255.255). |
 
 `eylemler` items: `{"id","ad","simge" (SF Symbol),"tur": "uygulama"|"guc","acik"?: bool,"one"?: true,"onay"?: true}`.
 **Only actions the device is permitted to run are listed.** `ses` is `null` without the `ses` permission.
