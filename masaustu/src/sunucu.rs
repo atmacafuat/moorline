@@ -484,7 +484,7 @@ fn eslestir(sir: &str, ad: &str, ip: &str) -> (u16, Value) {
     };
     crate::kayit(&format!("guven: eşleşme isteği {} {ip}", c["ad"].as_str().unwrap_or("")));
     haber(Some(json!({"id": c["id"], "ad": c["ad"], "ip": ip})));
-    (200, json!({"cihaz": c["id"], "jeton": jeton, "kumanda": b64().encode(anahtar), "ad": self::ad(), "durum": "bekliyor"}))
+    (200, json!({"cihaz": c["id"], "jeton": jeton, "kumanda": b64().encode(anahtar), "ad": self::ad(), "durum": "bekliyor", "ag": crate::uyandir::bilgi()}))
 }
 
 /// Bearer jetonun cihazı (onaysız da döner; onay denetimi çağıranda).
@@ -1077,6 +1077,9 @@ fn kumanda<S: Read + Write>(r: &mut BufReader<S>, i: &Istek, c: &Value, yol: &st
     let e = imza_dogrula(c, &i.yontem, yol, h("X-Zaman"), h("X-Nonce"), h("X-Imza"), &govde);
     if !e.is_empty() {
         return yanit(r.get_mut(), 401, &json!({"hata": e}));
+    }
+    if (i.yontem.as_str(), yol) == ("GET", "/kumanda/ag") {
+        return yanit(r.get_mut(), 200, &crate::uyandir::bilgi()); // WoL bilgisi (MAC, yayın): salt okuma, imzalı + onaylı her cihaza açık
     }
     if (i.yontem.as_str(), yol) == ("GET", "/kumanda/sistem") {
         return yanit(r.get_mut(), 200, &crate::sistem::oku()); // salt okuma: imzalı + onaylı her cihaza açık, izin gerekmez
