@@ -228,9 +228,8 @@ fn eylem_dogrula(e: &Eylem, d: &Deck, ic: bool) -> Result<(), &'static str> {
     match e {
         Eylem::Uygulama { id } => d.uygulama(id).map(|_| ()).ok_or("uygulama"),
         Eylem::Ac { hedef } => {
-            let h = hedef.to_ascii_lowercase();
             // dosya/exe yalnız PC'de (katalog ya da elle deck.json); protokol işleyicileri saldırı yüzeyi
-            let ok = (h.starts_with("https://") || h.starts_with("http://")) && temiz(hedef, 2000) && !hedef.contains(['"', ' ']);
+            let ok = crate::kabuk::dis_url_gecerli(hedef) && temiz(hedef, 2000);
             ok.then_some(()).ok_or("hedef")
         }
         Eylem::Tus { tuslar } => tus_dizisi(tuslar).map(|_| ()).ok_or("tuslar"),
@@ -239,8 +238,8 @@ fn eylem_dogrula(e: &Eylem, d: &Deck, ic: bool) -> Result<(), &'static str> {
         Eylem::Sayfa { sayfa } => (!ic && *sayfa < SAYFA_EN_COK).then_some(()).ok_or("sayfa"),
         Eylem::Bekle { ms } => (ic && *ms <= BEKLE_TOPLAM_MS).then_some(()).ok_or("bekle"),
         Eylem::Coklu { adimlar } => {
-            let toplam: u64 = adimlar.iter().map(|a| if let Eylem::Bekle { ms } = a { *ms } else { 0 }).sum();
-            if ic || adimlar.is_empty() || adimlar.len() > ADIM_EN_COK || toplam > BEKLE_TOPLAM_MS {
+            let toplam = adimlar.iter().try_fold(0u64, |t, a| if let Eylem::Bekle { ms } = a { t.checked_add(*ms) } else { Some(t) });
+            if ic || adimlar.is_empty() || adimlar.len() > ADIM_EN_COK || toplam.is_none_or(|t| t > BEKLE_TOPLAM_MS) {
                 return Err("coklu");
             }
             adimlar.iter().try_for_each(|a| eylem_dogrula(a, d, true))
@@ -440,6 +439,9 @@ mod test {
         assert!(ok(Eylem::Ac { hedef: "https://ornek.com/a?b=1".into() }));
         assert!(!ok(Eylem::Ac { hedef: r"C:\Windows\System32\cmd.exe".into() }), "telefondan exe yok");
         assert!(!ok(Eylem::Ac { hedef: "ms-settings:".into() }));
+        for h in ["https://a.com/\\x", "https://a.com/,/select", "https://a.com/<x>", "https://a.com/\"", "https://a b"] {
+            assert!(!ok(Eylem::Ac { hedef: h.into() }), "{h}");
+        }
         assert!(!ok(Eylem::Uygulama { id: "yok".into() }));
         assert!(!ok(Eylem::Tus { tuslar: "ctrl+q+w".into() }));
         assert!(!ok(Eylem::Medya { islem: "x".into() }));
@@ -448,6 +450,7 @@ mod test {
         let coklu = |a: Vec<Eylem>| Eylem::Coklu { adimlar: a };
         assert!(ok(coklu(vec![Eylem::Bekle { ms: 5000 }, Eylem::Medya { islem: "oynat".into() }])));
         assert!(!ok(coklu(vec![Eylem::Bekle { ms: 6000 }, Eylem::Bekle { ms: 6000 }])), "toplam bekleme sınırı");
+        assert!(!ok(coklu(vec![Eylem::Bekle { ms: u64::MAX }, Eylem::Bekle { ms: 1 }])), "taşma panik değil red");
         assert!(!ok(coklu(vec![Eylem::Sayfa { sayfa: 0 }])));
         assert!(!ok(coklu(vec![coklu(vec![Eylem::Metin { metin: "a".into() }])])), "iç içe yok");
         assert!(!ok(coklu(vec![Eylem::Metin { metin: "a".into() }; 11])));

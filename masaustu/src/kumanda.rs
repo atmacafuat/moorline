@@ -307,11 +307,8 @@ impl Durum {
         else {
             return (200, json!({"durum":"hata","neden":"bulunamadi"}));
         };
-        if let Some(iz) = j["izinler"].as_array() {
-            let var = |id: &str| iz.iter().any(|x| x.as_str() == Some(&format!("uygulama:{id}")));
-            if !deck::uygulama_idleri(&e).into_iter().all(var) {
-                return (403, json!({"hata":"izin"}));
-            }
+        if !eylem_izinli(&e, j) {
+            return (403, json!({"hata":"izin"}));
         }
         if let deck::Eylem::Sayfa { sayfa } = e {
             return (200, json!({"durum":"sayfa","sayfa":sayfa}));
@@ -338,6 +335,12 @@ impl Durum {
                 Err(_) => return (400, json!({"hata":"gecersiz","neden":"sema"})),
             },
         };
+        // vekilden gelen izinler: katalog doğrulamasından önce bakılır, yoksa 403/400 farkı gizli kimlikleri ele verir
+        if let Some(t) = &tus
+            && !(eylem_izinli(&t.kisa, j) && t.uzun.as_ref().is_none_or(|u| eylem_izinli(u, j)))
+        {
+            return (403, json!({"hata":"izin"}));
+        }
         let Some(mut d) = deck_oku() else {
             return (500, json!({"hata":"deck"}));
         };
@@ -633,6 +636,12 @@ fn girdi(g: &[deck::Girdi], kuru: bool) -> Value {
     if os::gonder(g) { json!({"durum":"basladi"}) } else { json!({"durum":"hata","neden":"girdi"}) }
 }
 
+/// `j["izinler"]` vekilden gelir (telefonun izinleri); yoksa istek PC'dendir, serbest.
+fn eylem_izinli(e: &deck::Eylem, j: &Value) -> bool {
+    let Some(iz) = j["izinler"].as_array() else { return true };
+    deck::uygulama_idleri(e).into_iter().all(|id| iz.iter().any(|x| x.as_str() == Some(&format!("uygulama:{id}"))))
+}
+
 /// Izgara eylemi (izin vekilde/deck_bas'ta denetlendi). Çoklu, adımları sırayla bekleyerek çalıştırır.
 fn yurut(e: &deck::Eylem, d: &deck::Deck, kuru: bool) -> Value {
     use deck::Eylem as E;
@@ -754,5 +763,15 @@ mod deck_test {
         assert_eq!(KURU_GIRDI.load(Ordering::SeqCst) - once, 6 + 6 + 2);
         assert_eq!(yurut(&deck::Eylem::Uygulama { id: "yok".into() }, &d, true)["neden"], "bulunamadi");
         assert_eq!(yurut(&deck::Eylem::Sayfa { sayfa: 2 }, &d, true), json!({"durum":"sayfa","sayfa":2}));
+    }
+
+    #[test]
+    fn tus_yazma_izni_kataloga_bakmadan() {
+        let e = |id: &str| deck::Eylem::Coklu { adimlar: vec![deck::Eylem::Uygulama { id: id.into() }] };
+        let j = json!({"izinler":["deck","deck_duzen","uygulama:obs"]});
+        assert!(eylem_izinli(&e("obs"), &j));
+        // katalogda olsun olmasın izinsiz kimlik aynı yanıtı alır: tarama yok
+        assert!(!eylem_izinli(&e("gizli"), &j) && !eylem_izinli(&e("hic-yok"), &j));
+        assert!(eylem_izinli(&e("gizli"), &json!({})), "PC'den gelen istek serbest");
     }
 }
