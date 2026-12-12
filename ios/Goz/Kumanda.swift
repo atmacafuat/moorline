@@ -41,6 +41,7 @@ struct KumandaEkrani: View {
                 await k.yenile()
             }
             .toolbar { EkranKaresiDugmesi(k: k); AyarlarDugmesi() }
+            .toolbar { PanoDugmesi(k: k) }   // PanoGecmisi.swift
             .ayarlarYolu()
         }
         .modifier(DikeyYenile())

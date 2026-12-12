@@ -76,18 +76,7 @@ pub fn pil(cid: &str) -> Value {
 
 #[link(name = "user32")]
 unsafe extern "system" {
-    fn OpenClipboard(h: isize) -> i32;
-    fn CloseClipboard() -> i32;
-    fn GetClipboardData(t: u32) -> isize;
-    fn IsClipboardFormatAvailable(t: u32) -> i32;
-    fn RegisterClipboardFormatW(ad: *const u16) -> u32;
     fn GetClipboardSequenceNumber() -> u32;
-}
-#[link(name = "kernel32")]
-unsafe extern "system" {
-    fn GlobalLock(h: isize) -> *mut std::ffi::c_void;
-    fn GlobalUnlock(h: isize) -> i32;
-    fn GlobalSize(h: isize) -> usize;
 }
 
 enum Icerik {
@@ -117,38 +106,10 @@ fn oku() -> Icerik {
         let s = SAHTE.lock().unwrap();
         return if s.2 { Icerik::Gizli } else { s.1.clone().map_or(Icerik::Yok, Icerik::Metin) };
     }
-    let bicim = |ad: &str| unsafe { RegisterClipboardFormatW(ad.encode_utf16().chain([0]).collect::<Vec<_>>().as_ptr()) };
-    unsafe {
-        if OpenClipboard(0) == 0 {
-            return Icerik::Acilamadi; // sırayı tüketme, sonraki istekte yeniden oku
-        }
-        let (dis, gecmis) = (bicim("ExcludeClipboardContentFromMonitorProcessing"), bicim("CanIncludeInClipboardHistory"));
-        let gecmis_yok = IsClipboardFormatAvailable(gecmis) != 0 && {
-            let h = GetClipboardData(gecmis);
-            let p = if h == 0 { std::ptr::null_mut() } else { GlobalLock(h) };
-            let sifir = !p.is_null() && GlobalSize(h) >= 4 && std::ptr::read_unaligned(p.cast::<u32>()) == 0;
-            if !p.is_null() {
-                GlobalUnlock(h);
-            }
-            sifir
-        };
-        let r = if IsClipboardFormatAvailable(dis) != 0 || gecmis_yok {
-            Icerik::Gizli
-        } else {
-            let h = GetClipboardData(13); // CF_UNICODETEXT
-            let p = if h == 0 { std::ptr::null_mut() } else { GlobalLock(h) };
-            if p.is_null() {
-                Icerik::Yok
-            } else {
-                let b = std::slice::from_raw_parts(p.cast::<u16>(), GlobalSize(h) / 2);
-                let n = b.iter().position(|x| *x == 0).unwrap_or(b.len());
-                let t = String::from_utf16_lossy(&b[..n]);
-                GlobalUnlock(h);
-                Icerik::Metin(t)
-            }
-        };
-        CloseClipboard();
-        r
+    match crate::pano_gecmis::ham_oku() {
+        None => Icerik::Acilamadi, // sırayı tüketme, sonraki istekte yeniden oku
+        Some(h) if crate::pano_gecmis::gizli(&h) => Icerik::Gizli,
+        Some(h) => h.metin.map_or(Icerik::Yok, Icerik::Metin),
     }
 }
 
@@ -196,7 +157,9 @@ fn pano_yanit(surum: u64, metin: &Option<String>, kaynak: &str, cid: &str) -> Va
 
 fn pano_ver(cid: &str, m: &str) -> Option<u64> {
     let mut p = PANO.lock().unwrap();
+    crate::pano_gecmis::telefondan(Some(m)); // telefonun metni PC geçmişine girmez
     if !yaz(m) {
+        crate::pano_gecmis::telefondan(None); // yazılamadı: işaret kalırsa kullanıcının aynı kopyası atlanırdı
         return None;
     }
     p.0 = Some(sira());
@@ -242,7 +205,8 @@ pub(crate) fn http<S: Read + Write>(r: &mut BufReader<S>, i: &crate::sunucu::Ist
     let g = || serde_json::from_slice::<Value>(&b).ok().filter(Value::is_object);
     let bos = json!({});
     match (i.yontem.as_str(), yol) {
-        (_, "/telefon/pano") if !iz("pano") => yanit(r, 403, json!({"hata": "izin"})),
+        (_, "/telefon/pano" | "/telefon/pano/gecmis") if !iz("pano") => yanit(r, 403, json!({"hata": "izin"})),
+        ("GET", "/telefon/pano/gecmis") => yanit(r, 200, crate::pano_gecmis::liste()),
         ("GET", "/telefon/pano") => yanit(r, 200, pano_al(cid)),
         ("POST", "/telefon/pano") => match g().and_then(|g| g["metin"].as_str().map(String::from)) {
             None => yanit(r, 400, json!({"hata": "govde"})),

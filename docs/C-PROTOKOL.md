@@ -48,6 +48,16 @@ GET /telefon/pano
   `ExcludeClipboardContentFromMonitorProcessing` / `CanIncludeInClipboardHistory = 0` biçimini taşıyan içeriği
   **saymamalı** (surum artmaz, metin verilmez).
 
+### 1.3 PC pano geçmişi
+```
+GET /telefon/pano/gecmis
+```
+- `200 {"ogeler": [{"id": <int>, "metin": "<metin>", "zaman": <unix sn>}]}` — en yeni başta, en çok 20.
+- PC `AddClipboardFormatListener` ile dinler; liste yalnız bellekte, diske yazılmaz, PC kapanınca gider.
+- Parola yöneticisi biçimleri (1.2) ve telefonun `POST /telefon/pano` ile yazdığı metin listeye girmez.
+  Aynı metin yeniden kopyalanırsa başa geçer. Boş/256 KB üstü metin girmez.
+- İzin 1. bölümdeki `pano` izni; kapalıysa `403 {"hata":"izin"}`. Telefon dokunulan öğeyi kendi panosuna yazar.
+
 ## 2. Pil / şarj
 
 ```
