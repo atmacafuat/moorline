@@ -1,4 +1,4 @@
-/* Ayarlar sayfası: Cihazlar · Modüller · Bildirimler (sol) — Sen · Veri ve yedek · Hakkında (sağ). Dar pencerede tek sütun, Cihazlar en üstte.
+/* Ayarlar sayfası (tasarım v3): tek sütun; Cihazlar · Modüller · Dosyalar'da aç · Yakınlık · Bildirimler · Sen · Veri ve yedek · Hakkında.
    Her satır: simge + kısa ad + durum. Sen/Veri satırlarını goz.js bağlar (kisiCiz, durumCiz); bu dosya Cihazlar durumu, Modüller, Bildirimler, Hakkında.
    Göz yoklaması yok: sayfa görünür olunca goz.durum/canli, helm.ayarlar, modül durumları bir kez; görünürken yalnız Kumanda durumu 2 sn'de bir.
    Telefon durumu kabuktaki 'helm-telefon' olayından.
@@ -16,7 +16,7 @@
 
   // ---- Bildirimler: telefon → PC açık (tür tür), PC → telefon varsayılan kapalı ----
   const YON = {
-    tel_pc: { ad: t('ayar.y_tel_pc'), ik: 'phone', acik: true, tur: [['inceleme', 'goz', t('ayar.t_inceleme')], ['pil', '#pil', t('ayar.t_pil')], ['conch', 'ses', 'Conch'], ['dosya', 'wake', t('ayar.t_dosya')], ['pano', '#pano', t('ayar.t_pano')]] },
+    tel_pc: { ad: t('ayar.y_tel_pc'), ik: 'phone', acik: true, tur: [['inceleme', 'goz', t('ayar.t_inceleme')], ['pil', '#pil', t('ayar.t_pil')], ['conch', 'ses', t('ayar.t_ses')], ['dosya', 'wake', t('ayar.t_dosya')], ['pano', '#pano', t('ayar.t_pano')]] },
     pc_tel: { ad: t('ayar.y_pc_tel'), ik: 'pc', acik: false, tur: [['inceleme', 'goz', t('ayar.t_inceleme')], ['dosya', 'wake', t('ayar.t_dosya')]] },
   };
   function bilOku(s = {}) {
@@ -36,7 +36,7 @@
     $('#a-bil').innerHTML = Object.entries(YON).map(([y, yo]) => {
       const b = BIL[y], n = yo.tur.filter(([k]) => b.tur[k]).length;
       return `<div class="grup a-yon${b.acik ? '' : ' kapali'}" data-yon="${y}">
-        <div class="satir"><span class="ikon">${ic(yo.ik)}</span><div class="metin"><div class="m1">${yo.ad}</div><div class="m2 mono">${b.acik ? `${n}/${yo.tur.length}` : t('ayar.d_kapali')}</div></div>${sw(b.acik, `data-y="${y}" aria-label="${yo.ad}"`)}</div>
+        <div class="satir"><span class="ikon">${ic(yo.ik)}</span><div class="metin"><div class="m1">${yo.ad}</div><div class="m2">${b.acik ? `${n}/${yo.tur.length}` : t('ayar.d_kapali')}</div></div>${sw(b.acik, `data-y="${y}" aria-label="${yo.ad}"`)}</div>
         ${yo.tur.map(([k, i, a]) => `<div class="satir a-tur"${b.acik ? '' : ' hidden'}><span class="ikon">${simge(i)}</span><div class="metin"><div class="m1">${a}</div></div>${sw(b.tur[k], `data-y="${y}" data-t="${k}" aria-label="${yo.ad} · ${a}"`)}</div>`).join('')}
       </div>`;
     }).join('');
@@ -65,7 +65,7 @@
   // ---- Modüller ----
   const acikMod = () => MODLAR.filter(m => { const r = $(`.rd[data-s="${m}"]`); return r && !r.hidden; });
   function modKur() {
-    $('#a-mod').innerHTML = acikMod().map(m => `<button class="satir a-m" data-m="${m}"><span class="ikon">${Helm.sim(m)}</span><div class="metin"><div class="m1">${AD[m]}</div><div class="m2 mono" data-d></div></div><i class="dur"></i>${ic('sag')}</button>`).join('');
+    $('#a-mod').innerHTML = acikMod().map(m => `<button class="satir a-m" data-m="${m}"><span class="ikon">${Helm.sim(m)}</span><div class="metin"><div class="m1">${AD[m]}</div><div class="m2" data-d></div></div><i class="dur"></i>${ic('sag')}</button>`).join('');
     $('#a-mods').hidden = !acikMod().length;
     modCiz();
   }
@@ -86,7 +86,11 @@
     $('#a-tel').textContent = tl.d === 'yok' ? t('ayar.telefonu_bagla') : tl.d === 'bekliyor' ? t('ayar.onay_bekliyor') : (tl.t || 'iPhone').split('·')[0].trim();
     r.querySelector('.dur').dataset.d = tl.d === 'bagli' ? 'var' : tl.d === 'bekliyor' ? 'nabiz' : tl.d === 'uzak' ? 'bekle' : '';
     r.querySelector('.ikon').innerHTML = ic(tl.d === 'yok' ? 'arti' : 'phone');
+    $('#a-ekle').hidden = tl.d === 'yok';
   }
+  // "Telefon ekle · QR göster": eşleşme ekranı (cihaz.js); telefon yokken üstteki satır zaten "Telefonu bağla"
+  $('#a-cih .grup').insertAdjacentHTML('beforeend', `<button class="satir" id="a-ekle" hidden><span class="ikon">${ic('arti')}</span><div class="metin"><div class="m1">${t('ayar.telefon_ekle')}</div></div><span class="a-lb">${t('ayar.qr_goster')}</span></button>`);
+  $('#a-ekle').onclick = () => Helm.eslesAc?.();
   document.addEventListener('helm-telefon', e => { if (Helm.gorunur('ayarlar')) telefon(e.detail); });
 
   async function kumanda() {
@@ -125,7 +129,7 @@
       $('#a-ver').textContent = a.surum || '';
       const b = a.bagimlilik || [];
       $('#a-bag').hidden = !b.length;
-      $('#a-bagl').innerHTML = b.map(x => `<span class="gk${x.var ? '' : ' yok'}" title="${esc(x.kim)}"><span class="tk-y">${ic(x.var ? 'check' : 'x')}</span>${esc(x.ad)}<span class="mono">${esc(x.kim)}</span></span>`).join('');
+      $('#a-bagl').innerHTML = b.map(x => `<span class="gk${x.var ? '' : ' yok'}" title="${esc(x.kim)}"><span class="tk-y">${ic(x.var ? 'check' : 'x')}</span>${esc(x.ad)}<span class="gk-k">${esc(x.kim)}</span></span>`).join('');
     } catch (e) { console.error(e); }
   }
 

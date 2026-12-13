@@ -20,7 +20,9 @@ const I = {
   pil: '<rect x="2.5" y="7" width="17" height="10" rx="2.5"/><path d="M21.5 10.5v3"/>',
   sarj: '<rect x="2.5" y="7" width="17" height="10" rx="2.5"/><path d="M21.5 10.5v3M11.5 8.5l-2.5 3.8h3.5l-2.5 3.7"/>',
 };
-const boyut = b => (b = +b || 0) < 1e3 ? `${b} B` : b < 1e6 ? `${(b / 1e3).toFixed(0)} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
+const sayi = (x, k) => x.toLocaleString(EN ? 'en-US' : 'tr-TR', { minimumFractionDigits: k, maximumFractionDigits: k });
+const boyut = b => (b = +b || 0) < 1e3 ? `${b} B` : b < 1e6 ? `${sayi(b / 1e3, 0)} KB` : b < 1e9 ? `${sayi(b / 1e6, 1)} MB` : `${sayi(b / 1e9, 2)} GB`;
+const yuz = n => EN ? `${n}%` : `%${n}`;
 const once = s => (s = Math.max(0, s | 0)) < 60 ? (EN ? 'now' : 'şimdi') : s < 3600 ? `${(s / 60) | 0} ${EN ? 'min' : 'dk'}` : s < 86400 ? `${(s / 3600) | 0} ${EN ? 'h' : 'sa'}` : `${(s / 86400) | 0} ${EN ? 'd' : 'g'}`;
 
 for (const k of ['gonder', 'ekran', 'kilitle']) { $(k).querySelector('span').textContent = L[k]; $(k).setAttribute('aria-label', L[k]); }
@@ -30,7 +32,7 @@ const api = () => window.pywebview?.api;
 const ciz = d => {
   $('pk').classList.toggle('cevrim', !!d.cevrim);
   $('ad').textContent = d.var ? d.ad : L.yok;
-  const pil = d.pil == null ? '' : `<span class="pil" aria-label="${L.pil} ${+d.pil}%">${sv(d.sarj ? I.sarj : I.pil)}${+d.pil}%</span>`;
+  const pil = d.pil == null ? '' : `<span class="pil" aria-label="${L.pil} ${yuz(+d.pil)}">${sv(d.sarj ? I.sarj : I.pil)}${yuz(+d.pil)}</span>`;
   $('alt').innerHTML = d.var ? `<span>${d.cevrim ? L.cevrim : L.degil}</span>${pil ? '·' + pil : ''}` : '';
   const s = d.son;
   const hal = !s ? '' : s.durum === 'hata' ? 'hata' : /^(tamam|gitti)$/.test(s.durum) ? 'tamam' : 'bekliyor';

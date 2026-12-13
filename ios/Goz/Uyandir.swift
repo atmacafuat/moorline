@@ -132,29 +132,30 @@ struct UyandirSatiri: View {
 
     private var daire: some View {
         ZStack {
-            Circle().fill(T.yuzey)
-            Circle().strokeBorder(T.cizgi, lineWidth: 1)
+            Circle().fill(durum == .tamam ? T.yesil : T.dolgu)
             if durum == .gidiyor {
                 Halka()
             } else {
-                Image(systemName: simge).font(.system(size: 22)).foregroundStyle(durum == .olmadi ? T.kirmizi : T.murekkep)
+                Image(systemName: simge).font(.system(size: 22))
+                    .foregroundStyle(durum == .olmadi ? T.tehlike : (durum == .tamam ? Color.white : T.murekkep))
             }
         }
-        .frame(width: 64, height: 64)
+        .frame(width: 60, height: 60)
     }
 
     private var govde: some View {
         VStack(spacing: 8) {
             daire
-            Text("Uyandır").font(F.geist(11.5, .regular, .caption)).foregroundStyle(T.gumus).lineLimit(1).minimumScaleFactor(0.8)
+            Text("Uyandır").font(F.minik).foregroundStyle(T.gumus).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .frame(width: 76)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
 
     private func satir(_ mac: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Etiket(metin: "Güç").padding(.horizontal, 4).padding(.top, 18).padding(.bottom, 8)
+            Etiket(metin: "Güç").padding(.top, 26).padding(.bottom, 10)
             Button {
                 vurus += 1
                 gonder(mac)

@@ -1,10 +1,9 @@
-/* Conch sayfası (telefon sesi PC'de). Arka uç: masaustu/src/sayfalar.rs → Helm.api('ses').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
-   Üst sıra: kabuk sahnesi (koyu kart: kabuk + halkalar + dalga + durum çipi) ve iki büyük yol kartı (Bluetooth / Yayın).
-   Alt sıra: Ses kutusu (sessiz, seviye, denge, kısayollar; çakışınca boştaki birleşim önerisi) + yola göre Bluetooth
-   (şimdi çalan + oynat/geç/geri, medya tuşları ve kendiliğinden bağlan anahtarları, cihazlar) ya da yayın tamponu.
-   Hareket (data-an): bagliyor → kabuktan dışa halka; bagli → kırmızı öz; akiyor → dalga (yalnız yayın paketleri artarken,
+/* Ses sayfası (eski adı Conch; telefon sesi PC'de). Arka uç: masaustu/src/sayfalar.rs → Helm.api('ses').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
+   Düzen (tasarım v3): solda kabuk kartı (kabuk + halkalar + dalga + durum çipi) ve Bluetooth'ta şimdi çalan + cihazlar;
+   sağda iki yol kartı (Yayın / Bluetooth) ve Seviye kartı (seviye, denge, yayın tamponu + ölçüm, kısayollar).
+   Hareket (data-an): bagliyor → kabuktan dışa halka; bagli → öz yanar; akiyor → dalga (yalnız yayın paketleri artarken,
    genlik paket hızı × tampon doluluğu × çıkış seviyesi; veri yoksa düz çizgi, rAF durur); kopuk → halka bir kez toplanır.
-   Görünmezken çağrı ve kare yok; görünürken Conch açıksa saniyede 1 yoklama. */
+   Görünmezken çağrı ve kare yok; görünürken Ses açıksa saniyede 1 yoklama. */
 (() => {
   const AD = 'ses';
   const AZ = matchMedia('(prefers-reduced-motion: reduce)');
@@ -45,46 +44,47 @@
 
   function kur(k) {
     kok = k; $ = s => kok.querySelector(s); $$ = s => [...kok.querySelectorAll(s)];
-    kok.querySelector('.sarac').innerHTML = `<button class="hapd yuv buyuk cn-guc" aria-label="Conch">${I.guc}</button>`;
+    kok.querySelector('.sarac').innerHTML = `<button class="hapd buyuk cn-guc" aria-pressed="false"></button>`;
     kok.querySelector('.govde').innerHTML = `<div class="cn" data-yol="kapali" data-an="kapali">
-      <section class="kutu kahraman cn-sahne" data-g>
-        <span class="cn-rozet" aria-hidden="true"><span data-r="bt">${I.bt}</span><span data-r="yayin">${I.yayin}</span></span>
-        ${SAHNE}
-        <canvas class="cn-dalga" aria-hidden="true"></canvas>
-        <span class="cip" data-d="kapali" role="status"><i></i><span class="ct"></span></span>
-      </section>
-      <div class="cn-yollar" role="radiogroup" aria-label="${t('ses.yol')}">
-        <i class="cn-sec"></i>
-        <button class="cn-yol" data-v="bt" role="radio">${I.bt}<b class="serif">Bluetooth</b><small class="mono" data-alt="bt"></small></button>
-        <button class="cn-yol" data-v="yayin" role="radio">${I.yayin}<b class="serif">${t('ses.yayin')}</b><small class="mono" data-alt="yayin"></small></button>
+      <div class="cn-sut">
+        <section class="kutu cn-sahne" data-g>
+          ${SAHNE}
+          <canvas class="cn-dalga" aria-hidden="true"></canvas>
+          <span class="cip" data-d="kapali" role="status"><i></i><span class="ct"></span></span>
+        </section>
+        <section class="kutu cn-bt" data-g>
+          <div class="cn-calan" hidden><span class="kapak">${I.nota}<img alt=""></span><span class="metin"><span class="m1"></span><span class="m2"></span></span>
+            <span class="dug"><button class="yd" data-m="geri" aria-label="${t('ses.onceki')}" title="${t('ses.onceki')}">${I.geri}</button><button class="yd ana" data-m="oynat" aria-label="${t('ses.oynat_durdur')}" title="${t('ses.oynat_durdur')}">${I.oynat}</button><button class="yd" data-m="gec" aria-label="${t('ses.sonraki')}" title="${t('ses.sonraki')}">${I.gec}</button></span></div>
+          <div class="grup liste"></div>
+          <div class="cn-anh"><span class="anahtar" title="${t('ses.medya_tuslari')}">${I.medyatus}<button class="anh" role="switch" data-sw="medya_tus" aria-label="${t('ses.medya_tuslari')}"></button></span>
+            <span class="anahtar" title="${t('ses.oto_baglan')}">${I.oto}<button class="anh" role="switch" data-sw="oto" aria-label="${t('ses.oto_baglan')}"></button></span></div>
+        </section>
       </div>
-      <section class="kutu cn-ses" data-g>
-        <div class="sat"><button class="hapd yuv sus" aria-label="${t('ses.sessiz')}" title="${t('ses.sessiz')}">${I.ses}</button>
-          <input class="sv" type="range" min="0" max="100" step="1" aria-label="${t('ses.seviye')}"><span class="mono svd"></span></div>
-        <div class="sat"><b class="lr">L</b><input class="dg" type="range" min="-100" max="100" step="5" aria-label="${t('ses.denge')}"><b class="lr">R</b><span class="mono dgd"></span></div>
-        <div class="sat kis"><span class="ikon" title="${t('ses.kisayollar')}">${I.klavye}</span><span class="tuslar"><span class="mod"></span><i class="ara"></i><kbd data-k="sessiz">M</kbd><kbd data-k="artir">↑</kbd><kbd data-k="azalt">↓</kbd>
-          <button class="oneri" hidden></button></span>
-          <button class="anh" role="switch" data-sw="kisayol" aria-label="${t('ses.kisayollar')}" title="${t('ses.kisayollar')}"></button></div>
-      </section>
-      <section class="kutu cn-bt" data-g>
-        <div class="kb">${I.tel}<span class="sagda"><span class="anahtar" title="${t('ses.medya_tuslari')}">${I.medyatus}<button class="anh" role="switch" data-sw="medya_tus" aria-label="${t('ses.medya_tuslari')}"></button></span>
-          <span class="anahtar" title="${t('ses.oto_baglan')}">${I.oto}<button class="anh" role="switch" data-sw="oto" aria-label="${t('ses.oto_baglan')}"></button></span></span></div>
-        <div class="cn-calan" hidden><span class="kapak">${I.nota}<img alt=""></span><span class="metin"><span class="m1"></span><span class="m2"></span></span>
-          <span class="dug"><button class="hapd yuv" data-m="geri" aria-label="${t('ses.onceki')}" title="${t('ses.onceki')}">${I.geri}</button><button class="hapd yuv buyuk" data-m="oynat" aria-label="${t('ses.oynat_durdur')}" title="${t('ses.oynat_durdur')}">${I.oynat}</button><button class="hapd yuv" data-m="gec" aria-label="${t('ses.sonraki')}" title="${t('ses.sonraki')}">${I.gec}</button></span></div>
-        <div class="grup liste"></div>
-      </section>
-      <section class="kutu cn-yayin" data-g>
-        <div class="kb">${I.yayin}<span class="mono o-l"></span><span class="sagda"><span class="seg kucuk" data-a="tampon"><button data-v="20">20</button><button data-v="40">40</button><button data-v="80">80</button></span><span class="mono">ms</span></span></div>
-        <div class="cn-tampon" aria-hidden="true"><i class="dol"></i><i class="hdf"></i></div>
-        <div class="olcu mono"><span><small>${t('ses.tampon')}</small><b class="o-t">–</b></span><span><small>${t('ses.gecikme')}</small><b class="o-g">–</b></span><span><small>${t('ses.dusen')}</small><b class="o-d">–</b></span><span><small>${t('ses.bosalma')}</small><b class="o-b">–</b></span></div>
-      </section>
+      <div class="cn-sut">
+        <div class="cn-yollar" role="radiogroup" aria-label="${t('ses.yol')}">
+          <button class="cn-yol" data-v="yayin" role="radio">${I.yayin}<b>${t('ses.yayin')}</b><small data-alt="yayin"></small></button>
+          <button class="cn-yol" data-v="bt" role="radio">${I.bt}<b>Bluetooth</b><small data-alt="bt"></small></button>
+        </div>
+        <section class="kutu cn-ses" data-g>
+          <div class="cn-val"><span>${t('ses.seviye')}</span><b class="svd"></b></div>
+          <div class="cn-sv"><i class="dol"></i><input class="sv" type="range" min="0" max="100" step="1" aria-label="${t('ses.seviye')}"><button class="sus" aria-label="${t('ses.sessiz')}" title="${t('ses.sessiz')}">${I.ses}</button></div>
+          <div class="sat dgs"><b class="lr">L</b><input class="dg" type="range" min="-100" max="100" step="5" aria-label="${t('ses.denge')}" title="${t('ses.denge')}"><b class="lr">R</b><span class="dgd"></span></div>
+          <div class="cn-yayin">
+            <div class="sat"><span class="cn-et">${t('ses.tampon')}</span><span class="seg kucuk" data-a="tampon"><button data-v="20">20 ms</button><button data-v="40">40 ms</button><button data-v="80">80 ms</button></span></div>
+            <div class="olcu"><span>${t('ses.tampon')} <b class="o-t">–</b></span><span>${t('ses.gecikme')} <b class="o-g">–</b></span><span>${t('ses.dusen')} <b class="o-d">–</b></span><span>${t('ses.bosalma')} <b class="o-b">–</b></span></div>
+          </div>
+          <div class="sat kis"><span class="ikon" title="${t('ses.kisayollar')}">${I.klavye}</span><span class="tuslar"><span class="mod"></span><i class="ara"></i><kbd data-k="sessiz">M</kbd><kbd data-k="artir">↑</kbd><kbd data-k="azalt">↓</kbd>
+            <button class="oneri" hidden></button></span>
+            <button class="anh" role="switch" data-sw="kisayol" aria-label="${t('ses.kisayollar')}" title="${t('ses.kisayollar')}"></button></div>
+        </section>
+      </div>
     </div>`;
     $('.cn-guc').onclick = () => { const y = d?.ayar?.yol; gonder(() => api().yol(y && y !== 'kapali' ? 'kapali' : sakla('conch-son') || 'yayin')); };
     $$('.cn-yol').forEach(b => b.onclick = () => { if (d?.ayar?.yol !== b.dataset.v) gonder(() => api().yol(b.dataset.v)); });
     Helm.seg($('[data-a=tampon]'), v => gonder(() => api().ayar({ tampon: +v })));
     $('.sus').onclick = () => gonder(() => api().ayar({ sessiz: !d?.ayar?.sessiz }));
     const sv = $('.sv'), dg = $('.dg');
-    sv.oninput = () => { $('.svd').textContent = sv.value; surukle = true; };
+    sv.oninput = () => { $('.svd').textContent = sv.value; svDol(sv.value); surukle = true; };
     sv.onchange = () => { surukle = false; gonder(() => api().ayar({ seviye: sv.value / 100, sessiz: false })); };
     dg.oninput = () => { $('.dgd').textContent = dengeYaz(dg.value / 100); surukle = true; };
     dg.onchange = () => { surukle = false; gonder(() => api().ayar({ denge: dg.value / 100 })); };
@@ -100,6 +100,7 @@
     new ResizeObserver(() => { olc(); if (!W.id) cizDalga(); }).observe(W.cv);
   }
 
+  const svDol = v => { const e = $('.cn-sv'); e.style.setProperty('--v', v); e.classList.toggle('az', v < 14); };
   const dengeYaz = b => Math.abs(b) < .01 ? '' : (b < 0 ? 'L ' : 'R ') + Math.round(Math.abs(b) * 100);
   function cip(x) {
     const s = x.s || {}, y = x.ayar.yol;
@@ -134,11 +135,14 @@
     cn.dataset.yol = a.yol;
     if (a.yol !== 'kapali') sakla('conch-son', a.yol);
     $$('.cn-yol').forEach(e => { const on = e.dataset.v === a.yol; e.classList.toggle('on', on); e.setAttribute('aria-checked', on); });
-    const g = $('.cn-guc'); g.classList.toggle('on', a.yol !== 'kapali'); g.setAttribute('aria-pressed', a.yol !== 'kapali');
+    const g = $('.cn-guc'), acik = a.yol !== 'kapali';
+    if (g.dataset.on !== String(acik)) { g.dataset.on = acik; g.innerHTML = acik ? I.guc + t('ekran.durdur') : `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="${KABUK}"/></svg>` + t('kumanda.baslat'); }
+    g.classList.toggle('on', acik); g.setAttribute('aria-pressed', acik);
     $('[data-a=tampon]')._sec?.(String(a.tampon));
     const [dd, mt] = cip(x), c = $('.cip');
     c.dataset.d = dd; c.querySelector('.ct').textContent = mt; c.title = mt;
-    kok.querySelector('.sbas small').textContent = { kapali: t('ses.k_kapali'), bt: 'Bluetooth', yayin: t('ses.k_yayin') }[a.yol] || '';
+    const yolAd = { kapali: t('ses.kapali'), bt: 'Bluetooth', yayin: t('ses.yayin') }[a.yol] || '';
+    kok.querySelector('.sbas small').innerHTML = `<i class="nokta ${dd === 'bagli' ? '' : dd === 'hata' || a.yol === 'kapali' ? 'o' : 'sonuk'}"></i>${esc(a.yol === 'kapali' || dd === 'kapali' ? yolAd : `${yolAd} · ${mt}`)}`;
     // hareket durumu
     const ak = a.yol === 'yayin' && dd === 'bagli' ? akis(y) : akis({});
     const yeni = a.yol === 'kapali' ? 'kapali' : dd === 'bekliyor' ? 'bagliyor' : dd === 'hata' ? 'hata' : ak > 0 ? 'akiyor' : 'bagli';
@@ -155,7 +159,7 @@
     const sus = $('.sus');
     sus.innerHTML = a.sessiz ? I.sus : I.ses; sus.classList.toggle('on', !!a.sessiz); sus.setAttribute('aria-pressed', !!a.sessiz);
     if (!surukle) {
-      $('.sv').value = Math.round(a.seviye * 100); $('.svd').textContent = Math.round(a.seviye * 100);
+      $('.sv').value = Math.round(a.seviye * 100); $('.svd').textContent = Math.round(a.seviye * 100); svDol(a.sessiz ? 0 : Math.round(a.seviye * 100));
       $('.dg').value = Math.round(a.denge * 100); $('.dgd').textContent = dengeYaz(a.denge);
     }
     // BT'de oturum bizde değilse (Windows sesi başka süreçte çalıyor) seviye/denge etkisiz: kapalı göster
@@ -195,14 +199,12 @@
         <i class="nk"></i>${kes ? `<span class="hapd yuv kes" aria-label="${t('ses.kes')}" title="${t('ses.kes')}">${I.kes}</span>` : ''}</button>`;
     }).join('') : `<div class="bosd">${I.tel}</div>`;
     // yayın
-    const canli = !!y.link, hd = y.hedef_ms || a.tampon || 40;
-    $('.o-l').textContent = canli ? 'USB' : '';
-    $('.o-t').textContent = canli ? `${(+y.tampon_ms).toFixed(1)} ms` : '–';
+    const canli = !!y.link;
+    $('.o-t').textContent = canli ? `${(+y.tampon_ms).toLocaleString(document.documentElement.lang || undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ms` : '–';
     $('.o-g').textContent = canli ? `${Math.round(y.gecikme_ms)} ms` : '–';
     $('.o-d').textContent = y.dusen ?? '–';
     $('.o-b').textContent = y.bosalma ?? '–';
     $('.o-d').parentElement.classList.toggle('uyar', y.dusen > 0);
-    $('.cn-tampon').style.setProperty('--s', canli ? Math.min(1, y.tampon_ms / (2 * hd)) : 0);   // ölçek 0..2×hedef; kırmızı çizgi hedefte
   }
 
   function kopuk() {

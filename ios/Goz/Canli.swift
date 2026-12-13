@@ -236,7 +236,7 @@ enum Koleksiyon {
     }
 }
 
-// Yükleme ilerlemesi: şeritle aynı en (4 kare) ve köşe, ince; kırmızı yalnız süren yüklemede, duraksayan mürekkep.
+// Yükleme ilerlemesi: şeritle aynı en (4 kare) ve köşe, ince; mavi vurgu yalnız süren yüklemede, duraksayan mürekkep.
 struct Cizgi: View {
     let oran: Double
     let suruyor: Bool
@@ -244,7 +244,7 @@ struct Cizgi: View {
         ZStack(alignment: .leading) {
             RoundedRectangle(cornerRadius: 1.5, style: .continuous).fill(T.cizgi)
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(suruyor ? T.kirmizi : T.murekkep)
+                .fill(suruyor ? T.vurgu : T.murekkep)
                 .frame(width: 42 * oran)
         }
         .frame(width: 42, height: 3)
@@ -269,7 +269,7 @@ struct Serit: View {
     }
     private func renk(_ k: Int) -> Color {
         if durum.adim < 0 { return T.cizgi }
-        if durum.canli && k == durum.adim { return T.kirmizi }
+        if durum.canli && k == durum.adim { return T.vurgu }
         return k <= durum.adim ? T.murekkep : T.cizgi
     }
 }

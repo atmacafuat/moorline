@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Conch kabuğu ve hareket dili (PC helm/ses.js + ses.css ile aynı): kabuk çizimi 24'lük ızgarada, öz (13.42, 13.96).
-// bagliyor → kabuktan dışa üç halka; bagli → kırmızı öz; bağlıdan düşünce halka bir kez kabuğa toplanır.
+// Ses yayını (kod adı Conch) kabuğu ve hareket dili (PC helm/ses.js + ses.css ile aynı): kabuk çizimi 24'lük ızgarada, öz (13.42, 13.96).
+// bagliyor → kabuktan dışa üç halka; bagli → yeşil öz; bağlıdan düşünce halka bir kez kabuğa toplanır.
 // Dalga: uzantının yazdığı gerçek seviye (0..1); 0 iken düz çizgi ve kare çizilmez. Reduce Motion'da döngü, toplanma ve dalga hareketi yok.
 
 struct ConchKabuk: Shape {
@@ -79,7 +79,7 @@ struct ConchSahne: View {
                 .frame(width: kabukBoy, height: kabukBoy)
                 .opacity(hal == .kapali ? 0.4 : 1)
             Circle()
-                .fill(T.kirmizi)
+                .fill(T.yesil)
                 .frame(width: birim * 2.2, height: birim * 2.2)
                 .scaleEffect(bagli ? 1 : 0.4)
                 .opacity(bagli ? 1 : 0)

@@ -91,14 +91,15 @@ struct YukHalkasi: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(T.cizgi, lineWidth: kalinlik)
+            Circle().stroke(T.dolgu, lineWidth: kalinlik)
             Circle()
                 .trim(from: 0, to: oran)
-                .stroke(T.murekkep, style: StrokeStyle(lineWidth: kalinlik, lineCap: .round))
+                .stroke(T.vurgu, style: StrokeStyle(lineWidth: kalinlik, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .animation(.easeOut(duration: 0.4), value: oran)
+                .animation(H.yay, value: oran)
             VStack(spacing: 0) {
-                Text(Bicim.yuzde(deger)).font(F.mono(boy * 0.28)).monospacedDigit()
+                Text(Bicim.yuzde(deger)).font(.system(size: boy * 0.28, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(T.murekkep)
                 Text(ad).font(F.dip).foregroundStyle(T.gumus)
             }
         }
@@ -164,15 +165,14 @@ struct GostergeKarti: View {
                 YukHalkasi(ad: "RAM", deger: g.son?.ramYuzde)
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .foregroundStyle(T.ikincil)
+                    .foregroundStyle(T.gumus)
                     .frame(width: 44, height: 44)
             }
             KucukSatir(s: g.son)
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(T.yuzey, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .kartli()
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 
@@ -221,7 +221,7 @@ struct GostergePaneli: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(T.murekkep)
                 .frame(width: 44, height: 44)
-                .background(T.yuzey2, in: Circle())
+                .background(T.dolgu, in: Circle())
         }
         .accessibilityLabel(Text("Kapat"))
         .padding(16)
@@ -241,7 +241,7 @@ struct GostergePaneli: View {
             .padding(.top, 72)
             KucukSatir(s: g.son)
             Etiket(metin: "Son 5 dk")
-            grafik.frame(maxHeight: 260)
+            grafik.frame(maxHeight: 260).kartli()
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 24)
@@ -266,7 +266,7 @@ struct GostergePaneli: View {
                 .foregroundStyle(by: .value("seri", n.seri))
                 .interpolationMethod(.monotone)
         }
-        .chartForegroundStyleScale(["CPU": T.murekkep, "GPU": T.ikincil, "RAM": T.gumus])
+        .chartForegroundStyleScale(["CPU": T.vurgu, "GPU": T.turuncu, "RAM": T.yesil])
         .chartYScale(domain: 0.0...100.0)
         .chartXScale(domain: alan)
         .chartXAxis(.hidden)
@@ -294,7 +294,7 @@ struct GostergePaneli: View {
     private func buyuk(_ ad: String, _ deger: Double?) -> some View {
         VStack(spacing: 4) {
             Text(Bicim.yuzde(deger))
-                .font(.system(size: 120, weight: .light, design: .rounded))
+                .font(.system(size: 120, weight: .light))
                 .monospacedDigit()
                 .foregroundStyle(T.murekkep)
                 .lineLimit(1)

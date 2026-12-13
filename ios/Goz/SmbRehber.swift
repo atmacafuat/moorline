@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Ayarlar › PC klasörleri: yalnız rehber. PC'nin smb:// adresi + Dosyalar'ı aç + 3 adım; paylaşımı Windows yapar.
+// Ayarlar › PC klasörleri: yalnız rehber (tasarım v3: karolu adres satırı, numaralı adım daireleri). PC'nin smb:// adresi + Dosyalar'ı aç + 3 adım; paylaşımı Windows yapar.
 struct SmbRehber: View {
     @EnvironmentObject private var depo: Depo
     @Environment(\.openURL) private var ac
@@ -30,6 +30,7 @@ struct SmbRehber: View {
         }
         .listStyle(.insetGrouped)
         .zeminli()
+        .animation(H.yay, value: kopyalandi)
         .navigationTitle("PC klasörleri")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -42,35 +43,48 @@ struct SmbRehber: View {
         } label: {
             HStack(spacing: 12) {
                 Label {
-                    Text(url.isEmpty ? "—" : url).font(F.kod).lineLimit(1)
+                    Text(url.isEmpty ? "—" : url).font(F.sayi).foregroundStyle(T.murekkep).lineLimit(1)
                 } icon: {
-                    Image(systemName: "link")
+                    RenkKaro(simge: "link", renk: T.vurgu, boy: 30)
                 }
                 Spacer(minLength: 8)
-                Image(systemName: kopyalandi ? "checkmark" : "doc.on.doc")
-                    .foregroundStyle(kopyalandi ? T.yesil : T.gumus)
+                Image(systemName: kopyalandi ? "checkmark.circle.fill" : "doc.on.doc")
+                    .foregroundStyle(kopyalandi ? T.yesil : T.vurguYazi)
+                    .contentTransition(.symbolEffect(.replace))
             }
             .frame(minHeight: 44)
         }
         .disabled(url.isEmpty)
         .accessibilityLabel(Text("Kopyala"))
+        .accessibilityValue(Text(verbatim: url))
     }
 
     private var dosyalarSatiri: some View {
         Button {
             if let u = URL(string: "shareddocuments://") { ac(u) }
         } label: {
-            Label("Dosyalar'ı aç", systemImage: "folder")
-                .frame(minHeight: 44)
+            Label {
+                Text("Dosyalar'ı aç").font(F.govde).foregroundStyle(T.vurguYazi)
+            } icon: {
+                RenkKaro(simge: "folder.fill", renk: T.vurgu, boy: 30)
+            }
+            .frame(minHeight: 44)
         }
     }
 
     private func adim(_ n: Int, simge: String, metin: String) -> some View {
         Label {
-            Text("\(n) · \(L(metin))")
+            Text(L(metin)).font(F.govde).foregroundStyle(T.murekkep)
         } icon: {
-            Image(systemName: simge)
+            Text("\(n)")
+                .font(F.altKalin.monospacedDigit())
+                .foregroundStyle(T.murekkep)
+                .frame(width: 30, height: 30)
+                .background(T.dolgu, in: Circle())
         }
+        .badge(Text(Image(systemName: simge)))
         .frame(minHeight: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(n) · \(L(metin))")
     }
 }

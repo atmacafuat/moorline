@@ -1,53 +1,30 @@
-import QuickLook
-import SwiftUI
+import Foundation
 import UIKit
 
-// PC sekmesi araç çubuğu: PC ekran görüntüsü → telefon (GET /kumanda/ekran-karesi, imzalı; PC'de cihaz başına "ekran" izni).
-// Kare Wake klasörüne gelen kaydı olarak düşer (Wake listesinde görünür), sonra Quick Look ile açılır (Paylaş orada).
+// PC sekmesi "Diğer" menüsü: PC ekran görüntüsü → telefon (GET /kumanda/ekran-karesi, imzalı; PC'de cihaz başına "ekran" izni).
+// Kare Wake klasörüne gelen kaydı olarak düşer (Aktarım listesinde görünür), sonra KumandaEkrani Quick Look ile açar (Paylaş orada).
 @MainActor
-struct EkranKaresiDugmesi: ToolbarContent {
-    @ObservedObject var k: Kumanda
-    @State private var mesgul = false
-    @State private var onizle: URL?
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                Task { await al() }
-            } label: {
-                if mesgul {
-                    ProgressView()
-                } else {
-                    Label("Ekran görüntüsü", systemImage: "camera.viewfinder")
-                }
-            }
-            .frame(minWidth: 44, minHeight: 44)
-            .disabled(mesgul || k.taban == nil || Demo.acik)
-            .quickLookPreview($onizle)
-        }
-    }
-
-    private func al() async {
-        guard let taban = k.taban else { return }
-        mesgul = true
-        defer { mesgul = false }
+enum EkranKaresi {
+    // Kareyi alır, kaydeder, Aktarım listesine yazar; açılacak dosyanın adresini döner. Hata kapsülde.
+    static func al(_ k: Kumanda) async -> URL? {
+        guard let taban = k.taban else { return nil }
         guard let (d, h) = await Kumanda.imzaliIstek(yontem: "GET", yol: "/kumanda/ekran-karesi", taban: taban) else {
             k.goster("Ekran görüntüsü alınamadı", ok: false)
-            return
+            return nil
         }
         struct Hata: Decodable { let hata: String }
         if h.statusCode == 403, (try? JSONDecoder().decode(Hata.self, from: d))?.hata == "izin" {
             k.goster("Ekran izni kapalı · PC › Cihazlar", ok: false)
-            return
+            return nil
         }
-        guard h.statusCode == 200, d.starts(with: [0xFF, 0xD8]), let yer = Self.kaydet(d) else {
+        guard h.statusCode == 200, d.starts(with: [0xFF, 0xD8]), let yer = kaydet(d) else {
             k.goster("Ekran görüntüsü alınamadı", ok: false)
-            return
+            return nil
         }
         WakeGunluk.ortak.ekle(WakeKayit(id: UUID().uuidString, ad: yer.lastPathComponent, boy: Int64(d.count),
                                         zaman: Date(), yon: .gelen, dosya: yer.lastPathComponent))
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        onizle = yer
+        return yer
     }
 
     private static func kaydet(_ d: Data) -> URL? {

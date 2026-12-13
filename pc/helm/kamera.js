@@ -12,14 +12,12 @@
     <symbol id="k-arti" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
     <symbol id="k-kaydet" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.6L7 20z"/></symbol>
     <symbol id="k-tik" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></symbol>
+    <symbol id="k-kam" viewBox="0 0 24 24"><rect x="3" y="6.5" width="13" height="11" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3"/></symbol>
+    <symbol id="k-guc" viewBox="0 0 24 24"><path d="M12 3.5v7.5"/><path d="M7.2 6.6a7 7 0 1 0 9.6 0"/></symbol>
+    <symbol id="k-coz" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 9v3M7 9h3M17 15v-3M17 15h-3"/></symbol>
+    <symbol id="k-kare" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></symbol>
+    <symbol id="k-cevir" viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></symbol>
   </svg>`;
-  // kapalıyken diyafram arkasında, beklerken sönük: taslağın derinlikli masa sahnesi (üç katman imleçle kayar)
-  const SAHNE = `<svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="k-sd1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4744"/><stop offset="1" stop-color="#1c2321"/></linearGradient><radialGradient id="k-sd2" cx=".75" cy=".2" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
-    <g class="kz kz-a"><rect x="-10" y="-10" width="180" height="140" fill="url(#k-sd1)"/><rect width="160" height="120" fill="url(#k-sd2)"/><rect x="104" y="10" width="40" height="52" rx="2" fill="#56635f" opacity=".5"/><path d="M124 10v52M104 36h40" stroke="#2a3230" stroke-width="1.5"/>
-    <rect x="-10" y="84" width="180" height="46" fill="#141a18"/><path d="M-10 84h180" stroke="#2f3835"/></g>
-    <g class="kz kz-o"><rect x="86" y="72" width="44" height="12" rx="2" fill="#262d2b"/><rect x="90" y="40" width="2" height="32" fill="#2a3230"/><path d="M84 40h16l-4-8h-8z" fill="#c9a46a" opacity=".8"/><rect x="58" y="62" width="16" height="22" rx="3" fill="#7c9e8b"/><ellipse cx="66" cy="62" rx="8" ry="2.4" fill="#cfe0d4"/></g>
-    <g class="kz kz-n"><path d="M28 84V58M28 58c-8-6-10-14-4-20M28 60c6-8 14-8 18-4M28 66c-6-2-12 0-14 4" stroke="#4e6b5c" stroke-width="3" stroke-linecap="round" fill="none"/><rect x="20" y="76" width="16" height="10" rx="2" fill="#2a3230"/></g></svg>`;
-  const IRIS = `<svg class="iris" viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map(i => `<path class="bl" style="--a:${i * 60}deg" d="M-110 0H110V110H-110Z"/>`).join('')}</svg>`;
   const C = '<svg class="ciz" viewBox="0 0 176 140" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">';
   const CIZ = {  // çarpılı çerçeve (hata), üst üste iki kamera (zaten açık), soru işaretli kutu (araç eksik)
     hata: `${C}<rect x="44" y="30" width="88" height="62" rx="9" stroke-dasharray="5 5" opacity=".7"/><path d="M78 51l20 20M98 51L78 71"/></svg>`,
@@ -50,44 +48,36 @@
   function baslat(kok) {
     K = kok;
     document.body.insertAdjacentHTML('beforeend', SVG);
+    kok.querySelector('.sarac').innerHTML = '<button class="btn acb"></button>';
     kok.querySelector('.govde').innerHTML = `<div class="kam" data-a="kapali" data-mod="usb">
-      <section class="sol"><div class="kutu onizle" data-g>
+      <section class="sol">
         <div class="vizor">
-          <div class="cerceve">
-            <div class="sah">${SAHNE}</div>
-            <img class="kare" alt="" draggable="false">
-            <div class="ucte"></div>
-            <div class="kose"><i></i><i></i><i></i><i></i></div>
-            <span class="halka"></span>
-          </div>
-          ${IRIS}
-          <div class="vz-ust"><span class="canli-r"><i class="nokta"></i><span class="hd"></span><span class="mono sure"></span></span><span class="olc mono"><span class="cz-c"></span><span class="hs"><span class="hf"></span><em>fps</em></span><span class="hs"><span class="hm"></span><em>Mbps</em></span></span></div>
-          <div class="bekle"><div class="cz"></div><b></b><small class="mono"></small><button class="acd"><span class="yz"></span><svg class="yh" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/></svg></button></div>
+          <div class="cerceve"><img class="kare" alt="" draggable="false"><span class="halka"></span></div>
+          <span class="bdg b1"><i class="rec"></i><span class="hd"></span><span class="sure"></span></span>
+          <span class="bdg b2"><span class="hs"><span class="hf"></span><em>fps</em></span><span class="hs"><span class="hm"></span><em>Mbps</em></span></span>
+          <span class="bdg b3"><span class="ln"></span><span class="cz-c"></span></span>
+          <div class="bekle"><div class="cz"></div><b></b><small></small></div>
         </div>
-        <div class="eylem">
-          <div class="seg kucuk mod"><button data-v="usb" data-m="usb">${ik('k-usb')}USB</button><button data-v="wifi" data-m="wifi">${ik('k-wifi')}Wi-Fi</button></div>
-          <label class="kalan ip"><input class="mono" inputmode="decimal" spellcheck="false" placeholder="192.168.1.20" aria-label="IP"></label>
-          <label class="kalan kod"><input class="mono" inputmode="numeric" maxlength="6" spellcheck="false" placeholder="${t('kamera.kod')}" aria-label="${t('kamera.kod_a')}"></label>
-          <span class="vk mono"><i class="nokta"></i>${t('kamera.sanal')}</span>
-          <button class="hapd acb"></button>
-        </div>
-      </div></section>
+      </section>
       <aside class="panel">
         <div class="kutu mercek" data-g></div>
         <div class="kutu renk" data-g></div>
         <div class="kutu setler" data-g></div>
         <div class="kutu bolumler" data-g></div>
+        <div class="kutu bag" data-g><ul class="opts">
+          <li>${ik('k-usb')}<span>${t('kamera.baglanti')}</span><div class="seg kucuk mod"><button data-v="usb" data-m="usb">USB</button><button data-v="wifi" data-m="wifi">Wi-Fi</button></div></li>
+          <li class="wf">${ik('k-wifi')}<label class="kalan ip"><input class="alan" inputmode="decimal" spellcheck="false" placeholder="192.168.1.20" aria-label="IP"></label><label class="kalan kod"><input class="alan" inputmode="numeric" maxlength="6" spellcheck="false" placeholder="${t('kamera.kod')}" aria-label="${t('kamera.kod_a')}"></label></li>
+          <li>${ik('k-kam')}<span>${t('kamera.sanal')}</span><i class="nokta vk"></i></li>
+        </ul></div>
       </aside>
     </div>`;
     const $ = s => kok.querySelector(s);
     const bas = async b => {
       if (b.disabled || b._bas) return;
       b._bas = true; b.setAttribute('aria-busy', 'true');
-      if (D.asama !== 'acik') $('.acd').classList.add('yukle');
       try { ciz(await (D.asama === 'acik' ? api().kapat() : api().ac())); } finally { b._bas = false; ciz(D); }
     };
     $('.acb').onclick = e => bas(e.currentTarget);
-    $('.acd').onclick = e => bas(e.currentTarget);
     Helm.seg($('.mod'), v => gonder({ komut: 'baglanti', mode: v }));
     for (const [s, k] of [['.ip input', 'ip'], ['.kod input', 'code']]) {
       const i = $(s);
@@ -111,19 +101,8 @@
       h.classList.remove('vur'); void h.offsetWidth; h.classList.add('vur');
       set('focus_point', { x: +(D.ayar?.ayna ? 1 - x : x).toFixed(3), y: +y.toFixed(3) });
     };
-    // derinlik: görüntü yokken sahnenin üç katmanı imleçle farklı hızda kayar
-    viz.onpointermove = e => {
-      if (AZ.matches || viz.classList.contains('kareli') || $('.kam').dataset.a !== 'bekliyor') return;
-      const r = viz.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-      [['.kz-a', -1.2], ['.kz-o', 2.2], ['.kz-n', 4.2]].forEach(([q, k]) => { viz.querySelector(q).style.transform = `translate(${(x * k * 2).toFixed(2)}px,${(y * k * 1.4).toFixed(2)}px)`; });
-    };
-    viz.onpointerleave = () => viz.querySelectorAll('.kz').forEach(g => g.style.transform = '');
-    const p = $('.panel');
-    p.addEventListener('scroll', () => tasar(p), { passive: true });
-    new ResizeObserver(() => tasar(p)).observe(p);
     ciz({ asama: 'kapali' });
   }
-  const tasar = p => p.classList.toggle('tasar', p.scrollHeight - p.scrollTop - p.clientHeight > 2);
 
   // ---------- köprü ----------
   async function sor() {
@@ -163,7 +142,7 @@
     const mod = d.ayar?.mode || 'usb', yer = mod === 'wifi' ? `Wi-Fi · ${d.ayar?.ip || '—'}` : 'USB';
     kam.dataset.mod = mod;
     if (s.w && s.h && !$('.vizor').classList.contains('kareli')) $('.cerceve').style.setProperty('--ar', (s.w / s.h).toFixed(4));
-    const cz = $('.bekle .cz'), cizim = CIZ[a] || '';
+    const cz = $('.bekle .cz'), cizim = CIZ[a] || `<svg class="kz-ic" viewBox="0 0 24 24"><use href="#k-kam"/></svg>`;
     if (cz.dataset.c !== a) { cz.dataset.c = a; cz.innerHTML = cizim; }
     // Odak'ın "Wi-Fi: telefonun IP adresini girin" gibi cümleleri yazılmaz: IP alanı kırmızı halkayla işaretlenir, kısa etiket kalır
     const ipYok = [d.durum, d.hata, ...(d.olay || []).map(o => o[1])].some(x => IPYOK.test(x || ''));
@@ -180,8 +159,13 @@
     }[a];
     yaz($('.bekle b'), bas); yaz($('.bekle small'), alt);
     // başlık altı: kısa durum (+ mercek)
-    const cam = (d.caps?.cameras || []).find(x => x.id === s.camera), m = mod === 'wifi' ? 'wi-fi' : 'usb';
-    yaz(K.querySelector('.sbas small'), { kapali: '', basliyor: t('kamera.u_basliyor'), bekliyor: t('kamera.u_bekliyor', { m }), canli: `${t('kamera.u_canli', { m })}${s.w ? ` · ${s.w}×${s.h}` : ''}${cam ? ` · ${LENS(cam)}` : ''}`, hata: t('kamera.u_hata'), zaten: t('kamera.u_zaten'), eksik: t('kamera.u_eksik') }[a]);
+    const cam = (d.caps?.cameras || []).find(x => x.id === s.camera);
+    // maket: "● USB · Canlı · 1920×1080 · 30 fps"; kapalıyken turuncu nokta
+    const M = mod === 'wifi' ? 'Wi-Fi' : 'USB', ust = K.querySelector('.sbas small');
+    const um = a === 'canli' ? `${M} · ${t('kamera.canli')}${s.w ? ` · ${s.w}×${s.h}` : ''}${s.fps ? ` · ${Math.round(s.fps)} fps` : ''}`
+      : { kapali: t('kamera.kapali'), basliyor: t('kamera.basliyor'), bekliyor: t('kamera.u_bekliyor', { m: M }), hata: t('kamera.u_hata'), zaten: t('kamera.u_zaten'), eksik: t('kamera.u_eksik') }[a] || '';
+    const ui = `${a === 'canli' || a === 'basliyor' ? '' : 'o'}|${um}`;
+    if (ust.dataset.i !== ui) { ust.dataset.i = ui; ust.innerHTML = `<i class="nokta ${ui.split('|')[0]}"></i><span>${esc(um)}</span>`; }
     // vizör üstü: Canlı + süre (bu oturumda canlı geçen), çözünürlük · fps · Mbps
     if (a === 'canli') canliT0 ||= Date.now(); else if (a !== 'bekliyor') canliT0 = 0;
     yaz($('.hd'), a === 'canli' ? t('kamera.canli') : a === 'bekliyor' ? t('kamera.bekliyor') : '');
@@ -189,19 +173,18 @@
     yaz($('.sure'), sn < 0 ? '' : `${String(Math.floor(sn / 60)).padStart(2, '0')}:${String(sn % 60).padStart(2, '0')}`);
     yaz($('.cz-c'), s.w ? `${s.w}×${s.h}` : '');
     if (a === 'canli') { yuvarla($('.hf'), String(Math.round(d.fps || 0))); yuvarla($('.hm'), (+d.mbps || 0).toFixed(1)); }
-    // eylemler: ortada Aç (kapalı durumlar), şeritte Kes (açıkken)
-    const b = $('.acb'), acd = $('.acd'), kapat = d.asama === 'acik';
-    const ne = kapat ? 'kapat' : a === 'basliyor' ? 'bekle' : 'ac';
+    yaz($('.ln'), cam ? LENS(cam) : '');
+    // başlıkta tek düğme: kapalıyken Başlat (mavi), açıkken Durdur
+    const b = $('.acb'), kapat = d.asama === 'acik';
+    const ne = kapat ? 'kapat' : a === 'hata' || a === 'zaten' ? 'yeniden' : 'ac';
     if (b.dataset.n !== ne) {
       b.dataset.n = ne;
-      const ac = a === 'hata' || a === 'zaten' ? t('kamera.yeniden_ac') : t('kamera.ac');
-      b.innerHTML = kapat ? `${ik('x')}${t('kamera.kes')}` : ac;
-      yaz(acd.querySelector('.yz'), ac);
+      b.innerHTML = kapat ? `${ik('k-guc')}${t('kamera.durdur')}` : `${ik('k-kam')}${ne === 'yeniden' ? t('kamera.yeniden_ac') : t('kamera.baslat')}`;
+      b.classList.toggle('ana', !kapat);
     }
-    b.disabled = acd.disabled = a === 'eksik';
-    const mesgul = a === 'basliyor' || !!b._bas || !!acd._bas;
-    b.toggleAttribute('aria-busy', mesgul); acd.toggleAttribute('aria-busy', mesgul);
-    acd.classList.toggle('yukle', mesgul && !kapat);
+    b.disabled = a === 'eksik';
+    const mesgul = a === 'basliyor' || !!b._bas;
+    b.toggleAttribute('aria-busy', mesgul);
     // bağlantı
     const ms = $('.mod');
     if (ms.querySelector('.on')?.dataset.v !== mod) ms._sec(mod, false);
@@ -222,7 +205,7 @@
     const ora = x => log ? Math.log(x / lo) / Math.log(hi / lo) : (x - lo) / (hi - lo);
     const o = Math.round(Math.min(1, Math.max(0, ora(v))) * 1000), bas = vars !== undefined ? ora(vars) * 100 : 0;
     return `<div class="ks${bas > 0 ? ' iki' : ''}" data-k="${ad}" data-lo="${esc(lo)}" data-hi="${esc(hi)}" data-log="${log ? 1 : ''}" data-adim="${adim}"${vars !== undefined ? ` data-var="${esc(vars)}"` : ''} data-b="${bic}">
-      <div class="ke"><span>${etiket}</span><b class="mono">${esc(BIC[bic](v))}</b></div>
+      <div class="ke"><span>${etiket}</span><b>${esc(BIC[bic](v))}</b></div>
       <input type="range" min="0" max="1000" value="${o}" style="--p:${o / 10}%;--a:${bas}%" aria-label="${esc(etiket)}"></div>`;
   }
   const BIC = {
@@ -245,7 +228,7 @@
   }
   const bol = (id, baslik, ic, sag = '') => `<details class="bol" data-b="${id}"${ACIK.has(id) ? ' open' : ''}>
     <summary><span class="bb">${baslik}</span><span class="oz mono"></span>${sag ? `<span class="oto mono">${t('kamera.oto')}</span>${sag}` : ''}${ik('k-ok')}</summary><div class="bi">${ic}</div></details>`;
-  const sat = (ikon, ad, anah) => `<div class="satir-a">${ikon ? ik(ikon) : ''}<span>${ad}</span>${anah}</div>`;
+  const sat = (ikon, ad, anah) => `<li class="satir-a">${ikon ? ik(ikon) : ''}<span>${ad}</span>${anah}</li>`;
 
   function bicimler(c) {  // Oturum.Formats ile aynı kural: 4K'ya kadar, 60 ve 30
     const l = [];
@@ -259,7 +242,7 @@
     const p = K.querySelector('.panel'), c = d.caps, s = d.state || {}, g = d.ayar || {};
     if (d.asama !== 'acik') {
       capsAnah = setAnah = ''; lutAnah = null;
-      p.querySelectorAll('.kutu').forEach(k => { k.innerHTML = ''; });
+      p.querySelectorAll('.kutu:not(.bag)').forEach(k => { k.innerHTML = ''; });
       return;
     }
     const ca = JSON.stringify(c || null) + '|' + (c ? [s.ae, s.af, s.awb, s.codec, s.portrait_blur].join() : '');
@@ -275,22 +258,36 @@
     guncelle(p, s, g);
     const sa = JSON.stringify([d.setler, g.set, !!d.state]);
     if (sa !== setAnah) { setAnah = sa; setlerCiz(p.querySelector('.setler'), d.setler || [], g.set, !!d.state); }
-    tasar(p);
   }
 
+  // maket "Kamera" kartı: Mercek · Çözünürlük · Kare · Zoom · Ayna · Fener (caps'te olmayan satır çizilmez)
+  const RES_AD = f => f.w >= 3840 ? '4K' : `${f.h}p`;
   function mercek(c, s, g) {
-    let h = `<div class="kb">${t('kamera.mercek')}</div>`;
+    let h = '<ul class="opts">';
     if (c) {
       const kam = (c.cameras || []).slice().sort((a, b) => SIRA(a) - SIRA(b));
-      if (kam.length > 1) h += `<div class="seg lens">${kam.map(x => `<button class="${x.position === 'front' ? '' : 'mono'}" data-v="${esc(x.id)}" data-cam="${esc(x.id)}" title="${esc(x.name)}">${esc(LENS(x))}</button>`).join('')}</div>`;
-      if (c.zoom_max > c.zoom_min) h += kay('zoom', 'Zoom', c.zoom_min, c.zoom_max, s.zoom ?? c.zoom_min, 'zoom', { log: true });
+      if (kam.length > 1) h += `<li>${ik('k-cevir')}<span>${t('kamera.mercek')}</span><div class="seg kucuk lens">${kam.map(x => `<button data-v="${esc(x.id)}" data-cam="${esc(x.id)}" title="${esc(x.name)}">${esc(LENS(x))}</button>`).join('')}</div></li>`;
+      const fl = bicimler(c), rl = [...new Map(fl.map(f => [`${f.w}x${f.h}`, f])).values()].sort((a, b) => a.w - b.w);
+      if (rl.length) {
+        h += `<li>${ik('k-coz')}<span>${t('kamera.cozunurluk')}</span><div class="seg kucuk bic-r">${rl.map(f => `<button data-v="${f.w}x${f.h}"${f.w > 1920 && s.codec !== 'hevc' ? ' disabled' : ''}>${RES_AD(f)}</button>`).join('')}</div></li>`;
+        const fpsl = [...new Set(fl.map(f => f.fps))].sort((a, b) => a - b);
+        h += `<li>${ik('k-kare')}<span>${t('kamera.kare')}</span><div class="seg kucuk bic-f">${fpsl.map(x => `<button data-v="${x}">${x}</button>`).join('')}</div></li>`;
+      }
+      if (c.zoom_max > c.zoom_min) h += `<li class="ks-li">${kay('zoom', 'Zoom', c.zoom_min, c.zoom_max, s.zoom ?? c.zoom_min, 'zoom', { log: true })}</li>`;
     }
-    h += '<div class="satirlar">';
-    if (c?.torch) h += sat('k-fener', t('kamera.fener'), sw('torch', s.torch, t('kamera.fener')));
     h += sat('k-ayna', t('kamera.ayna'), sw('ayna', g.ayna, t('kamera.ayna')));
-    return h + '</div>';
+    if (c?.torch) h += sat('k-fener', t('kamera.fener'), sw('torch', s.torch, t('kamera.fener')));
+    return h + '</ul>';
   }
-
+  // biçim: çözünürlük değişince kare hızı o çözünürlükte yoksa en yakın alttaki seçilir
+  function bicimSec(w, h, fps) {
+    const fl = bicimler(D.caps || {}), var_ = x => fl.some(f => f.w === w && f.h === h && f.fps === x);
+    if (!var_(fps)) fps = fl.filter(f => f.w === w && f.h === h).map(f => f.fps).sort((a, b) => b - a)[0];
+    if (!fps) return;
+    Object.assign(D.state, { w, h, fps });
+    set('format', { w, h, fps }, true);
+    guncelle(K.querySelector('.panel'), D.state, D.ayar);
+  }
   // Renk: LUT dosyası (Odak süzgeci). Yok = kaldır, ad = seçili LUT, + = .cube seç
   function renk(el, lut) {
     const ad = lut ? lut.split(/[\\/]/).pop().replace(/\.cube$/i, '') : '';
@@ -325,8 +322,6 @@
     h += bol('gor', t('kamera.goruntu'), gor);
     if (c) {  // ileri: biçim, kodek, bit hızı, telefon efektleri
       let il = '';
-      const fl = bicimler(c);
-      if (fl.length > 1) il += `<div class="alt-b">${t('kamera.bicim')}</div><div class="cipler bic">${fl.map(f => `<button class="cip mono" data-f="${esc(f.w)}x${esc(f.h)}x${esc(f.fps)}"${f.w > 1920 && s.codec !== 'hevc' ? ' disabled' : ''}>${BAD(f)}</button>`).join('')}</div>`;
       if ((c.codecs || []).length > 1) il += `<div class="alt-b">${t('kamera.kodek')}</div><div class="seg kucuk kodek">${c.codecs.map(x => `<button data-v="${esc(x)}" data-codec="${esc(x)}">${x === 'hevc' ? 'HEVC' : 'H.264'}</button>`).join('')}</div>`;
       if (s.bitrate) il += kay('bitrate', t('kamera.bit_hizi'), 5e6, 100e6, s.bitrate, 'mbps', { log: true, adim: 1e6 });
       if (c.portrait_blur) il += sat('', t('kamera.arka_blur'), sw('portrait_blur', s.portrait_blur, t('kamera.arka_blur'))) + (s.portrait_blur ? kay('blur_strength', t('kamera.guc'), 0, 1, s.blur_strength ?? .5, 'yuz') : '');
@@ -337,7 +332,7 @@
   }
 
   function bagla(p) {
-    p.querySelectorAll('details.bol').forEach(x => x.ontoggle = () => { x.open ? ACIK.add(x.dataset.b) : ACIK.delete(x.dataset.b); tasar(p); });
+    p.querySelectorAll('details.bol').forEach(x => x.ontoggle = () => { x.open ? ACIK.add(x.dataset.b) : ACIK.delete(x.dataset.b); });
     p.querySelectorAll('.ks').forEach(ks => {
       const r = ks.querySelector('input'), b = ks.querySelector('b'), k = ks.dataset.k;
       const uygula = son => {
@@ -371,7 +366,9 @@
     if (lens) Helm.seg(lens, v => { kirp(); set('camera', v, true); });
     const kod = p.querySelector('.seg.kodek');
     if (kod) Helm.seg(kod, v => { set('codec', v, true); capsAnah = ''; panel(D); });
-    p.querySelectorAll('[data-f]').forEach(x => x.onclick = () => { const [w, h, fps] = x.dataset.f.split('x').map(Number); Object.assign(D.state, { w, h, fps }); set('format', { w, h, fps }, true); guncelle(p, D.state, D.ayar); });
+    const br = p.querySelector('.seg.bic-r'), bf = p.querySelector('.seg.bic-f');
+    if (br) Helm.seg(br, v => { const [w, h] = v.split('x').map(Number); bicimSec(w, h, Math.round(D.state?.fps || 30)); });
+    if (bf) Helm.seg(bf, v => { const s = D.state || {}; if (s.w) bicimSec(s.w, s.h, +v); });
   }
   // mercek değişince diyafram kısa bir an kapanıp açılır (telefon akışı yeniden kurulur)
   function kirp() {
@@ -407,11 +404,12 @@
       if ((DOKUNMA.get('sw' + k) || 0) > simdi) return;
       x.classList.toggle('on', on); x.setAttribute('aria-checked', on);
     });
-    for (const [q, v] of [['.seg.lens', s.camera], ['.seg.kodek', s.codec]]) {
+    for (const [q, v] of [['.seg.lens', s.camera], ['.seg.kodek', s.codec], ['.seg.bic-r', s.w ? `${s.w}x${s.h}` : ''], ['.seg.bic-f', String(Math.round(s.fps || 0))]]) {
       const e = p.querySelector(q);
       if (e?._sec && e.querySelector('.on')?.dataset.v !== v) e._sec(v, false);
     }
-    p.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x.dataset.f === `${s.w}x${s.h}x${Math.round(s.fps)}`));
+    const fl = bicimler(D.caps || {});
+    p.querySelectorAll('.seg.bic-f>button').forEach(x => { x.disabled = !!s.w && !fl.some(f => f.w === s.w && f.h === s.h && f.fps === +x.dataset.v); });
     // bölüm özetleri (kapalıyken görünür)
     const oz = (id, t) => { const e = p.querySelector(`[data-b="${id}"] .oz`); if (e) yaz(e, t); };
     oz('poz', s.ae === 'manual' ? `ISO ${Math.round(s.iso)} · ${BIC.enst(s.exposure_ns)}` : s.ev ? `EV ${BIC.ev(s.ev)}` : '');
@@ -426,8 +424,8 @@
   function setlerCiz(el, l, aktif, durumVar) {
     el.hidden = !l.length && !durumVar;  // ne yüklenecek set ne kaydedilecek durum var: kart hiç görünmez
     el.innerHTML = `<div class="kb">${t('kamera.on_ayar')}<div class="sagda"><button class="hapd cip yeni"${durumVar ? '' : ' disabled'}>${ik('k-kaydet')}${t('kamera.kaydet')}</button></div></div>
-      <div class="liste">${l.map(a => `<div class="satir cip set${a === aktif ? ' sel' : ''}"><button class="ya" data-ad="${esc(a)}">${esc(a)}</button><span class="tik">${ik('k-tik')}</span><button class="sil" data-ad="${esc(a)}" aria-label="${t('kamera.sil')}">${ik('x')}</button></div>`).join('')}
-      <label class="satir cip giris" hidden><input maxlength="24" spellcheck="false" placeholder="${t('kamera.ad')}"></label></div>`;
+      <div class="liste">${l.map(a => `<div class="satir set${a === aktif ? ' sel' : ''}"><button class="ya" data-ad="${esc(a)}">${esc(a)}</button><span class="tik">${ik('k-tik')}</span><button class="sil" data-ad="${esc(a)}" aria-label="${t('kamera.sil')}">${ik('x')}</button></div>`).join('')}
+      <label class="satir giris" hidden><input maxlength="24" spellcheck="false" placeholder="${t('kamera.ad')}"></label></div>`;
     el.querySelectorAll('.ya').forEach(b => b.onclick = () => { gonder({ komut: 'set_yukle', ad: b.dataset.ad }); el.querySelectorAll('.set').forEach(x => x.classList.toggle('sel', x.contains(b))); });
     el.querySelectorAll('.sil').forEach(b => b.onclick = () => {
       const c = b.closest('.set');

@@ -4,8 +4,7 @@ import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Wake sekmesi: PC'deki Wake sayfasının telefondaki karşılığı (goz/helm/wake.js).
-// Sıra aynı: Gönder kartı (tekne + V izi), PC kartı (durum, Gelen/Giden, bu hafta), Giden, Gelen.
+// Aktarım (kod adı Wake) sekmesi: PC'deki Aktarım sayfasının telefondaki karşılığı (goz/helm/wake.js).
 // Günlük yalnız uygulamanın gördüğü aktarımları tutar (uzantı App Group'suz; sıradan gidenler yazılır).
 
 enum WakeYon: String, Codable { case gelen, giden }
@@ -72,7 +71,7 @@ final class WakeGunluk: ObservableObject {
         canli.removeAll { $0.id == k.id }
         kayitlar.removeAll { $0.id == k.id }
         kayitlar.insert(k, at: 0)
-        if kayitlar.count > 300 { kayitlar.removeLast(kayitlar.count - 300) }  // ponytail: düz liste, haftalık grafik için yeter
+        if kayitlar.count > 300 { kayitlar.removeLast(kayitlar.count - 300) }  // ponytail: düz liste, 300 kayıt yeter
         kaydet()
         siraYenile()
     }
@@ -107,18 +106,6 @@ final class WakeGunluk: ObservableObject {
     private func kaydet() {
         guard !Demo.acik, let d = try? JSONEncoder().encode(kayitlar) else { return }
         try? d.write(to: Self.yer, options: .atomic)
-    }
-
-    // Son 7 gün (bugün sonda): gün başına gelen ve giden bayt.
-    var hafta: [(gun: Date, gelen: Int64, giden: Int64)] {
-        let tk = Calendar.current
-        let bugun = tk.startOfDay(for: Demo.acik ? WakeDemo.simdi : Date())
-        return (0..<7).reversed().map { geri in
-            let g = tk.date(byAdding: .day, value: -geri, to: bugun)!
-            let o = kayitlar.filter { tk.isDate($0.zaman, inSameDayAs: g) }
-            return (g, o.filter { $0.yon == .gelen }.reduce(0) { $0 + $1.boy },
-                    o.filter { $0.yon == .giden }.reduce(0) { $0 + $1.boy })
-        }
     }
 }
 
@@ -169,10 +156,13 @@ struct WakeFoto: Transferable {
     }
 }
 
+// Aktarım sekmesi (maket v3 "Aktarım"): süren aktarım faz kartı, Gelen/Giden segmenti, gruplu liste,
+// altta "PC'ye gönder". Durdur/Duraklat yok: yükleme ve indirme iptal edilemiyor (WakeGonderici/WakeAlici).
 struct WakeEkrani: View {
     let goz: URL?
     @EnvironmentObject private var depo: Depo
     @ObservedObject private var g = WakeGunluk.ortak
+    @State private var yon: WakeYon = .giden
     @State private var dosyaSec = false
     @State private var fotolar: [PhotosPickerItem] = []
     @State private var fotoSec = false
@@ -180,29 +170,42 @@ struct WakeEkrani: View {
     @State private var paylas: WakeAcik?
     @State private var silinecek: WakeKayit?
     @Environment(\.openURL) private var dis
+    @Environment(\.accessibilityReduceMotion) private var az
 
     private var pcVar: Bool { Demo.acik ? Demo.durum != "pcyok" : goz != nil }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
-                    WakeKahraman(dosya: { dosyaSec = true }, foto: { fotoSec = true })
-                    WakePCKarti(pcAd: depo.pcAd ?? "PC", durum: durumMetni, gelen: sayi(.gelen), giden: sayi(.giden),
-                                hafta: g.hafta, bos: g.kayitlar.isEmpty)
-                    gidenKutusu
-                    gelenKutusu
+                VStack(spacing: 0) {
+                    ForEach(g.canli, id: \.id) { c in
+                        WakeFazKarti(c: c, pc: depo.pcAd ?? "PC")
+                            .padding(.top, 14)
+                            .transition(az ? AnyTransition.opacity : .move(edge: .top).combined(with: .opacity))
+                    }
+                    Picker("Aktarım", selection: $yon) {
+                        Text("Gelen").tag(WakeYon.gelen)
+                        Text("Giden").tag(WakeYon.giden)
+                    }
+                    .pickerStyle(.segmented)
+                    .controlSize(.large)
+                    .padding(.top, 14)
+                    Group {
+                        if yon == .giden { gidenGrubu } else { gelenGrubu }
+                    }
+                    .padding(.top, 12)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
                 .padding(.bottom, 24)
-                .animation(H.yay, value: g.kayitlar)
-                .animation(H.yay, value: g.canli.map(\.id))
+                .animation(az ? nil : H.yay, value: g.kayitlar)
+                .animation(az ? nil : H.zipla, value: g.canli.map(\.id))
             }
             .defaultScrollAnchor(Demo.acik && Demo.arg("kaydir") != nil ? .bottom : .top)   // ekran kapısı: listeler
+            .safeAreaInset(edge: .bottom, spacing: 0) { gonderDugmesi }
             .zeminli()
-            .navigationTitle("Wake")
-            .navigationSubtitle(pcVar ? (depo.pcAd ?? L("Bağlı")) : L("PC yok"))
+            .navigationTitle("Aktarım")
+            .navigationSubtitle(durumYazi)
             .toolbar { AyarlarDugmesi() }
             .ayarlarYolu()
         }
@@ -244,6 +247,21 @@ struct WakeEkrani: View {
         }
         .task { g.siraYenile() }
         .modifier(DikeyYenile())
+    }
+
+    // Ana eylem (.pbtn): Fotoğraflar / Dosyalar seçimi. Liste uzasa da başparmak altında kalır.
+    private var gonderDugmesi: some View {
+        Menu {
+            Button("Fotoğraflar", systemImage: "photo.on.rectangle") { fotoSec = true }
+            Button("Dosyalar", systemImage: "folder") { dosyaSec = true }
+        } label: {
+            Label("PC'ye gönder", systemImage: "arrow.up")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.ana)
+        .accessibilityHint(Text("Gönderilecekleri seç"))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
     // Önce uygulamada önizleme. Fotoğraflar'daki öğe geçici dosyaya çıkarılır. Gelen fotoğraf çıkarılamazsa
@@ -290,30 +308,27 @@ struct WakeEkrani: View {
         Task { if await WakeAlici.fotoSil(k.varlik) { g.sil(k) } }
     }
 
-    private func sayi(_ y: WakeYon) -> Int { g.kayitlar.filter { $0.yon == y }.count }
-
-    private var durumMetni: String {
-        if !pcVar { return "PC yok" }
+    // Alt başlık: PC yok / eşleşme yok / ağ kapalı / bağlı · son hız.
+    private var durumYazi: String {
+        if !pcVar { return L("PC yok") }
         let e = Demo.acik ? 200 : g.erisim
-        if e == 401 || e == 403 { return "eşleşme yok" }
-        if e == 503 { return "ağ kapalı" }
+        if e == 401 || e == 403 { return L("eşleşme yok") }
+        if e == 503 { return L("ağ kapalı") }
+        let ad = depo.pcAd ?? L("bağlı")
         let h = g.canli.first?.hiz ?? g.kayitlar.first(where: { $0.hiz != nil })?.hiz
-        return h.map { "bağlı · " + WakeBicim.hiz($0) } ?? "bağlı"
+        return h.map { ad + " · " + WakeBicim.hiz($0) } ?? ad
     }
 
-    // Giden: sürenler (ilerleme), sıradakiler (PC yokken), gidenler.
-    private var gidenKutusu: some View {
-        let canli = g.canli.filter { $0.yon == .giden }
+    // Giden: sıradakiler (PC yokken) + gidenler. Süren aktarım üstteki kartta.
+    @ViewBuilder private var gidenGrubu: some View {
         let gitti = g.kayitlar.filter { $0.yon == .giden }
-        let n = canli.count + g.sirada.count + gitti.count
-        return WakeKutu(ad: "Giden", sayi: n) {
-            if n == 0 {
-                WakeBos(gelen: false)
-            } else {
-                ForEach(canli, id: \.id) { c in WakeSatir(ad: c.ad, alt: WakeBicim.canli(c), oran: c.oran, sag: .halka) }
+        if g.sirada.isEmpty && gitti.isEmpty {
+            Bos(simge: "arrow.up.circle", ad: "Giden yok").padding(.top, 24)
+        } else {
+            ListeGrubu {
                 ForEach(g.sirada) { s in
                     Button { siraAc(s) } label: {
-                        WakeSatir(ad: s.ad, alt: WakeBicim.boyut(s.boy) + " · " + L("sırada"), oran: 0, sag: .sirada)
+                        WakeSatir(ad: s.ad, alt: WakeBicim.boyut(s.boy), sag: .sirada)
                     }
                     .buttonStyle(Bas(olcek: 0.98))
                     .contextMenu {
@@ -325,7 +340,7 @@ struct WakeEkrani: View {
                 }
                 ForEach(gitti.prefix(20)) { k in
                     Button { Task { await onizleAc(k) } } label: {
-                        WakeSatir(ad: k.ad, alt: WakeBicim.kayit(k), oran: 1, sag: .tamam)
+                        WakeSatir(ad: k.ad, alt: WakeBicim.kayit(k), sag: .dosya)
                     }
                     .buttonStyle(Bas(olcek: 0.98))
                     .contextMenu {
@@ -342,21 +357,19 @@ struct WakeEkrani: View {
         }
     }
 
-    // Gelen: inenler (üstte) + gelenler. Dosyalar'dakine dokununca önizleme.
-    private var gelenKutusu: some View {
-        let canli = g.canli.filter { $0.yon == .gelen }
+    // Gelen: Dosyalar'dakine dokununca önizleme; Fotoğraflar'a geçenin sağında foto simgesi.
+    @ViewBuilder private var gelenGrubu: some View {
         let gelen = g.kayitlar.filter { $0.yon == .gelen }
-        return WakeKutu(ad: "Gelen", sayi: canli.count + gelen.count) {
-            if canli.isEmpty && gelen.isEmpty {
-                WakeBos(gelen: true)
-            } else {
-                ForEach(canli, id: \.id) { c in WakeSatir(ad: c.ad, alt: WakeBicim.boyut(c.boy), oran: 0, sag: .iniyor) }
+        if gelen.isEmpty {
+            Bos(simge: "arrow.down.circle", ad: "Gelen yok").padding(.top, 24)
+        } else {
+            ListeGrubu {
                 ForEach(gelen.prefix(30)) { k in
                     let foto = k.dosya == ""
                     Button {
                         Task { await onizleAc(k) }
                     } label: {
-                        WakeSatir(ad: k.ad, alt: WakeBicim.kayit(k), oran: 1, sag: foto ? .foto : .dosya)
+                        WakeSatir(ad: k.ad, alt: WakeBicim.kayit(k), sag: foto ? .foto : .dosya)
                     }
                     .buttonStyle(Bas(olcek: 0.98))
                     .contextMenu {
@@ -469,7 +482,7 @@ private struct WakeOnizleme: View {
                             Button(acik.sira ? L("Vazgeç") : L("Listeden kaldır"), systemImage: "minus.circle", action: son)
                         } else {
                             Button("Sil", systemImage: "trash", role: .destructive, action: son)
-                                .tint(T.kirmizi)
+                                .tint(T.tehlike)
                         }
                     }
                 }
@@ -546,323 +559,122 @@ private struct WakePaylasSayfa: UIViewControllerRepresentable {
     func updateUIViewController(_ c: UIActivityViewController, context: Context) {}
 }
 
-// Gönder kartı: PC'deki Bırak kartının tekne + V izi çizimi; altında serif ad ve seçim.
-private struct WakeKahraman: View {
-    let dosya: () -> Void
-    let foto: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var az
-    @State private var girdi = false
+// Süren aktarım kartı (maket .pcard + Flighty fazı): başlık satırı + faz, dosya adı, iPhone ——●—— PC rotası,
+// dev yüzde + MB + kalan süre. Gelen indirmenin ilerlemesi bilinmez: yüzde yerine dönen gösterge.
+private struct WakeFazKarti: View {
+    let c: WakeCanli
+    let pc: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ZStack {
-                WakeIz()
-                    .stroke(T.kartYazi.opacity(0.5), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                    .scaleEffect(x: girdi ? 1 : 0.001, y: 1, anchor: UnitPoint(x: WakeGeo.kq / 640, y: 0.5))   // iz tekneden açılır
-                    .opacity(girdi ? 1 : 0)
-                WakeTekne()
-                    .offset(x: girdi ? 0 : -40)
-                    .opacity(girdi ? 1 : 0)
-            }
-            .aspectRatio(640.0 / 156.0, contentMode: .fit)
-            .padding(.top, 18)
-            .accessibilityHidden(true)
-            HStack(alignment: .lastTextBaseline) {
-                Text("Gönder").font(F.serif(34, .title))
-                Spacer()
-                Menu {
-                    Button("Fotoğraflar", systemImage: "photo.on.rectangle", action: foto)
-                    Button("Dosyalar", systemImage: "folder", action: dosya)
-                } label: {
-                    Label("Seç", systemImage: "plus")
-                        .font(F.altKalin)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 40)
-                        .background(T.kartYazi.opacity(0.14), in: Capsule())
-                }
-                .accessibilityLabel("Gönderilecekleri seç")
-            }
-        }
-        .foregroundStyle(T.kartYazi)
-        .padding(.horizontal, 20)
-        .padding(.bottom, 18)
-        .background(T.kart, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .onAppear {
-            guard !girdi else { return }
-            if az { girdi = true } else { withAnimation(.timingCurve(0.2, 0.9, 0.2, 1, duration: 0.8).delay(0.12)) { girdi = true } }
-        }
-    }
-}
-
-// PC'deki TEKNE çiziminin aynı geometrisi (viewBox 640×156, kq=404, cy=78, uc=140).
-private enum WakeGeo {
-    static let kq: CGFloat = 404, cy: CGFloat = 78, uc: CGFloat = 140
-    static func olcek(_ r: CGRect) -> CGAffineTransform {
-        let s = min(r.width / 640, r.height / 156)
-        return CGAffineTransform(translationX: r.midX - 320 * s, y: r.midY - 78 * s).scaledBy(x: s, y: s)
-    }
-}
-
-private struct WakeIz: Shape {
-    func path(in r: CGRect) -> Path {
-        let (kq, cy, uc) = (WakeGeo.kq, WakeGeo.cy, WakeGeo.uc)
-        var p = Path()
-        for (dy, yay) in [(46.0, 0.0), (58.0, 8.0), (30.0, -4.0)] as [(CGFloat, CGFloat)] {
-            p.move(to: CGPoint(x: kq, y: cy - 14))
-            p.addQuadCurve(to: CGPoint(x: uc, y: cy - 14 - dy), control: CGPoint(x: (kq + uc) / 2, y: cy - 14 - dy * 0.42 - yay))
-            p.move(to: CGPoint(x: kq, y: cy + 14))
-            p.addQuadCurve(to: CGPoint(x: uc, y: cy + 14 + dy), control: CGPoint(x: (kq + uc) / 2, y: cy + 14 + dy * 0.42 + yay))
-        }
-        p.move(to: CGPoint(x: kq - 6, y: cy)); p.addLine(to: CGPoint(x: uc + 60, y: cy))
-        p.move(to: CGPoint(x: kq - 10, y: cy - 5)); p.addLine(to: CGPoint(x: uc + 110, y: cy - 9))
-        p.move(to: CGPoint(x: kq - 10, y: cy + 5)); p.addLine(to: CGPoint(x: uc + 110, y: cy + 9))
-        return p.applying(WakeGeo.olcek(r))
-    }
-}
-
-private struct WakeTekne: View {
-    var body: some View {
-        Canvas { c, s in
-            let t = WakeGeo.olcek(CGRect(origin: .zero, size: s))
-            let (kq, cy) = (WakeGeo.kq, WakeGeo.cy)
-            var govde = Path()
-            govde.move(to: CGPoint(x: kq, y: cy - 20))
-            govde.addLine(to: CGPoint(x: kq + 58, y: cy - 20))
-            govde.addCurve(to: CGPoint(x: kq + 100, y: cy), control1: CGPoint(x: kq + 80, y: cy - 20), control2: CGPoint(x: kq + 94, y: cy - 9))
-            govde.addCurve(to: CGPoint(x: kq + 58, y: cy + 20), control1: CGPoint(x: kq + 94, y: cy + 9), control2: CGPoint(x: kq + 80, y: cy + 20))
-            govde.addLine(to: CGPoint(x: kq, y: cy + 20))
-            govde.addQuadCurve(to: CGPoint(x: kq, y: cy - 20), control: CGPoint(x: kq - 4, y: cy))
-            govde.closeSubpath()
-            var guverte = Path()
-            guverte.move(to: CGPoint(x: kq + 8, y: cy - 12))
-            guverte.addLine(to: CGPoint(x: kq + 56, y: cy - 12))
-            guverte.addCurve(to: CGPoint(x: kq + 84, y: cy), control1: CGPoint(x: kq + 70, y: cy - 12), control2: CGPoint(x: kq + 80, y: cy - 6))
-            guverte.addCurve(to: CGPoint(x: kq + 56, y: cy + 12), control1: CGPoint(x: kq + 80, y: cy + 6), control2: CGPoint(x: kq + 70, y: cy + 12))
-            guverte.addLine(to: CGPoint(x: kq + 8, y: cy + 12))
-            let kamara = Path(roundedRect: CGRect(x: kq + 18, y: cy - 8, width: 30, height: 16), cornerRadius: 5)
-            let cizgi = StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
-            c.fill(govde.applying(t), with: .color(T.kartYazi.opacity(0.08)))
-            c.stroke(govde.applying(t), with: .color(T.kartYazi), style: cizgi)
-            c.stroke(guverte.applying(t), with: .color(T.kartYazi.opacity(0.55)), style: cizgi)
-            c.fill(kamara.applying(t), with: .color(T.kirmizi))
-        }
-    }
-}
-
-// PC kartı: PC'deki telefon kartının aynası (ad, durum, Gelen/Giden) + bu hafta (gelen mürekkep, giden kırmızı).
-private struct WakePCKarti: View {
-    let pcAd: String
-    let durum: String
-    let gelen: Int
-    let giden: Int
-    let hafta: [(gun: Date, gelen: Int64, giden: Int64)]
-    let bos: Bool
-    @Environment(\.accessibilityReduceMotion) private var az
-    @State private var boy = false
-
-    // durum ham Türkçe gelir (hasPrefix mantığı için); gösterimde çevrilir.
-    private var durumYazi: String {
-        durum.hasPrefix("bağlı · ") ? L("bağlı") + String(durum.dropFirst("bağlı".count)) : L(durum)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .center, spacing: 16) {
-                Image(systemName: "desktopcomputer")
-                    .font(.system(size: 34, weight: .light))
-                    .foregroundStyle(T.murekkep)
-                    .frame(width: 64, height: 64)
-                    .background(T.yuzey2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(pcAd).font(F.levha).foregroundStyle(T.murekkep).lineLimit(1)
-                    HStack(spacing: 6) {
-                        Circle().fill(durum.hasPrefix("bağlı") ? T.kirmizi : T.ikincil).frame(width: 6, height: 6)
-                        Text(durumYazi).font(F.kod).foregroundStyle(T.gumus).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            HStack(alignment: .bottom, spacing: 0) {
-                sayac(gelen, "Gelen")
-                sayac(giden, "Giden")
+        let giden = c.yon == .giden
+        let ilerliyor = giden && c.giden > 0
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Label("Aktarım", systemImage: giden ? "arrow.up" : "arrow.down")
+                    .font(F.dip.weight(.semibold))
+                    .foregroundStyle(T.gumus)
+                FazRozeti(metin: giden ? "Gidiyor" : "Geliyor", tur: .gidiyor)
                 Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(toplam.0).font(F.serif(46, .largeTitle)).foregroundStyle(T.murekkep)
-                        Text(toplam.1).font(F.serif(17, .title3)).foregroundStyle(T.gumus)
-                    }
-                    Text("bu hafta").font(F.minik).foregroundStyle(T.gumus)
-                }
+                if ilerliyor { Text(WakeBicim.hiz(c.hiz)).font(F.kod).foregroundStyle(T.gumus) }
             }
-            grafik
-        }
-        .padding(20)
-        .kagit(24)
-        .onAppear {
-            guard !boy else { return }
-            if az { boy = true } else { withAnimation(.timingCurve(0.2, 0.9, 0.2, 1, duration: 0.7).delay(0.2)) { boy = true } }
-        }
-    }
-
-    private func sayac(_ n: Int, _ ad: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(n)").font(F.mono(22, .title2, orta: true)).foregroundStyle(T.murekkep)
-                .contentTransition(.numericText(value: Double(n)))
-            Text(L(ad)).font(F.minik).foregroundStyle(T.gumus)
-        }
-        .frame(minWidth: 64, alignment: .leading)
-    }
-
-    private var toplam: (String, String) {
-        let t = hafta.reduce(Int64(0)) { $0 + $1.gelen + $1.giden }
-        let s = WakeBicim.boyut(t)
-        let p = s.split(separator: " ")
-        return p.count == 2 ? (String(p[0]), String(p[1])) : (s, "")
-    }
-
-    private var grafik: some View {
-        let m = Double(max(hafta.map { $0.gelen + $0.giden }.max() ?? 0, 1))
-        let gun = DateFormatter()
-        gun.locale = Locale.current
-        gun.dateFormat = "EEEEE"
-        return HStack(alignment: .bottom, spacing: 8) {
-            ForEach(Array(hafta.enumerated()), id: \.offset) { i, h in
-                VStack(spacing: 6) {
-                    GeometryReader { geo in
-                        let yuk = geo.size.height
-                        VStack(spacing: 3) {
-                            Spacer(minLength: 0)
-                            if h.giden > 0 { cubuk(T.kirmizi, max(3, yuk * Double(h.giden) / m)) }
-                            cubuk(i == 6 ? T.murekkep : T.murekkep.opacity(0.35),
-                                  bos ? 3 : max(3, yuk * Double(h.gelen) / m))
-                        }
-                        .scaleEffect(x: 1, y: boy ? 1 : 0.02, anchor: .bottom)
-                        .animation(az ? nil : .timingCurve(0.2, 0.9, 0.2, 1, duration: 0.7).delay(Double(i) * 0.045), value: boy)
-                    }
-                    Text(gun.string(from: h.gun)).font(F.kod).foregroundStyle(i == 6 ? T.murekkep : T.gumus)
-                }
-            }
-        }
-        .frame(height: 120)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Bu hafta \(toplam.0) \(toplam.1)")
-    }
-
-    private func cubuk(_ c: Color, _ h: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 5, style: .continuous).fill(c).frame(height: h)
-    }
-}
-
-// Liste kutusu: başlık + sayı, satırlar kağıt yüzeyde.
-private struct WakeKutu<Icerik: View>: View {
-    let ad: String
-    let sayi: Int
-    @ViewBuilder let icerik: Icerik
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Etiket(metin: ad, sag: "\(sayi)")
-                .padding(.horizontal, 4)
-                .padding(.bottom, 6)
-            VStack(spacing: 0) { icerik }
-                .padding(.vertical, 4)
-                .kagit(20)
-        }
-    }
-}
-
-private struct WakeSatir: View {
-    enum Sag { case halka, sirada, tamam, iniyor, dosya, foto }
-    let ad: String
-    let alt: String
-    let oran: Double
-    let sag: Sag
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: WakeBicim.simge(ad))
-                .font(.system(size: 17, weight: .regular))
+            Text(c.ad)
+                .font(F.levha)
                 .foregroundStyle(T.murekkep)
-                .frame(width: 40, height: 40)
-                .background(T.yuzey2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(ad).font(F.mono(14, .body)).foregroundStyle(T.murekkep).lineLimit(1).truncationMode(.middle)
-                Text(alt).font(F.kod).foregroundStyle(T.gumus).lineLimit(1)
-                    .contentTransition(.numericText())
+                .lineLimit(1).truncationMode(.middle)
+                .padding(.top, 12)
+            WakeRota(sol: giden ? "iPhone" : pc, sag: giden ? pc : "iPhone", oran: giden ? c.oran : nil)
+                .padding(.top, 14)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if giden {
+                    Text(c.oran.formatted(.percent.precision(.fractionLength(0))))
+                        .font(.system(size: 44, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(T.murekkep)
+                        .contentTransition(.numericText(value: c.oran))
+                    Text(WakeBicim.boyut(c.giden) + " / " + WakeBicim.boyut(c.boy))
+                        .font(F.sayiAlt).foregroundStyle(T.gumus)
+                    Spacer(minLength: 8)
+                    if let k = kalan { Text(k).font(F.sayiAlt).foregroundStyle(T.gumus) }
+                } else {
+                    ProgressView().controlSize(.regular).tint(T.vurguYazi)
+                    Text(WakeBicim.boyut(c.boy)).font(F.sayiAlt).foregroundStyle(T.gumus)
+                    Spacer(minLength: 0)
+                }
             }
-            Spacer(minLength: 8)
-            sagTaraf
+            .lineLimit(1)
+            .padding(.top, 12)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .contentShape(Rectangle())
-        .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+        .kartli()
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var sagTaraf: some View {
-        switch sag {
-        case .halka:
-            ZStack {
-                Circle().stroke(T.yuzey2, lineWidth: 2.5)
-                Circle().trim(from: 0, to: oran).stroke(T.murekkep, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.2), value: oran)
-            }
-            .frame(width: 26, height: 26)
-        case .iniyor:
-            ProgressView().controlSize(.small).tint(T.murekkep).frame(width: 26, height: 26)
-        case .sirada:
-            Image(systemName: "clock").foregroundStyle(T.gumus).frame(width: 26, height: 26)
-        case .tamam:
-            Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.murekkep)
-                .frame(width: 26, height: 26)
-        case .dosya:
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.ikincil)
-                .frame(width: 26, height: 26)
-        case .foto:
-            Image(systemName: "photo.on.rectangle").font(.system(size: 14)).foregroundStyle(T.gumus)
-                .frame(width: 26, height: 26)
-        }
+    // "~12 sn": hız bilinince; sistem birim biçimi (dil kendiliğinden).
+    private var kalan: String? {
+        let h = c.hiz * 1_000_000
+        guard c.giden > 0, h > 1 else { return nil }
+        let s = Int((Double(c.boy - c.giden) / h).rounded(.up))
+        return "~" + Duration.seconds(s).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 1))
     }
 }
 
-// Boş durum: PC'deki ince çizgi diliyle tek çizim + tek kelime.
-private struct WakeBos: View {
-    let gelen: Bool
+// Rota (.route): iki uç + ince yol; dolu kısım vurgu, ucunda nokta. oran nil: belirsiz (yalnız uçlar).
+private struct WakeRota: View {
+    let sol: String
+    let sag: String
+    let oran: Double?
+
     var body: some View {
-        VStack(spacing: 10) {
-            Canvas { c, s in
-                let k = min(s.width / 190, s.height / 120)
-                let t = CGAffineTransform(translationX: (s.width - 190 * k) / 2, y: 0).scaledBy(x: k, y: k)
-                var p = Path(), kesik = Path()
-                if gelen {
-                    p.move(to: CGPoint(x: 150, y: 60)); p.addLine(to: CGPoint(x: 30, y: 22))
-                    p.move(to: CGPoint(x: 150, y: 60)); p.addLine(to: CGPoint(x: 30, y: 98))
-                    kesik.move(to: CGPoint(x: 150, y: 60)); kesik.addLine(to: CGPoint(x: 70, y: 44))
-                    kesik.move(to: CGPoint(x: 150, y: 60)); kesik.addLine(to: CGPoint(x: 70, y: 76))
-                } else {
-                    p.move(to: CGPoint(x: 40, y: 60)); p.addLine(to: CGPoint(x: 150, y: 30))
-                    p.move(to: CGPoint(x: 40, y: 60)); p.addLine(to: CGPoint(x: 150, y: 90))
-                    kesik.move(to: CGPoint(x: 40, y: 60)); kesik.addLine(to: CGPoint(x: 122, y: 47))
-                    kesik.move(to: CGPoint(x: 40, y: 60)); kesik.addLine(to: CGPoint(x: 122, y: 73))
+        HStack(spacing: 12) {
+            Text(sol).font(F.altKalin).foregroundStyle(T.murekkep).lineLimit(1)
+            GeometryReader { geo in
+                let w = geo.size.width
+                let o = CGFloat(oran ?? 0)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(T.dolgu).frame(height: 3)
+                    Capsule().fill(T.vurgu).frame(width: w * o, height: 3)
+                    Circle().fill(T.vurgu).frame(width: 10, height: 10)
+                        .offset(x: max(0, min(w - 10, w * o - 5)))
+                        .opacity(oran == nil ? 0 : 1)
                 }
-                var oz = Path()
-                let x: CGFloat = gelen ? 174 : 26, yon: CGFloat = gelen ? -1 : 1
-                oz.move(to: CGPoint(x: x, y: 60))
-                oz.addCurve(to: CGPoint(x: x + yon * 28, y: 70), control1: CGPoint(x: x + yon * 6, y: 68), control2: CGPoint(x: x + yon * 16, y: 70))
-                oz.addLine(to: CGPoint(x: x + yon * 28, y: 50))
-                oz.addCurve(to: CGPoint(x: x, y: 60), control1: CGPoint(x: x + yon * 16, y: 50), control2: CGPoint(x: x + yon * 6, y: 52))
-                c.stroke(p.applying(t), with: .color(T.ikincil), lineWidth: 1.2)
-                c.stroke(kesik.applying(t), with: .color(T.ikincil), style: StrokeStyle(lineWidth: 1.2, dash: [2, 5]))
-                c.fill(oz.applying(t), with: .color(gelen ? T.ikincil : T.kirmizi))
+                .frame(maxHeight: .infinity)
+                .animation(.linear(duration: 0.2), value: o)
             }
-            .frame(height: 84)
-            .accessibilityHidden(true)
-            Text(gelen ? L("Gelen yok") : L("Giden yok")).font(F.altKalin).foregroundStyle(T.gumus)
+            .frame(height: 12)
+            Text(sag).font(F.altKalin).foregroundStyle(T.murekkep).lineLimit(1)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
+        .accessibilityHidden(true)
+    }
+}
+
+// Liste satırı (.cell): renkli karo + ad (ortadan kısalır) + alt satır + sağ öğe; en az 58 pt.
+private struct WakeSatir: View {
+    enum Sag { case sirada, dosya, foto }
+    let ad: String
+    let alt: String
+    let sag: Sag
+
+    var body: some View {
+        HStack(spacing: 14) {
+            RenkKaro(simge: WakeBicim.simge(ad), renk: WakeBicim.renk(ad))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ad).font(F.govde).foregroundStyle(T.murekkep).lineLimit(1).truncationMode(.middle)
+                Text(alt).font(F.dip).foregroundStyle(T.gumus).lineLimit(1)
+                    .contentTransition(.numericText())
+            }
+            .padding(.vertical, 10)
+            Spacer(minLength: 8)
+            switch sag {
+            case .sirada:
+                FazRozeti(metin: "Sırada", simge: "clock")
+            case .dosya:
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.ikincil)
+            case .foto:
+                Image(systemName: "photo.on.rectangle").font(.system(size: 14)).foregroundStyle(T.gumus)
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 58)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -897,6 +709,14 @@ enum WakeBicim {
         if t.conforms(to: .archive) { return "doc.zipper" }
         if t.conforms(to: .pdf) { return "doc.richtext" }
         return "doc"
+    }
+    // Karo rengi (maket: foto mor, video kırmızımsı, ses turuncu, diğer gri).
+    static func renk(_ ad: String) -> Color {
+        let t = UTType(filenameExtension: (ad as NSString).pathExtension)
+        if t?.conforms(to: .movie) == true { return Color(uiColor: UIColor(hex: 0xD6455B)) }
+        if t?.conforms(to: .image) == true { return Color(uiColor: UIColor(hex: 0x5B5BD6)) }
+        if t?.conforms(to: .audio) == true { return T.turuncu }
+        return Color(uiColor: UIColor(hex: 0x8A8A8E))
     }
 }
 
