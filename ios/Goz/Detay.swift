@@ -1,11 +1,13 @@
 import SwiftUI
 
-// İnceleme detayı (Fotoğraflar gibi): üstte kareler, altta okunur not. Geri bildirim alt araç çubuğunda,
-// nadir eylemler ⋯ menüsünde.
+// İnceleme detayı (maket Göz kartı): üstte kareler, tür çipi + kanal, büyük başlık, olgu satırları (etiket sütunu +
+// metin), Fikir kartı, Sor. Geri bildirim alt araç çubuğunda, nadir eylemler ⋯ menüsünde.
 struct Detay: View {
     @EnvironmentObject private var depo: Depo
     @Environment(\.accessibilityReduceMotion) private var az
     @Environment(\.dismiss) private var kapat
+    @Environment(\.dynamicTypeSize) private var yazi
+    @ScaledMetric(relativeTo: .footnote) private var etiketEn: CGFloat = 96
     let id: String
     @AppStorage(Koleksiyon.anahtar) private var kol = ""
     @State private var silSor = false
@@ -101,35 +103,43 @@ struct Detay: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 medya(inc)
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        if let t = inc.rozet ?? inc.tur, !t.isEmpty { FazRozeti(metin: t) }
+                        Text([inc.ad, inc.gun].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(F.dip).foregroundStyle(T.gumus).lineLimit(1)
+                    }
+                    .accessibilityElement(children: .combine)
                     Text(inc.baslikMetni).font(F.baslik).foregroundStyle(T.murekkep)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text([inc.ad, inc.rozet ?? inc.tur, inc.gun].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(F.alt).foregroundStyle(T.gumus)
                 }
                 .padding(.horizontal, 20).padding(.top, 18)
 
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 12) {
                     if let b = inc.bolum {
                         if [b.konu, b.dogru, b.yarar, b.bicim].contains(where: { $0?.isEmpty == false }) {
-                            bolum("square.and.pencil", "Senin notun", b.istek)
-                            bolum("text.alignleft", "Ne anlatıyor", b.konu)
-                            bolum("checkmark.seal", "Doğru mu", b.dogru, bekliyor: inc.dogrulaniyor == true)
-                            bolum("rectangle.on.rectangle", "Biçim", b.bicim)
+                            ListeGrubu(ayracGirinti: 18) {
+                                olgu("Senin notun", b.istek)
+                                olgu("Ne anlatıyor", b.konu)
+                                olgu("Doğru mu", b.dogru, bekliyor: inc.dogrulaniyor == true)
+                                olgu("Biçim", b.bicim)
+                            }
                             if let f = b.yarar, !f.isEmpty { fikir(inc, "İşimize yarar mı", f) }
                         } else {
-                            bolum("square.and.pencil", "Senin notun", b.istek)
-                            bolum("bolt", "Kanca", b.kanca)
-                            bolum("eyedropper", "Görsel dil", b.gorsel)
-                            bolum("text.quote", "Anlatım", b.anlatim)
-                            bolum("chart.line.uptrend.xyaxis", "Neden tutmuş", b.neden)
+                            ListeGrubu(ayracGirinti: 18) {
+                                olgu("Senin notun", b.istek)
+                                olgu("Kanca", b.kanca)
+                                olgu("Görsel dil", b.gorsel)
+                                olgu("Anlatım", b.anlatim)
+                                olgu("Neden tutmuş", b.neden)
+                            }
                             if let f = b.fikir, !f.isEmpty { fikir(inc, "Somut fikir", f) }
                         }
                     }
-                    sorular(inc)
+                    sorular(inc).padding(.top, 14)
                 }
-                .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 32)
+                .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 32)
             }
         }
     }
@@ -155,7 +165,7 @@ struct Detay: View {
         VStack(alignment: .leading, spacing: 6) {
             Kare(id: inc.id, n: n)
                 .frame(height: 400)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             if !tek {
                 Text(ad)
                     .font(F.kod)
@@ -168,50 +178,58 @@ struct Detay: View {
         .accessibilityLabel(tek ? "Kare" : "\(ad) kare")
     }
 
-    @ViewBuilder private func bolum(_ simge: String, _ ad: String, _ metin: String?, bekliyor: Bool = false) -> some View {
+    // Olgu satırı (.facts): solda 96 pt etiket sütunu, sağda metin. Büyük yazıda alt alta.
+    @ViewBuilder private func olgu(_ ad: String, _ metin: String?, bekliyor: Bool = false) -> some View {
         if let metin, !metin.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Label(L(ad), systemImage: simge)
+            let dizim = yazi.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+            dizim {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L(ad)).font(F.dip).foregroundStyle(T.gumus)
                     if bekliyor {
-                        if !az { ProgressView().controlSize(.mini) }
-                        Text("doğrulanıyor")
+                        HStack(spacing: 4) {
+                            if !az { ProgressView().controlSize(.mini) }
+                            Text("doğrulanıyor")
+                        }
+                        .font(F.minik).foregroundStyle(T.vurguYazi)
                     }
                 }
-                .font(F.altKalin).foregroundStyle(T.gumus)
-                Text(Zaman.metin(metin, depo.bul(id)?.url)).font(F.govde).foregroundStyle(T.murekkep)
-                    .tint(T.murekkep)
+                .frame(width: yazi.isAccessibilitySize ? nil : etiketEn, alignment: .leading)
+                Text(Zaman.metin(metin, depo.bul(id)?.url)).font(F.alt).foregroundStyle(T.murekkep)
+                    .tint(T.vurguYazi)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.horizontal, 18).padding(.vertical, 12)
             .accessibilityElement(children: .combine)
         }
     }
 
-    // Somut fikir: tek yüzey, içinde İşe dönüştür.
+    // Somut fikir (.pcard): ampul + metin + İşe dönüştür ana düğmesi.
     private func fikir(_ inc: Inc, _ ad: String, _ metin: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(L(ad), systemImage: "lightbulb").font(F.altKalin).foregroundStyle(T.gumus)
-            Text(metin).font(F.govdeKalin).foregroundStyle(T.murekkep)
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L(ad), systemImage: "lightbulb.fill")
+                .font(F.dip).foregroundStyle(T.turuncuYazi)
+            Text(metin).font(F.levha).foregroundStyle(T.murekkep)
                 .fixedSize(horizontal: false, vertical: true)
             Button { projeSor = true } label: {
                 Label(isDurum == 2 ? L("Eklendi") : isDurum == 3 ? L("Gitmedi") : L("İşe dönüştür"),
                       systemImage: isDurum == 2 ? "checkmark.circle.fill" : isDurum == 3 ? "exclamationmark.circle" : "arrow.right.circle")
-                    .frame(maxWidth: .infinity)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .buttonStyle(.bordered).controlSize(.large).tint(T.murekkep)
+            .buttonStyle(.ana)
             .symbolEffect(.bounce, value: az ? 0 : isDurum)
             .disabled(depo.taban == nil || isDurum == 1)
-            .padding(.top, 4)
+            .padding(.top, 8)
             .confirmationDialog("Proje", isPresented: $projeSor, titleVisibility: .visible) {
                 ForEach(depo.projeler, id: \.self) { p in
                     Button(p) { isGonder(inc, metin, p) }
                 }
             }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(T.yuzey, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .kartli()
     }
 
     private func isGonder(_ inc: Inc, _ metin: String, _ proje: String) {
@@ -226,37 +244,43 @@ struct Detay: View {
         }
     }
 
-    // Soru sor (v10 /soru): her soru tek küçük API çağrısı; son maliyet başlıkta görünür.
+    // Soru sor (v10 /soru): her soru tek küçük API çağrısı; son maliyet bölüm başlığının sağında.
     private func sorular(_ inc: Inc) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("Sor", systemImage: "bubble.left").font(F.altKalin)
-                Spacer()
-                if let n = soruNot { Text(n).font(F.kod) }
-            }
-            .foregroundStyle(T.gumus)
-            ForEach(Array((inc.sorular ?? []).enumerated()), id: \.offset) { _, s in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(s.soru ?? "").font(F.altKalin).foregroundStyle(T.gumus)
-                    Text(Zaman.metin(s.cevap ?? "", inc.url)).font(F.govde).foregroundStyle(T.murekkep)
-                        .tint(T.murekkep)
-                        .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 10) {
+            Etiket(metin: "Sor", sag: soruNot)
+                .padding(.horizontal, 4)
+            let l = inc.sorular ?? []
+            if !l.isEmpty {
+                ListeGrubu(ayracGirinti: 18) {
+                    ForEach(Array(l.enumerated()), id: \.offset) { _, s in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(s.soru ?? "").font(F.dip).foregroundStyle(T.gumus)
+                            Text(Zaman.metin(s.cevap ?? "", inc.url)).font(F.alt).foregroundStyle(T.murekkep)
+                                .tint(T.vurguYazi)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18).padding(.vertical, 12)
+                        .accessibilityElement(children: .combine)
+                    }
                 }
-                .accessibilityElement(children: .combine)
             }
+            // .srch: dolgu zemin, 12 köşe; gönder vurgu mavi.
             HStack(spacing: 8) {
                 TextField("Soru · ücretli", text: $soru)
                     .submitLabel(.send)
                     .onSubmit { sor(inc) }
-                    .padding(.horizontal, 14).padding(.vertical, 11)
-                    .background(T.yuzey, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .font(F.govde)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(T.dolgu2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 Button { sor(inc) } label: {
                     Group {
                         if soruyor { ProgressView() } else { Image(systemName: "arrow.up.circle.fill").font(.title) }
                     }
                     .frame(width: 44, height: 44)
                 }
-                .foregroundStyle(T.murekkep)
+                .foregroundStyle(T.vurgu)
                 .disabled(depo.taban == nil || soruyor || soru.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityLabel("Sor")
             }

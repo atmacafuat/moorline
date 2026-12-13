@@ -417,7 +417,7 @@ struct Kare: View {
     let id: String
     var n: Int = 1
     var doldur = true
-    var fon: Color = T.yuzey2
+    var fon: Color = T.dolgu2
     @State private var im: UIImage?
 
     var body: some View {
