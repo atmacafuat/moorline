@@ -1,4 +1,5 @@
 import AVFoundation
+import CryptoKit
 import Network
 import Security
 import SwiftUI
@@ -91,6 +92,15 @@ enum Eslestirici {
     enum Kayit { case tamam(PcKaydi), sir, ulasilamadi }
     enum Onay { case onayli, bekliyor, reddedildi, ulasilamadi }
 
+    // İki ekranda aynı 6 haneli doğrulama kodu. PC jetonun SHA-256'sını zaten saklar (cihazlar kaydı "jeton" alanı),
+    // protokol değişmeden aynı kodu oradan hesaplar: d = SHA256(jeton UTF-8), kod = BE-UInt32(d[0..<4]) % 1_000_000,
+    // 6 haneye sıfırla doldurulur. Deneme vektörü: jeton "abc" → "432319".
+    static func kod(_ jeton: String) -> String {
+        let d = Array(SHA256.hash(data: Data(jeton.utf8)))
+        let n = (UInt32(d[0]) << 24 | UInt32(d[1]) << 16 | UInt32(d[2]) << 8 | UInt32(d[3])) % 1_000_000
+        return String(format: "%06u", n)
+    }
+
     // QR'daki sabitle POST /eslestir; ilk yanıt veren adres kazanır. Sır yalnız bu istekte kullanılır, saklanmaz.
     static func kaydol(_ q: QRVeri, cihazAdi: String) async -> Kayit {
         let o = Oturum(s: Sabitleyici.oturum(.ephemeral, Sabitleyici(pin: q.pin)))
@@ -157,6 +167,8 @@ struct EslesSayfasi: View {
     @State private var tamam = 0
     @State private var hata = 0
     @State private var gorev: Task<Void, Never>?
+    @State private var bitis = Date()   // onay bekleme sonu (kalan süre göstergesi ile aynı saat)
+    @Environment(\.accessibilityReduceMotion) private var az
 
     enum Evre: Equatable {
         case tara, izin, gonder, onay, bitti
@@ -228,40 +240,69 @@ struct EslesSayfasi: View {
             } label: {
                 Label("Ayarlar", systemImage: "gearshape").lineLimit(1)
             }
-            .buttonStyle(.glass)
-            .foregroundStyle(T.murekkep)
+            .buttonStyle(.hap)
         }
         .foregroundStyle(T.gumus)
     }
 
-    // PC'de açılan onay kartının küçük çizimi: ne yapılacağı okumadan görünür; onay gelince kendiliğinden geçer.
+    // Maket "Kodlar aynı mı?": PC kartının küçük çizimi, iki ekranda aynı 6 hane, kalan süre, altta İptal.
+    // Onay gelince kendiliğinden geçer.
     private var onayGorunumu: some View {
         let pcAdi: String = esles.kayit?.ad ?? "PC"
-        let baslik = Text("PC'de Onayla'ya bas")
-            .font(F.baslik).foregroundStyle(T.murekkep)
-            .lineLimit(1).minimumScaleFactor(0.6)
-        let yeniden = Button { yenidenTara() } label: {
-            Label("Yeni QR", systemImage: "qrcode.viewfinder").lineLimit(1)
-        }
-        .buttonStyle(.glass)
-        .foregroundStyle(T.gumus)
+        let kod = esles.kayit.map { Eslestirici.kod($0.jeton) } ?? ""
+        let gorunen = kod.count == 6 ? "\(kod.prefix(3)) \(kod.suffix(3))" : kod
         return VStack(spacing: 0) {
+            Spacer(minLength: 24)
             PcOnayCizimi(telefon: String(UIDevice.current.name.prefix(40)), pc: pcAdi)
-            baslik.padding(.top, 32).padding(.horizontal, 20)
-            Label(pcAdi, systemImage: "desktopcomputer")
-                .font(F.kod).foregroundStyle(T.gumus)
-                .lineLimit(1)
-                .padding(.top, 8)
-            yeniden.padding(.top, 40)
+            Text("Kodlar aynı mı?")
+                .font(.system(size: 26, weight: .bold))
+                .foregroundStyle(T.murekkep)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.top, 36)
+                .accessibilityAddTraits(.isHeader)
+            Text(gorunen)
+                .font(.system(size: 34, weight: .semibold).monospacedDigit())
+                .tracking(34 * 0.14)
+                .foregroundStyle(T.murekkep)
+                .padding(.top, 14)
+                .accessibilityLabel(kod.map { String($0) }.joined(separator: " "))
+            Text("PC'de Onayla'ya bas")
+                .font(F.alt).foregroundStyle(T.gumus)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.top, 6)
+            HStack(spacing: 6) {
+                Image(systemName: "timer").accessibilityHidden(true)
+                Text(timerInterval: Date()...max(Date(), bitis), countsDown: true)
+                    .font(F.sayiAlt)
+            }
+            .foregroundStyle(T.gumus)
+            .padding(.top, 10)
+            Button { yenidenTara() } label: {
+                Label("Yeni QR", systemImage: "qrcode.viewfinder")
+            }
+            .buttonStyle(.hapIkincil)
+            .padding(.top, 20)
+            Spacer(minLength: 24)
+            Button { iptal() } label: { Text("İptal") }
+                .buttonStyle(.anaIkincil)
         }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 16)
         .accessibilityElement(children: .contain)
     }
 
+    // Maket .okbig: yeşil daire + onay, "Eşleşti"; zıplayarak gelir (Hareketi azalt: yalnız görünür).
     private var bittiGorunumu: some View {
-        Image(systemName: "checkmark.circle.fill")
-            .font(.system(size: 64, weight: .light))
-            .foregroundStyle(T.murekkep)
-            .accessibilityLabel("Eşleşti")
+        VStack(spacing: 22) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 44, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 96, height: 96)
+                .background(T.yesil, in: Circle())
+            Text("Eşleşti").font(F.buyuk).foregroundStyle(T.murekkep)
+        }
+        .transition(az ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+        .accessibilityElement(children: .combine)
     }
 
     private func hataGorunumu(_ simge: String, _ metin: String) -> some View {
@@ -273,8 +314,7 @@ struct EslesSayfasi: View {
             Button { yenidenTara() } label: {
                 Label("Tekrar dene", systemImage: "qrcode.viewfinder").lineLimit(1)
             }
-            .buttonStyle(.glassProminent)
-            .tint(T.kirmizi)
+            .buttonStyle(.hap)
         }
         .foregroundStyle(T.gumus)
     }
@@ -321,13 +361,16 @@ struct EslesSayfasi: View {
         }
     }
 
-    // §3.3: 1 sn'de bir (PC'de basılınca hemen geçsin), en çok ~5 dk.
+    // §3.3: 1 sn'de bir (PC'de basılınca hemen geçsin), en çok 5 dk (bitis; ekrandaki sayaç aynı saat).
     private func bekle() async {
-        for _ in 0..<300 {
+        bitis = Date().addingTimeInterval(300)
+        while Date() < bitis {
             if Task.isCancelled || evre != .onay { return }
-            switch await Eslestirici.onay() {
+            let sonuc = await Eslestirici.onay()
+            if Task.isCancelled || evre != .onay { return }   // İptal yoklama sürerken basıldı
+            switch sonuc {
             case .onayli:
-                evre = .bitti
+                if az { evre = .bitti } else { withAnimation(H.zipla) { evre = .bitti } }
                 tamam += 1
                 try? await Task.sleep(for: .seconds(1))
                 kapat()
@@ -341,6 +384,14 @@ struct EslesSayfasi: View {
             }
         }
         if evre == .onay { evre = .hata("clock", "Süre doldu") }
+    }
+
+    // İptal: bekleyen kayıt silinir (elle: sayfa kendiliğinden yeniden açılmaz), sayfa kapanır.
+    private func iptal() {
+        gorev?.cancel()
+        evre = .bekle
+        if let k = esles.kayit, !k.onay { esles.kaldir() }
+        kapat()
     }
 
     // Onay bekleyen kayıt varsa bırakılır; yeni QR baştan.
@@ -365,7 +416,7 @@ struct PcOnayCizimi: View {
             HStack(spacing: 10) {
                 Image(systemName: "iphone")
                     .font(.system(size: 30, weight: .light))
-                    .foregroundStyle(T.kirmizi)
+                    .foregroundStyle(T.vurgu)
                 noktalar(t)
                 ekran(t)
             }
@@ -379,7 +430,7 @@ struct PcOnayCizimi: View {
             ForEach(0..<3, id: \.self) { i in
                 let faz: Double = (t * 1.2 - Double(i) * 0.18).truncatingRemainder(dividingBy: 1)
                 let parlak: Double = max(0.2, 1 - abs(faz - 0.4) * 2.2)
-                Circle().fill(T.kirmizi)
+                Circle().fill(T.vurgu)
                     .frame(width: 6, height: 6)
                     .opacity(parlak)
             }
@@ -393,14 +444,14 @@ struct PcOnayCizimi: View {
                 .font(F.minik).foregroundStyle(T.murekkep)
                 .lineLimit(1).minimumScaleFactor(0.6)
             HStack(spacing: 5) {
-                Capsule().fill(T.yuzey2)
+                Capsule().fill(T.dolgu)
                     .frame(width: 34, height: 16)
                     .overlay { Text("Reddet").font(.system(size: 7, weight: .semibold)).foregroundStyle(T.gumus) }
-                Capsule().fill(T.kirmizi)
+                Capsule().fill(T.vurgu)
                     .frame(width: 48, height: 16)
                     .overlay { Text("Onayla").font(.system(size: 7, weight: .semibold)).foregroundStyle(.white) }
                     .background {
-                        Capsule().stroke(T.kirmizi, lineWidth: 2)
+                        Capsule().stroke(T.vurgu, lineWidth: 2)
                             .scaleEffect(1 + nabiz * 0.5)
                             .opacity(az ? 0 : 1 - nabiz)
                     }
@@ -413,7 +464,7 @@ struct PcOnayCizimi: View {
         return VStack(spacing: 0) {
             kart
                 .frame(width: 150, height: 96)
-                .background(T.yuzey2, in: govde)
+                .background(T.dolgu, in: govde)
                 .overlay { govde.stroke(T.cizgi, lineWidth: 1.5) }
             Rectangle().fill(T.cizgi).frame(width: 4, height: 12)
             Capsule().fill(T.cizgi).frame(width: 46, height: 4)
