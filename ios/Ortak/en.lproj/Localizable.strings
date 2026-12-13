@@ -320,3 +320,12 @@
 "Yukarı ok" = "Up arrow";
 "Aşağı ok" = "Down arrow";
 "Sağ ok" = "Right arrow";
+
+/* Tasarım v3 sözlüğü: Wake → Aktarım, Conch → Ses, Masaüstü → PC, iPhone "Ekran > Ekran" → Yayın */
+"Aktarım" = "Transfer";
+"Yayın" = "Stream";
+"Ekran" = "Display";
+"Kamera" = "Camera";
+"Aranıyor" = "Searching";
+"PC'ye gidiyor" = "Sending to PC";
+"PC'den geliyor" = "Receiving from PC";

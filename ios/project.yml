@@ -18,7 +18,8 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Goz
+      - path: Goz
+        excludes: ["TASARIM.md"]   # yalnız geliştirici notu, pakete girmez
       - Ortak
       - Flux   # yalnız uygulama hedefi; GozPaylas'a girmez
       - Odak
@@ -39,9 +40,9 @@ targets:
           - en
         UIRequiresFullScreen: true
         NSLocalNetworkUsageDescription: "Moorline, yerel ağdaki eşleştirdiğin bilgisayarına paylaştıklarını gönderir ve onu uzaktan yönetir."
-        NSPhotoLibraryAddUsageDescription: "Moorline, bilgisayardan Wake ile gönderdiğin fotoğraf ve videoları Fotoğraflar'a ekler."
-        NSPhotoLibraryUsageDescription: "Moorline, Wake ile gelen fotoğraf ve videoları Fotoğraflar'a ekler ve uygulamada önizlemen için açar."
-        # Wake: PC'den gelen dosyalar Dosyalar › Moorline › Wake'te görünür
+        NSPhotoLibraryAddUsageDescription: "Moorline, PC'den Aktarım ile gönderdiğin fotoğraf ve videoları Fotoğraflar'a ekler."
+        NSPhotoLibraryUsageDescription: "Moorline, Aktarım ile gelen fotoğraf ve videoları Fotoğraflar'a ekler ve uygulamada önizlemen için açar."
+        # Aktarım (kodda Wake): PC'den gelen dosyalar Dosyalar › Moorline › Wake'te görünür (klasör adı değişmez)
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         NSCameraUsageDescription: "Moorline, bilgisayarındaki eşleştirme QR kodunu okumak ve telefonu USB ile bilgisayarına kamera olarak bağlamak için kamerayı kullanır."
@@ -51,16 +52,6 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UILaunchScreen: {}
-        # Goz/Fontlar (OFL, lisanslar yanında); paylaşım uzantısı sistem yazısında kalır.
-        UIAppFonts:
-          - Geist-Regular.ttf
-          - Geist-Medium.ttf
-          - Geist-SemiBold.ttf
-          - Geist-Bold.ttf
-          - GeistMono-Regular.ttf
-          - GeistMono-Medium.ttf
-          - InstrumentSerif-Regular.ttf
-          - InstrumentSerif-Italic.ttf
         CADisableMinimumFrameDurationOnPhone: true
         # Yön ekran başına Temsilci'deki maskeyle kilitlenir (varsayılan dikey).
         UISupportedInterfaceOrientations:
@@ -116,12 +107,12 @@ targets:
     info:
       path: WakePaylas/Info.plist
       properties:
-        CFBundleDisplayName: "Wake"
+        CFBundleDisplayName: "Aktarım"
         CFBundleLocalizations:
           - tr
           - en
         MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
-        NSLocalNetworkUsageDescription: "Wake, paylaştığın dosyaları aynı Wi-Fi ağındaki bilgisayarına olduğu gibi gönderir."
+        NSLocalNetworkUsageDescription: "Moorline Aktarım, paylaştığın dosyaları aynı Wi-Fi ağındaki bilgisayarına olduğu gibi gönderir."
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSExtension:
@@ -146,7 +137,7 @@ targets:
     info:
       path: HelmSes/Info.plist
       properties:
-        CFBundleDisplayName: "Moorline Conch"
+        CFBundleDisplayName: "Moorline Ses"
         CFBundleLocalizations:
           - tr
           - en
