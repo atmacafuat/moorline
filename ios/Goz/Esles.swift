@@ -250,7 +250,7 @@ struct EslesSayfasi: View {
     private var onayGorunumu: some View {
         let pcAdi: String = esles.kayit?.ad ?? "PC"
         let kod = esles.kayit.map { Eslestirici.kod($0.jeton) } ?? ""
-        let gorunen = kod.count == 6 ? "\(kod.prefix(3)) \(kod.suffix(3))" : kod
+        let gorunen: String = kod.count == 6 ? "\(kod.prefix(3)) \(kod.suffix(3))" : kod
         return VStack(spacing: 0) {
             Spacer(minLength: 24)
             PcOnayCizimi(telefon: String(UIDevice.current.name.prefix(40)), pc: pcAdi)
@@ -301,7 +301,7 @@ struct EslesSayfasi: View {
                 .background(T.yesil, in: Circle())
             Text("Eşleşti").font(F.buyuk).foregroundStyle(T.murekkep)
         }
-        .transition(az ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+        .transition(az ? AnyTransition.opacity : .scale(scale: 0.6).combined(with: .opacity))
         .accessibilityElement(children: .combine)
     }
 

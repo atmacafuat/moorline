@@ -147,7 +147,7 @@ struct IncelemelerEkrani: View {
     // İndirilemeyenler (.fail): turuncu simge + başlık + ilk hata; satır listeyi açar, "Tekrar dene" hepsini sıraya koyar.
     private var hataKarti: some View {
         let ilk = depo.hatalar.first
-        let alt = [ilk?.alan, ilk?.sebep].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        let alt: String = [ilk?.alan, ilk?.sebep].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         return HStack(spacing: 12) {
             NavigationLink { HataListesi() } label: {
                 HStack(spacing: 12) {

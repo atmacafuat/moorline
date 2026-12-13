@@ -297,8 +297,8 @@ struct AyarlarEkrani: View {
     private var pcSatiri: some View {
         let bagli = depo.taban != nil
         let onayli = esles.kayit?.onay ?? false
-        let ad = bagli ? (depo.pcAd ?? esles.kayit?.ad ?? "PC") : (esles.kayit?.ad ?? "PC")
-        let alt = !onayli ? L("Onay bekliyor") : bagli ? (adres.isEmpty ? L("Bağlı") : "\(L("Bağlı")) · \(adres)") : depo.altBaslik
+        let ad: String = bagli ? (depo.pcAd ?? esles.kayit?.ad ?? "PC") : (esles.kayit?.ad ?? "PC")
+        let alt: String = !onayli ? L("Onay bekliyor") : bagli ? (adres.isEmpty ? L("Bağlı") : "\(L("Bağlı")) · \(adres)") : depo.altBaslik
         return HStack(spacing: 12) {
             HStack(spacing: 14) {
                 RenkKaro(simge: "desktopcomputer", renk: T.vurgu, boy: 30)
