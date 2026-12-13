@@ -421,6 +421,8 @@
   'kumanda.one_geldi': "Öne geldi",
   'kumanda.evet_sil': "Evet, <b>sil</b>",
   'kumanda.bos': "Boş",
+  'kumanda.son_islemler': "Son işlemler",
+  'kumanda.denetim': "Telefondan denetim",
 
   'ekran.kapali': "Kapalı",
   'ekran.basliyor': "Başlıyor",
@@ -457,6 +459,11 @@
   'ekran.u_hata': "{l} · hata",
   'ekran.u_zaten': "zaten açık",
   'ekran.u_eksik': "araç eksik",
+  'ekran.baslat': "Başlat",
+  'ekran.cozunurluk': "Çözünürlük",
+  'ekran.baglanti': "Bağlantı",
+  'ekran.gecikme': "Gecikme",
+  'ekran.kare': "Kare",
 
   'kamera.kod': "kod",
   'kamera.kod_a': "Kod",
@@ -519,6 +526,12 @@
   'kamera.kaydet': "Kaydet",
   'kamera.sil': "Sil",
   'kamera.ad': "ad",
+  'kamera.baslat': "Başlat",
+  'kamera.durdur': "Durdur",
+  'kamera.baglanti': "Bağlantı",
+  'kamera.cozunurluk': "Çözünürlük",
+  'kamera.kare': "Kare",
+  'kamera.kapali': "Kapalı",
 
   'wake.wake_ile_gonder': "Telefona gönder",
   'wake.simdi': "şimdi",

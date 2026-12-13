@@ -421,6 +421,8 @@
   'kumanda.one_geldi': "Brought to front",
   'kumanda.evet_sil': "Yes, <b>delete</b>",
   'kumanda.bos': "Empty",
+  'kumanda.son_islemler': "Recent actions",
+  'kumanda.denetim': "Phone controls",
 
   'ekran.kapali': "Off",
   'ekran.basliyor': "Starting",
@@ -457,6 +459,11 @@
   'ekran.u_hata': "{l} · error",
   'ekran.u_zaten': "already open",
   'ekran.u_eksik': "tool missing",
+  'ekran.baslat': "Start",
+  'ekran.cozunurluk': "Resolution",
+  'ekran.baglanti': "Connection",
+  'ekran.gecikme': "Latency",
+  'ekran.kare': "Frames",
 
   'kamera.kod': "code",
   'kamera.kod_a': "Code",
@@ -519,6 +526,12 @@
   'kamera.kaydet': "Save",
   'kamera.sil': "Delete",
   'kamera.ad': "name",
+  'kamera.baslat': "Start",
+  'kamera.durdur': "Stop",
+  'kamera.baglanti': "Connection",
+  'kamera.cozunurluk': "Resolution",
+  'kamera.kare': "Frame rate",
+  'kamera.kapali': "Off",
 
   'wake.wake_ile_gonder': "Send to phone",
   'wake.simdi': "now",

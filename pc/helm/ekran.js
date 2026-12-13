@@ -47,58 +47,46 @@
   const BOLGE = [[-600, -600, 596 + MON.x, 1600], [MON.x, -600, MON.w, 596 + MON.y], [MON.x + MON.w + 4, -600, 1000, 1600]];
 
   const mx = MON.x + MON.w / 2, alt = MON.y + MON.h;
-  const CIZIM = `<svg class="yerc" viewBox="0 0 400 240" aria-label="${t('ekran.yerlesim')}">
-    <defs><radialGradient id="ek-mon" cx=".75" cy=".1" r="1.1"><stop offset="0" stop-color="#2c3138"/><stop offset=".7" stop-color="#121418"/></radialGradient>
-      <linearGradient id="ek-masa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ms1"/><stop offset=".12" class="ms2"/></linearGradient></defs>
-    <rect class="masa" x="-1000" y="${alt + 17}" width="3000" height="400" fill="url(#ek-masa)"/><path class="masa-k" d="M-1000 ${alt + 17.5}H2000"/>
+  // maket "Yerleşim": çizgi monitör (1) + mavi telefon (2); telefon sürüklenir/tıklanır = konum, çift tık/R = yön
+  const CIZIM = `<svg class="yerc" viewBox="0 30 400 180" aria-label="${t('ekran.yerlesim')}">
     <g class="bolge">${BOLGE.map((b, p) => `<rect data-p="${p}" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}"/>`).join('')}</g>
-    <g class="ekpc"><rect class="ayak" x="${mx - 8}" y="${alt}" width="16" height="13"/><rect class="ayak" x="${mx - 32}" y="${alt + 12}" width="64" height="5" rx="2.5"/>
-      <rect class="cerc" x="${MON.x}" y="${MON.y}" width="${MON.w}" height="${MON.h}" rx="9"/>
-      <rect x="${MON.x + 4}" y="${MON.y + 4}" width="${MON.w - 8}" height="${MON.h - 8}" rx="5" fill="url(#ek-mon)"/>
-      <rect class="pen" x="${MON.x + 18}" y="${MON.y + 15}" width="88" height="54" rx="3"/><rect class="pen" x="${MON.x + 84}" y="${MON.y + 34}" width="92" height="52" rx="3"/>
+    <g class="ekpc"><rect class="cerc" x="${MON.x}" y="${MON.y}" width="${MON.w}" height="${MON.h}" rx="8"/>
+      <path class="ayak" d="M${mx - 10} ${alt}l-5 14h30l-5-14M${mx - 30} ${alt + 14}h60"/>
       <text x="${mx}" y="${MON.y + MON.h / 2}">1</text></g>
-    <g class="hayal">${[0, 1, 2].map(p => `<rect data-p="${p}" rx="7"/>`).join('')}</g>
+    <g class="hayal">${[0, 1, 2].map(p => `<rect data-p="${p}" rx="6"/>`).join('')}</g>
     <g class="tel" tabindex="0" role="button" aria-label="${t('ekran.iphone_konum')}">
-      <rect class="kasa" x="${-TW / 2}" y="${-TH / 2}" width="${TW}" height="${TH}" rx="7"/><text>2</text></g>
+      <rect class="kasa" x="${-TW / 2}" y="${-TH / 2}" width="${TW}" height="${TH}" rx="6"/><text>2</text></g>
   </svg>`;
-  const ONIZ = `<svg class="ciz" viewBox="0 0 200 110" aria-hidden="true"><rect x="20" y="14" width="110" height="70" rx="8"/><path d="M60 98h30M75 84v14"/>
-    <rect class="ct" x="146" y="30" width="34" height="62" rx="7"/><path class="cb" d="M134 50h6M134 60h6" stroke-dasharray="2 4"/></svg>`;
+  const EKRAN = SV('<rect x="2.5" y="5" width="13" height="10" rx="1.6"/><path d="M6.5 19h5M9 15v4"/><rect x="17.5" y="8" width="4" height="8" rx="1.2"/>');
+  const COZ = SV('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 9v3M7 9h3M17 15v-3M17 15h-3"/>');
+  const HIZ = SV('<path d="M3 12h4l2.5-6 5 12 2.5-6h4"/>');
+  const GUC = SV('<path d="M12 3.5v7.5"/><path d="M7.2 6.6a7 7 0 1 0 9.6 0"/>');
+  const stat = (k, ad, b) => `<div class="stat" data-o="${k}"><span>${ad}</span><b><i></i><small>${b}</small></b></div>`;
 
   function kur(k) {
     kok = k; $ = s => kok.querySelector(s); $$ = s => [...kok.querySelectorAll(s)];
+    kok.querySelector('.sarac').innerHTML = `<button class="hapd ayirb" data-e="ayir" hidden>${I.ayir}${t('ekran.ayir')}</button>
+      <button class="btn acb-e" data-e="ac"><span class="bi"></span><span class="yz">${t('ekran.baslat')}</span></button>`;
     kok.querySelector('.govde').innerHTML = `<div class="ek" data-asama="kapali">
-      <section class="kutu onz" data-g>
-        <div class="ekr">
-          <div class="tel-y"><div class="ekr-ic"><i class="ada-y"></i><div class="masa">
-            <div class="pen" style="left:6%;top:9%;width:52%;height:62%"><div class="satirlar"><i style="width:60%"></i><i style="width:82%"></i><i style="width:44%"></i><i style="width:70%"></i><i class="k" style="width:30%"></i><i style="width:76%"></i></div></div>
-            <div class="pen" style="left:47%;top:22%;width:46%;height:60%"></div>
-            <div class="gc"><i></i><i></i><i></i><i></i><i></i></div></div></div></div>
-          <div class="ekr-ust"><span class="canli-r"><i class="nokta"></i>${t('ekran.canli')}<span class="tad"></span>${ic('shield')}</span><span class="olc mono"></span></div>
-          <div class="ekr-bos">${ONIZ}
-            <div class="dk"><i class="nok">${ic('x')}</i><b class="dad">${t('ekran.kapali')}</b></div>
-            <span class="dmet"></span><ul class="eks"></ul>
-            <button class="acd" data-e="ac"><span class="yz">${t('ekran.ac')}</span><svg class="yh" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/></svg></button>
-          </div>
-        </div>
-        <div class="alt-s">
-          <div class="seg kucuk segm" data-a="mode"><button data-v="usb">${I.usb}USB</button><button data-v="wifi">${I.wifi}Wi-Fi</button></div>
-          <div class="wifi"><input class="ip mono" placeholder="${t('ekran.otomatik')}" spellcheck="false" aria-label="${t('ekran.telefon_ip')}"><input class="kod mono" inputmode="numeric" maxlength="6" placeholder="${t('ekran.kod')}" spellcheck="false" aria-label="${t('ekran.esleme_kodu')}"></div>
-          <button class="hapd ayirb" data-e="ayir" hidden>${I.ayir}${t('ekran.ayir')}</button>
-          <button class="hapd durb" data-e="dur" disabled>${ic('x')}${t('ekran.durdur')}</button>
-        </div>
-      </section>
-      <div class="sut">
-        <section class="kutu" data-g>
-          <div class="kb">${t('ekran.kalite')}</div>
-          <div class="seg segm tam" data-a="res">${RES.map((r, i) => `<button data-v="${i}">${r}</button>`).join('')}</div>
-          <div class="kalite-d mono"></div>
-          <div class="hiz"><input type="range" min="10" max="150" step="5" aria-label="${t('ekran.bit_hizi')}"><span class="mono mbv"></span></div>
-        </section>
-        <section class="kutu yerk" data-g>
-          <div class="kb">${t('ekran.yerlesim')}</div>
+      <div class="uyari ek-uy" hidden><div><b class="dad"></b><span class="dmet"></span><ul class="eks"></ul></div></div>
+      <div class="ek-g">
+        <section class="kutu ek-yer" data-g>
+          <div class="ust-bas">${EKRAN}${t('ekran.yerlesim')}</div>
           <div class="yer">${CIZIM}</div>
-          <div class="yer-alt"><span class="mono yerd"></span><button class="hapd donb" aria-label="${t('ekran.dondur')}"><kbd>R</kbd>${t('ekran.dondur')}</button></div>
+          <div class="ek-segs">
+            <div class="seg kucuk segm ek-pos" data-a="pos">${KONUM.map((r, i) => `<button data-v="${i}">${r}</button>`).join('')}</div>
+            <div class="seg kucuk segm ek-rot" data-a="rot"><button data-v="0">${t('ekran.yatay')}</button><button data-v="1">${t('ekran.dikey')}</button></div>
+          </div>
         </section>
+        <div class="sut">
+          <section class="kutu ek-op" data-g><ul class="opts">
+            <li>${COZ}<span>${t('ekran.cozunurluk')}</span><em class="kalite-d"></em><div class="seg kucuk segm" data-a="res">${RES.map((r, i) => `<button data-v="${i}">${r}</button>`).join('')}</div></li>
+            <li class="hiz">${HIZ}<span>${t('ekran.bit_hizi')}</span><input type="range" min="10" max="150" step="5" aria-label="${t('ekran.bit_hizi')}"><em class="mbv"></em></li>
+            <li>${I.usb}<span>${t('ekran.baglanti')}</span><div class="seg kucuk segm" data-a="mode"><button data-v="usb">USB</button><button data-v="wifi">Wi-Fi</button></div></li>
+            <li class="wifi">${I.wifi}<input class="alan ip" placeholder="${t('ekran.otomatik')}" spellcheck="false" aria-label="${t('ekran.telefon_ip')}"><input class="alan kod" inputmode="numeric" maxlength="6" placeholder="${t('ekran.kod')}" spellcheck="false" aria-label="${t('ekran.esleme_kodu')}"></li>
+          </ul></section>
+          <div class="stats ek-ol">${stat('ms', t('ekran.gecikme'), 'ms')}${stat('fps', t('ekran.kare'), 'fps')}${stat('mbps', t('ekran.bit_hizi'), 'Mb/sn')}</div>
+        </div>
       </div></div>`;
     $$('.segm').forEach(s => Helm.seg(s, v => {
       const k = s.dataset.a, x = k === 'mode' ? v : +v;
@@ -121,7 +109,6 @@
       const c = yuva(+r.dataset.p, rot);
       r.setAttribute('x', c.x - w / 2); r.setAttribute('y', c.y - h / 2); r.setAttribute('width', w); r.setAttribute('height', h);
     });
-    $('.yerd').textContent = `${KONUM[pos] ?? ''} · ${rot ? t('ekran.dikey') : t('ekran.yatay')}`;
     $('.ek').dataset.rot = rot ? 1 : 0;
     if (!surukle) { const c = yuva(pos, rot); telKoy(c.x, c.y, rot); }
   }
@@ -137,8 +124,8 @@
   const kisa = n => String(Math.round(+n || 0));
   function ustYaz(x) {  // sayfa başlığı altı
     const l = (x.link || x.ayar?.mode) === 'wifi' ? 'Wi-Fi' : 'USB';
-    if (x.asama === 'canli') return `<i class="nokta"></i>${x.cozunurluk ? esc(x.cozunurluk.replace('x', '×')) + ' · ' : ''}${l}`;
-    return { kapali: l, basliyor: t('ekran.u_basliyor', { l }), bekliyor: t('ekran.u_bekliyor', { l }), hata: t('ekran.u_hata', { l }), zaten: t('ekran.u_zaten'), eksik: t('ekran.u_eksik') }[x.asama] || l;
+    if (x.asama === 'canli') return `<i class="nokta"></i>${x.cozunurluk ? esc(x.cozunurluk.replace('x', '×')) + ' · ' : ''}${l} · ${t('ekran.canli')}`;
+    return `<i class="nokta ${x.asama === 'basliyor' ? '' : 'o'}"></i>` + ({ kapali: `${t('ekran.kapali')} · ${l}`, basliyor: t('ekran.u_basliyor', { l }), bekliyor: t('ekran.u_bekliyor', { l }), hata: t('ekran.u_hata', { l }), zaten: t('ekran.u_zaten'), eksik: t('ekran.u_eksik') }[x.asama] || l);
   }
   const an = (el, kf, o) => { if (!AZ.matches && el) el.animate(kf, o); };
 
@@ -146,47 +133,47 @@
     d = yeni;
     const a = { ...d.ayar, ...bekle }, ek = $('.ek'), as = d.asama, canli = as === 'canli', acik = kosuyor(d);
     ek.dataset.asama = as; ek.dataset.mode = a.mode; ek.dataset.surec = acik ? 1 : 0;
+    // turuncu blok yalnız dikkat isteyen durumda (bekliyor / hata / zaten / araç eksik)
+    const uy = $('.ek-uy'), uyVar = ['bekliyor', 'hata', 'zaten', 'eksik'].includes(as);
+    if (uy.hidden === uyVar) uy.hidden = !uyVar;
     $('.dad').textContent = ASAMA[as] || as;
-    $('.dmet').textContent = metinOf(d);
+    $('.dmet').textContent = uyVar ? metinOf(d) || '' : '';
     $('.dmet').title = d.metin || '';
     $('.eks').innerHTML = as === 'eksik' ? (d.eksik || []).map(e => `<li>${ic('x')}<span>${esc(e)}</span></li>`).join('') : '';
-    // önizleme üstü: yalnız gerçek ölçüler
-    $('.tad').textContent = canli && d.telefon ? ` · ${d.telefon}` : '';
-    $('.canli-r .ic').style.display = canli && d.guvenli ? '' : 'none';
-    $('.olc').textContent = canli ? [d.ms ? `${kisa(d.ms)} ms` : '', `${kisa(d.fps)} fps`, `${kisa(d.mbps)} Mbps`].filter(Boolean).join(' · ') : '';
-    // düğmeler
+    // ölçüler: yalnız canlıyken gerçek değer
+    for (const [k, v] of [['ms', d.ms], ['fps', d.fps], ['mbps', d.mbps]]) {
+      const el = $(`.stat[data-o=${k}] i`), x = canli && v ? kisa(v) : '–';
+      if (el.textContent !== x) el.textContent = x;
+    }
+    // düğmeler: başlıkta tek Başlat/Durdur (+ canlıyken Ayır)
     const b = $('[data-e=ac]');
-    b.querySelector('.yz').textContent = acik ? t('ekran.kapat') : t('ekran.ac');
+    if (b.dataset.n !== String(acik)) {
+      b.dataset.n = acik;
+      b.querySelector('.bi').innerHTML = acik ? GUC : EKRAN;
+      b.querySelector('.yz').textContent = acik ? t('ekran.durdur') : t('ekran.baslat');
+      b.classList.toggle('ana', !acik);
+    }
     b.disabled = as === 'eksik';
     b.classList.toggle('yukle', (mesgul && !acik) || as === 'basliyor');
     b.setAttribute('aria-busy', mesgul || as === 'basliyor' ? 'true' : 'false');
-    $('[data-e=dur]').disabled = !acik || mesgul;
     $('[data-e=ayir]').hidden = !canli;
     // ayarlar
     $$('.segm').forEach(s => { const v = String(a[s.dataset.a]); if (s.querySelector('button.on')?.dataset.v !== v) s._sec?.(v); });
     const r = $('.hiz input');
     if (document.activeElement !== r) { r.value = a.mbps; mbYaz(); }
-    $('.kalite-d').textContent = kaliteYaz(canli, d.cozunurluk, a.res);
+    const kd = kaliteYaz(canli, d.cozunurluk, a.res); $('.kalite-d').textContent = canli ? '' : kd;  // canlıyken başlık altında
     if (document.activeElement !== $('.kod')) $('.kod').value = a.code || '';
     if (document.activeElement !== $('.ip')) $('.ip').value = a.ip || '';
     const ust = kok.querySelector('.sbas small'); if (ust) ust.innerHTML = ustYaz(d);
     yerlesim(a);
-    // geçiş hareketleri (tek atım)
-    if (gor && onceki && onceki !== as) {
-      if (canli) {
-        an($('.ekr-ic'), [{ transform: 'scale(.3,.008)', filter: 'brightness(4)' }, { transform: 'scale(1,.008)', filter: 'brightness(3)', offset: .3 },
-          { transform: 'none', filter: 'brightness(1.5)', offset: .65 }, { transform: 'none', filter: 'none' }], { duration: 760, easing: 'cubic-bezier(.2,.9,.2,1)' });
-        an($('.ekr-ust'), [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 500, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'backwards' });
-      } else if (onceki === 'canli') {
-        an($('.ekr-bos'), [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.2,.9,.2,1)' });
-      }
-    }
+    // geçiş: canlıya girince ölçüler bir kez yukarı süzülür
+    if (gor && onceki && onceki !== as && canli) an($('.ek-ol'), [{ opacity: .4, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.2,1)' });
     onceki = as;
   }
   function mbYaz() {
     const r = $('.hiz input');
     r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100).toFixed(1));
-    $('.mbv').textContent = `${r.value} Mbps`;
+    $(".mbv").textContent = `${r.value} Mb/sn`;
   }
 
   // ---------- köprü ----------
@@ -210,13 +197,12 @@
   async function ayarla(o) {
     if (!api()) return;
     Object.assign(bekle, o); ciz(d);
-    const ilk = 'res' in o;
+
     try {
       const r = await api().ayar(o);
       for (const k in o) if (bekle[k] === o[k]) delete bekle[k];
       if (r?.hata) { window.tost?.(r.hata, { tur: 'hata' }); }
       if (r) ciz(r);
-      if (ilk && d.asama === 'canli') an($('.ekr-ic'), [{ filter: 'blur(6px) brightness(.8)' }, { filter: 'none' }], { duration: 500, easing: 'cubic-bezier(.16,1,.3,1)' });
     } catch (e) { console.error(e); bekle = {}; }
     sonraki();
   }
@@ -270,14 +256,12 @@
       r.addEventListener('pointerenter', () => { if (!surukle) hedef(+r.dataset.p); });
       r.addEventListener('pointerleave', () => { if (!surukle) hedef(null); });
     });
-    $('.donb').addEventListener('click', don);
     document.addEventListener('keydown', e => {
       if (!gor || (e.key !== 'r' && e.key !== 'R') || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input,textarea,[contenteditable]')) return;
       don();
     });
 
     $('[data-e=ac]').addEventListener('click', () => eylem('ac'));
-    $('[data-e=dur]').addEventListener('click', () => { if (kosuyor(d)) eylem('ac'); });
     $('[data-e=ayir]').addEventListener('click', () => eylem('ayir'));
     const r = $('.hiz input');
     r.addEventListener('input', mbYaz);
