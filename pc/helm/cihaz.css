@@ -18,7 +18,8 @@
 @keyframes cb-sol{from{opacity:0}}
 .cb-qr{background:#fff;color:#000;border-radius:18px;padding:10px;width:150px;height:150px;flex:none;box-sizing:border-box;
   box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 14px 40px rgba(0,0,0,.1)}
-.cb-qr svg{width:100%;height:100%;display:block}
+.cb-qr{overflow:hidden}
+.cb-qr svg{width:100%;height:100%;display:block;border-radius:10px}
 .cb-qr:empty{background:var(--dolgu);box-shadow:none}
 .cb-qr.buyuk{width:212px;height:212px;padding:4px;border-radius:22px}  /* sunucu SVG kendi 4 modül sessiz bölgesini taşır */
 

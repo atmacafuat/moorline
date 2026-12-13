@@ -75,6 +75,8 @@ def kopru(ad, metod, args):
         if metod == "durum":
             return {"acik": True, "eslesme": durum()["eslesme"], "cihazlar": ES["cihazlar"], "eslestirme": {"acik": ES["acik"]},
                     "islenenler": [], "bekleyenler": [], "ipler": ["192.168.1.40"], "port": 8787, "ad": "MASAUSTU", "ayar": {}}
+        if metod in ("incelemeler", "hatalar"):
+            return []
         if metod == "canli":
             return {"yeni": 0}
         if metod == "isler":
@@ -188,7 +190,6 @@ with sync_playwright() as pw:
         bak(f"Telefon ekle: bağlıyken QR açık kalır ({t})", p.evaluate("!document.querySelector('.cb-ilk').hidden"))
         p.click("[data-i=sonra]"); p.wait_for_timeout(300)
         bak(f"Sonra: bağlıyken blok yok ({t})", not p.evaluate(GORUNUR, ".sayfa[data-sayfa=goz] .cb-yokb") and p.evaluate("document.querySelector('.cb-ilk').hidden"))
-        hatalar = [x for x in hatalar if "goz.js" not in x]  # sahte köprü Göz akışını beslemez (incelemeler); yalnız Göz dışı hatalar sayılır
         bak(f"konsol hatası yok ({t})", not hatalar, hatalar[:3])
         ctx.close()
     tar.close()

@@ -145,7 +145,7 @@
     const c = onay.open && (D?.eslesme?.bekleyen || []).find(x => x.id === onay._id);
     const k = c && c.olusma ? Math.max(0, Math.round(c.olusma + ONAY_SN - Date.now() / 1000)) : -1;
     onay.querySelector('[data-okalan]').textContent = k >= 0 ? dk(k) : '';
-    onay.querySelector('.cb-okalan').hidden = k < 0 || onay._tamam;
+    onay.querySelector('.cb-okalan').hidden = k <= 0 || onay._tamam;   // süre bitince sayaç gizlenir (PC kaydı süresiz; Onayla açık kalır)
   }
   async function qrTaze() {
     if (QR.iste) return; QR.iste = true;
