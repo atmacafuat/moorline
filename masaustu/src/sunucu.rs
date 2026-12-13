@@ -355,8 +355,18 @@ pub fn cihazlar() -> Vec<Value> {
         .collect()
 }
 
+/// iOS Eslestirici.kod ile aynı: kayıttaki "jeton" zaten SHA256(jeton) hex'i; ilk 4 bayt BE % 1e6.
+fn eslesme_kodu(hash_hex: &str) -> String {
+    let n = hash_hex.get(..8).and_then(|h| u32::from_str_radix(h, 16).ok()).unwrap_or(0) % 1_000_000;
+    format!("{n:06}")
+}
+
 pub fn eslesme_ozet() -> Value {
     let l = cihazlar();
+    let kodlar: std::collections::HashMap<String, String> = {
+        let _k = KILIT.lock().unwrap();
+        oku().iter().map(|c| (c["id"].as_str().unwrap_or("").to_string(), eslesme_kodu(c["jeton"].as_str().unwrap_or("")))).collect()
+    };
     let on: Vec<&Value> = l.iter().filter(|c| c["onayli"].as_bool().unwrap_or(false)).collect();
     let mut son: Option<&Value> = None;
     for c in &on {
@@ -368,7 +378,7 @@ pub fn eslesme_ozet() -> Value {
            "kimlik": on.iter().map(|c| c["ad"].as_str().unwrap_or("")).collect::<Vec<_>>().join(", "),
            "zaman": son.map(|s| s["son"].clone()), "ip": son.map(|s| s["ip"].clone()),
            "bekleyen": l.iter().filter(|c| !c["onayli"].as_bool().unwrap_or(false))
-               .map(|c| json!({"id": c["id"], "ad": c["ad"], "ip": c["ip"], "olusma": c["olusma"]})).collect::<Vec<_>>()})
+               .map(|c| json!({"id": c["id"], "ad": c["ad"], "ip": c["ip"], "olusma": c["olusma"], "kod": kodlar.get(c["id"].as_str().unwrap_or(""))})).collect::<Vec<_>>()})
 }
 
 struct Eslesme {
@@ -1330,5 +1340,14 @@ mod dene {
         assert_eq!(imza_dogrula(&c, "POST", "/k", &z, n, "00", b"G"), "imza");
         assert_eq!(imza_dogrula(&c, "POST", "/k", &z, n, &hex(m.as_ref()).to_uppercase(), b"G"), "");
         assert_eq!(imza_dogrula(&c, "POST", "/k", &z, n, &hex(m.as_ref()), b"G"), "tekrar");
+    }
+}
+
+#[cfg(test)]
+mod eslesme_kodu_testi {
+    #[test]
+    fn ios_ile_ayni() {
+        // iOS vektörü: jeton "abc" -> "432319"; kayıt SHA256("abc") hex'ini saklar.
+        assert_eq!(super::eslesme_kodu("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"), "432319");
     }
 }
