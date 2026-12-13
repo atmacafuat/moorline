@@ -1,67 +1,94 @@
-/* Ayarlar sayfası: iki sütun grup listesi (iOS ayar listesi hissi; kabuk.css .grup/.satir/.ikon/.anh üstüne).
-   Sol: Cihazlar · Modüller · Bildirimler — sağ: Sen · Veri ve yedek · Hakkında. Dar pencerede tek sütun. Kapsam: .sayfa[data-sayfa=ayarlar]. */
+/* Ayarlar sayfası (tasarım v3, maket "ayar()"): tek sütun, en çok 680 px. Bölüm başlığı küçük ve ikincil; her bölüm kart içinde
+   satır listesi (çıplak 18 px simge · ad + küçük alt satır · sağda durum ya da mavi metin düğme). Kapsam: .sayfa[data-sayfa=ayarlar]. */
+.sayfa[data-sayfa=ayarlar]{--a-pad:20px}
+#a-surum{display:none}                          /* sürüm Hakkında'da */
 .sayfa[data-sayfa=ayarlar] .ic{width:18px;height:18px}
-.a-iki{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
-.a-sut{display:flex;flex-direction:column;gap:22px;min-width:0}
+.a-iki{display:grid;grid-template-columns:minmax(0,680px);gap:0}
+.a-sut{display:flex;flex-direction:column;min-width:0}
 .a-sut>section{min-width:0}
-.sayfa[data-sayfa=ayarlar] .grup-bas{font:600 12.5px var(--sans);letter-spacing:.02em}
+.sayfa[data-sayfa=ayarlar] .grup-bas{font:600 13px var(--f);color:var(--etiket2);letter-spacing:0;padding:0;margin:22px 0 6px}
+.a-sut:first-child>section:first-child>.grup-bas{margin-top:0}
+
+/* kart: kenarlar satırın kendisinde (üzerine gelince tam genişlik), ara çizgi iki yandan içeride */
+.sayfa[data-sayfa=ayarlar] .grup{border-radius:18px;padding:4px 0}
+.sayfa[data-sayfa=ayarlar] .satir{min-height:48px;padding:7px var(--a-pad);gap:12px}
+.sayfa[data-sayfa=ayarlar] .satir+.satir::before{left:var(--a-pad);right:var(--a-pad)}
+.sayfa[data-sayfa=ayarlar] button.satir:focus-visible{outline:2px solid var(--vurgu);outline-offset:-2px;border-radius:12px}
+.sayfa[data-sayfa=ayarlar] .ikon{width:18px;height:32px;background:none;border-radius:0;color:var(--etiket2)}
+.sayfa[data-sayfa=ayarlar] .ikon .ic,.sayfa[data-sayfa=ayarlar] .ikon .s{width:18px;height:18px}
+.sayfa[data-sayfa=ayarlar] .m1{font-size:14px;color:var(--etiket)}
+.sayfa[data-sayfa=ayarlar] .m2{font-size:12px;color:var(--etiket2);margin-top:1px}
+/* IP, sayı, adres: sistem yazısı + eşit genişlikte rakam (kod değil) */
+.sayfa[data-sayfa=ayarlar] .mono{font-family:var(--f);font-variant-numeric:tabular-nums;letter-spacing:0}
+.sayfa[data-sayfa=ayarlar] .deger{font-size:14px;color:var(--etiket2);font-variant-numeric:tabular-nums}
 .sayfa[data-sayfa=ayarlar] .satir .seg,.sayfa[data-sayfa=ayarlar] .satir>.anh{margin-left:auto}
-.sayfa[data-sayfa=ayarlar] button.satir>.ic:last-child{color:var(--gumus);width:16px;height:16px}
-.sayfa[data-sayfa=ayarlar] .deger.uyr,.sayfa[data-sayfa=ayarlar] .m2.uyr{color:var(--kir)}
-/* durum noktası: var = açık/bağlı (kırmızı vurgu), bekle = gümüş, nabiz = onay bekliyor, boş = kapalı */
-.sayfa[data-sayfa=ayarlar] .dur{width:8px;height:8px;border-radius:50%;background:var(--ikincil);flex:none;position:relative}
-.sayfa[data-sayfa=ayarlar] .dur[data-d=var]{background:var(--kir)}
-.sayfa[data-sayfa=ayarlar] .dur[data-d=bekle]{background:var(--gumus)}
-.sayfa[data-sayfa=ayarlar] .dur[data-d=nabiz]{background:var(--kir)}
-.sayfa[data-sayfa=ayarlar] .dur[data-d=nabiz]::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--kir);animation:a-nabiz 1.4s var(--cik) infinite}
+.sayfa[data-sayfa=ayarlar] button.satir>.ic:last-child{color:var(--etiket3);width:16px;height:16px;flex:none}
+.sayfa[data-sayfa=ayarlar] .deger.uyr,.sayfa[data-sayfa=ayarlar] .m2.uyr{color:var(--turuncu)}
+/* mavi metin düğme (maket .lbtn) */
+.a-lb{height:36px;padding:0 12px;margin-right:-12px;border-radius:10px;display:inline-flex;align-items:center;font:500 13px var(--f);color:var(--vurgu);flex:none;white-space:nowrap}
+
+/* durum noktası: var = açık/bağlı (yeşil), bekle = sönük, nabiz = onay bekliyor (mavi), boş = kapalı */
+.sayfa[data-sayfa=ayarlar] .dur{width:8px;height:8px;border-radius:50%;background:var(--dolgu);flex:none;position:relative}
+.sayfa[data-sayfa=ayarlar] .dur[data-d=var]{background:var(--yesil-n)}
+.sayfa[data-sayfa=ayarlar] .dur[data-d=bekle]{background:var(--etiket3)}
+.sayfa[data-sayfa=ayarlar] .dur[data-d=nabiz]{background:var(--vurgu-z)}
+.sayfa[data-sayfa=ayarlar] .dur[data-d=nabiz]::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--vurgu-z);animation:a-nabiz 1.4s var(--yay) infinite}
 @keyframes a-nabiz{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.4);opacity:0}}
-/* modül simgesi kapalıyken soluk */
-.a-m .ikon .s{width:20px;height:20px}
-.a-m:has(.dur:not([data-d=var])) .ikon{color:var(--gumus)}
+/* modül simgesi kapalıyken sönük, açıkken etiket rengi */
+.a-m .ikon .s{width:18px;height:18px}
+.a-m:has(.dur[data-d=var]) .ikon{color:var(--etiket)}
+.a-m:has(.dur:not([data-d=var])) .ikon{color:var(--etiket3)}
 
-/* Cihazlar: telefon satırı büyük; eşleşme yoksa kırmızı çağrı */
-.satir.a-buyuk{min-height:72px;--girinti:72px}
-.a-buyuk .ikon{width:42px;height:42px;border-radius:12px}
-.a-buyuk .ikon .ic{width:22px;height:22px}
-.a-buyuk .m1{font-size:15.5px;font-weight:600}
-#a-cihaz[data-d=yok] .ikon,#a-cihaz[data-d=bekliyor] .ikon{background:var(--kir);color:#fff}
-#a-cihaz[data-d=yok] .m1,#a-cihaz[data-d=bekliyor] .m1{color:var(--kir)}
+/* Cihazlar: telefon satırı; eşleşme yoksa mavi "Telefonu bağla" (maket "Telefon ekle") */
+.satir.a-buyuk .m1{font-weight:400}
+#a-cihaz[data-d=bagli] .ikon,#a-cihaz[data-d=uzak] .ikon{color:var(--etiket)}
+#a-cihaz[data-d=yok] .ikon,#a-cihaz[data-d=yok] .m1{color:var(--vurgu)}
+#a-cihaz[data-d=bekliyor] .ikon,#a-cihaz[data-d=bekliyor] .m1{color:var(--vurgu)}
 #a-cihaz[data-d=yok] .dur{display:none}
+#a-ekle .ikon{color:var(--etiket2)}
 
-/* Bildirimler: her yön ayrı grup; tür satırları içeri girintili */
+/* Bildirimler: her yön ayrı kart; tür satırları içeride */
 #a-bil{display:flex;flex-direction:column;gap:12px}
-.a-tur{min-height:48px;padding-left:28px;--girinti:72px}
-.a-tur .ikon{width:28px;height:28px;background:none;color:var(--gumus)}
-.a-tur .ikon .s,.a-tur .ikon .ic{width:18px;height:18px}
-.a-yon.kapali>.satir:first-child .ikon{color:var(--gumus)}
+.a-tur{padding-left:calc(var(--a-pad) + 30px)!important}
+.a-tur::before{left:calc(var(--a-pad) + 30px)!important}
+.a-tur .ikon{color:var(--etiket3)}
+.a-yon.kapali>.satir:first-child .ikon{color:var(--etiket3)}
 
-.a-adim{min-height:48px}
-.a-adim b{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:6px;border-radius:11px;background:var(--yuzey3);font:600 12px var(--mono)}
-#a-smb-url{font-size:15px}
-.a-tehlike .m1,.a-tehlike .ikon{color:var(--kir)}
+/* Dosyalar'da aç: numaralı adımlar */
+.a-adim .m1 b{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:11px;background:var(--dolgu);font:600 12px var(--f);font-variant-numeric:tabular-nums;color:var(--etiket2)}
+#a-smb-url{font-size:14px}
+.a-tehlike .m1,.a-tehlike .ikon{color:var(--kirmizi)!important}
 
-.gerek{display:flex;gap:8px;flex-wrap:wrap;padding:6px 16px 16px}
-.gk{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 8px;border-radius:19px;background:var(--yuzey2);font:500 13.5px var(--sans);min-width:0;max-width:100%}
-.gk .tk-y{width:24px;height:24px;border-radius:12px;background:color-mix(in srgb,var(--kir) 16%,transparent);color:var(--kir);display:grid;place-items:center;flex:none}
-.gk.yok .tk-y{background:var(--yuzey3);color:var(--gumus)}
-.gk.yok{color:var(--gumus)}
-.gk .tk-y .ic{width:14px;height:14px;stroke-width:2.4}
-.gk .mono{font:400 12px var(--mono);color:var(--gumus);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.a-kisa{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;gap:0 18px;padding:6px 18px 10px;margin-top:12px}
-.ks{display:flex;align-items:center;gap:10px;height:42px;font-size:13.5px;border-bottom:.5px solid var(--cizgi);min-width:0}
-.ks .s,.ks .ic{width:18px;height:18px;color:var(--gumus);flex:none}
+/* Hakkında: bağımlılık hapları */
+.gerek{display:flex;gap:8px;flex-wrap:wrap;padding:6px var(--a-pad) 14px}
+.gk{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 8px;border-radius:15px;background:var(--dolgu2);font:500 13px var(--f);color:var(--etiket);min-width:0;max-width:100%}
+.gk .tk-y{width:18px;height:18px;border-radius:9px;background:var(--yesil-n);color:#fff;display:grid;place-items:center;flex:none}
+.gk.yok{color:var(--etiket2)}
+.gk.yok .tk-y{background:var(--dolgu);color:var(--etiket2)}
+.gk .tk-y .ic{width:12px;height:12px;stroke-width:2.6}
+.gk .gk-k{font-size:12px;color:var(--etiket2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* kısayollar: Hakkında'nın altında kart */
+.a-kisa{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;gap:0 24px;padding:4px var(--a-pad);margin-top:12px;border-radius:18px}
+.ks{display:flex;align-items:center;gap:12px;height:44px;font-size:14px;border-bottom:.5px solid var(--ayrac);min-width:0}
+.ks .s,.ks .ic{width:18px;height:18px;color:var(--etiket2);flex:none}
 .ks .tus{margin-left:auto;display:flex;gap:3px}
-.ks kbd{font:500 10.5px var(--mono);padding:2px 6px;border-radius:5px;background:var(--yuzey3);color:var(--gumus)}
-@media (max-width:1020px){
-  .a-iki{grid-template-columns:minmax(0,1fr)}
+.ks kbd{font:500 11px var(--f);padding:3px 7px;border-radius:6px;background:var(--dolgu2);color:var(--etiket2)}
+@media (max-width:820px){
   .a-kisa{grid-template-columns:1fr;grid-template-rows:none!important;grid-auto-flow:row}
 }
 @media (prefers-reduced-motion:reduce){.sayfa[data-sayfa=ayarlar] .dur::after{animation:none}}
-/* Sen: satır içi alanlar · ilk açılış kurulum kartı */
+
+/* Sen: satır içi alanlar */
+.sayfa[data-sayfa=ayarlar] .g-alan{height:32px;border-radius:9px;background:var(--dolgu2);color:var(--etiket);font:14px var(--f);padding:0 12px}
+.sayfa[data-sayfa=ayarlar] .g-alan:focus{box-shadow:0 0 0 2px var(--vurgu)}
 .satir .a-tam{flex:1;min-width:0}
-.satir .a-sayi{width:96px;text-align:right}
-.kurulum{border:0;border-radius:26px;padding:28px;background:var(--yuzey);color:var(--murekkep);width:min(380px,90vw)}
-.kurulum::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(6px)}
+.satir .a-sayi{width:96px;text-align:right;font-variant-numeric:tabular-nums}
+/* ilk açılış kurulum kartı (goz.js) */
+.kurulum{border:0;border-radius:24px;padding:30px 28px 24px;background:var(--icerik);color:var(--etiket);width:min(380px,90vw);box-shadow:0 30px 80px rgba(0,0,0,.3)}
+:root:not([data-tema="acik"]) .kurulum{background:var(--kart)}
+.kurulum::backdrop{background:rgba(0,0,0,.18);backdrop-filter:blur(14px) saturate(1.2)}
+:root:not([data-tema="acik"]) .kurulum::backdrop{background:rgba(0,0,0,.4)}
 .kurulum form{display:flex;flex-direction:column;gap:12px;align-items:stretch}
 .kurulum .kur-ik{width:44px;height:44px;align-self:center;margin-bottom:6px}
 .kurulum .seg{align-self:center}

@@ -92,11 +92,11 @@ KOPRU_JS = """
 window.pywebview = { api: new Proxy({}, { get: (_, ad) => typeof ad !== 'string' || ad === 'then' ? undefined :
   new Proxy({}, { get: (_, m) => typeof m !== 'string' || m === 'then' ? undefined : (...a) => window.__kopru(ad, m, a) }) }) };
 """
-# her durum satırı: simge (svg) + ad (.m1 dolu) + durum (.m2 dolu / anahtar / nokta)
+# her durum satırı: simge (svg) + ad (.m1 dolu) + durum (.m2 dolu / anahtar / nokta / mavi metin düğme)
 SATIRLAR = """(sel) => [...document.querySelectorAll(sel)].filter(r => r.getClientRects().length).map(r => ({
   ad: (r.querySelector('.m1')?.textContent || '').trim(),
   simge: !!r.querySelector('.ikon svg'),
-  durum: !!(r.querySelector('.m2:not(:empty)') || r.querySelector('.anh') || r.querySelector('.dur[data-d]:not([data-d=""])') || r.querySelector('.dur'))
+  durum: !!(r.querySelector('.m2:not(:empty)') || r.querySelector('.anh') || r.querySelector('.dur[data-d]:not([data-d=""])') || r.querySelector('.dur') || r.querySelector('.a-lb:not(:empty)'))
 }))"""
 GRUPLAR = [T(x) for x in ("Cihazlar", "Modüller", "Dosyalar'da aç", "Yakınlık", "Bildirimler", "Sen", "Veri ve yedek", "Hakkında")]
 
