@@ -2,7 +2,7 @@ import CryptoKit
 import SwiftUI
 import UIKit
 
-// PC sekmesi araç çubuğu: touchpad + tuş satırı + dikte (GET /kumanda/dokunmatik → WebSocket, imzalı;
+// PC sekmesi "Diğer" menüsü: touchpad + tuş satırı + dikte (GET /kumanda/dokunmatik → WebSocket, imzalı;
 // PC'de cihaz başına "dokunmatik" izni). İleti biçimi masaustu/src/dokunmatik.rs başında: {"t": tür, ...}.
 // 1 parmak = fare, 2 parmak = kaydırma, dokun = sol tık, 2 parmakla dokun = sağ tık. Ping 5 sn'de bir (gecikme başlıkta).
 
@@ -178,29 +178,10 @@ final class DokunmatikKanal: ObservableObject {
 // MARK: araç çubuğu düğmesi
 
 @MainActor
-struct DokunmatikDugmesi: ToolbarContent {
-    @ObservedObject var k: Kumanda
-    @State private var hedef: Acilis?   // açılıştaki adres: k.taban keşifte nil olursa ekran boş/"/" açılmasın
-
-    struct Acilis: Identifiable {
-        let id = UUID()
-        let adres: URL
-    }
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                if let t = k.taban { hedef = Acilis(adres: t) }
-            } label: {
-                Label("Dokunmatik", systemImage: "rectangle.and.hand.point.up.left")
-            }
-            .frame(minWidth: 44, minHeight: 44)
-            .disabled(k.taban == nil || Demo.acik)
-            .fullScreenCover(item: $hedef) { h in
-                DokunmatikEkrani(taban: h.adres, ad: k.durum?.ad)
-            }
-        }
-    }
+// Açılıştaki adres: k.taban keşifte nil olursa ekran boş/"/" açılmasın (KumandaEkrani "Diğer" menüsü açar).
+struct DokunmatikAcilis: Identifiable {
+    let id = UUID()
+    let adres: URL
 }
 
 // MARK: ekran
@@ -258,7 +239,6 @@ struct DokunmatikEkrani: View {
         return DokunmatikYuzey(k: k)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(T.yuzey, in: sekil)
-            .overlay { sekil.strokeBorder(T.cizgi, lineWidth: 1) }
             .overlay {
                 if k.hal == .izinYok {
                     ContentUnavailableView {
@@ -278,8 +258,10 @@ struct DokunmatikEkrani: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
             .frame(minHeight: 44)
-            .background(T.yuzey2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(T.yuzey, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
+
+    private var bos: Bool { metin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private var yaziSatiri: some View {
         HStack(spacing: 8) {
@@ -288,12 +270,15 @@ struct DokunmatikEkrani: View {
                 k.yaz(metin)
                 metin = ""
             } label: {
-                Image(systemName: "paperplane.fill")
+                Image(systemName: "arrow.up")
                     .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
+                    .background(T.vurgu, in: Circle())
             }
-            .tint(T.kirmizi)
-            .disabled(metin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .buttonStyle(Bas(olcek: 0.92))
+            .disabled(bos)
+            .opacity(bos ? 0.45 : 1)
             .accessibilityLabel("Gönder")
         }
     }
@@ -353,7 +338,7 @@ struct TusSatiri: View {
 
     private func dugme(_ t: Tus, mod: Bool) -> some View {
         let secili = mod && k.modlar.contains(t.ad)
-        let zemin: Color = secili ? T.kirmizi : T.yuzey2
+        let zemin: Color = secili ? T.vurgu : T.yuzey
         let renk: Color = secili ? .white : T.murekkep
         return Button {
             if mod { k.mod(t.ad) } else { k.tus(t.ad) }

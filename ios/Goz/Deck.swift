@@ -32,7 +32,7 @@ struct DeckIzgara: View {
                 Etiket(metin: "Kısayollar")
                 if duzen { kalem }
             }
-            .padding(.horizontal, 4)
+            .padding(.top, 10)
             TabView(selection: $sayfa) {
                 ForEach(0..<sayfaSayisi, id: \.self) { s in
                     izgara(s).tag(s)
@@ -64,9 +64,9 @@ struct DeckIzgara: View {
         } label: {
             Image(systemName: duzenKipi ? "checkmark" : "pencil")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(duzenKipi ? T.zemin : T.murekkep)
+                .foregroundStyle(duzenKipi ? Color.white : T.vurguYazi)
                 .frame(width: 44, height: 44)
-                .background(duzenKipi ? T.murekkep : Color.clear, in: Circle())
+                .background(duzenKipi ? T.vurgu : T.dolgu, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(Bas(olcek: 0.9))
@@ -77,7 +77,7 @@ struct DeckIzgara: View {
         HStack(spacing: 6) {
             ForEach(0..<sayfaSayisi, id: \.self) { s in
                 Circle()
-                    .fill(s == sayfa ? T.murekkep : T.ikincil)
+                    .fill(s == sayfa ? T.murekkep : T.dolgu)
                     .frame(width: 6, height: 6)
             }
         }
@@ -183,8 +183,8 @@ struct DeckHucre: View {
     var body: some View {
         let sekil = RoundedRectangle(cornerRadius: 20, style: .continuous)
         VStack(spacing: 8) {
-            Image(systemName: simgeAdi(t.simge)).font(.system(size: 24, weight: .light))
-            Text(t.ad).font(F.altKalin).lineLimit(1).minimumScaleFactor(0.7)
+            Image(systemName: simgeAdi(t.simge)).font(.system(size: 22, weight: .regular))
+            Text(t.ad).font(F.dip.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .foregroundStyle(T.murekkep)
         .padding(.horizontal, 6)
@@ -193,9 +193,9 @@ struct DeckHucre: View {
         .kagit(20)
         .overlay(alignment: .topTrailing) {
             if duzenKipi {
-                Image(systemName: "pencil").font(.system(size: 10, weight: .bold)).foregroundStyle(T.gumus).padding(9)
+                Image(systemName: "pencil").font(.system(size: 10, weight: .bold)).foregroundStyle(T.vurguYazi).padding(9)
             } else if t.uzun != nil {
-                Circle().fill(T.ikincil).frame(width: 5, height: 5).padding(10)
+                Circle().fill(T.gumus).frame(width: 5, height: 5).padding(10)
             }
         }
         .overlay {
@@ -256,6 +256,7 @@ struct DeckDuzen: View {
                 }
                 Section {
                     Toggle(isOn: $uzunVar) { Label("Basılı tut", systemImage: "hand.point.up") }
+                        .tint(T.yesil)
                     if uzunVar {
                         EylemDuzen(e: uzunBag, uygulamalar: uygulamalar, sayfaSayisi: sayfaSayisi, ic: false)
                     }
@@ -266,6 +267,7 @@ struct DeckDuzen: View {
                     }
                 }
             }
+            .zeminli()
             .navigationTitle(t.ad.isEmpty ? L("Tuş") : t.ad)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { araclar }
@@ -303,7 +305,7 @@ struct DeckDuzen: View {
                 .font(.system(size: 22, weight: .light))
                 .foregroundStyle(T.murekkep)
                 .frame(width: 44, height: 44)
-                .background(T.yuzey2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(T.dolgu, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .accessibilityHidden(true)
             TextField(L("Ad"), text: $t.ad)
                 .font(F.govdeKalin)
@@ -329,9 +331,9 @@ struct DeckDuzen: View {
         return Button { t.simge = s } label: {
             Image(systemName: s)
                 .font(.system(size: 18))
-                .foregroundStyle(secik ? T.zemin : T.murekkep)
+                .foregroundStyle(secik ? Color.white : T.murekkep)
                 .frame(width: 44, height: 44)
-                .background(secik ? T.murekkep : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(secik ? T.vurgu : Color.clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(s)
@@ -467,7 +469,7 @@ struct AdimListesi: View {
                     Image(systemName: "minus.circle").frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(T.kirmizi)
+                .foregroundStyle(T.tehlike)
                 .accessibilityLabel(L("Adımı sil"))
             }
         }

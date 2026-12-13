@@ -5,26 +5,9 @@ import UIKit
 
 // "PC'yi çaldır": POST /kumanda/caldir (imzalı; PC'de cihaz başına "caldir" izni). PC sesi açıp bip çalar. Kilit açma yok.
 @MainActor
-struct CaldirDugmesi: ToolbarContent {
-    @ObservedObject var k: Kumanda
-    @State private var mesgul = false
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .secondaryAction) {
-            Button {
-                Task { await caldir() }
-            } label: {
-                Label("PC'yi çaldır", systemImage: "bell.and.waves.left.and.right")
-            }
-            .frame(minWidth: 44, minHeight: 44)
-            .disabled(mesgul || k.taban == nil || Demo.acik)
-        }
-    }
-
-    private func caldir() async {
+enum PCCaldir {
+    static func caldir(_ k: Kumanda) async {
         guard let taban = k.taban else { return }
-        mesgul = true
-        defer { mesgul = false }
         guard let (d, h) = await Kumanda.imzaliIstek(yontem: "POST", yol: "/kumanda/caldir", govde: [:], taban: taban) else {
             k.goster("PC çaldırılamadı", ok: false)
             return

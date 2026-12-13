@@ -329,3 +329,7 @@
 "Aranıyor" = "Searching";
 "PC'ye gidiyor" = "Sending to PC";
 "PC'den geliyor" = "Receiving from PC";
+
+/* PC sekmesi (tasarım v3) */
+"Uygulamalar" = "Apps";
+"Diğer" = "More";
