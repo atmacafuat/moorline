@@ -37,6 +37,8 @@
     power: '<path d="M12 3.5v7.5"/><path d="M7.2 6.6a7 7 0 1 0 9.6 0"/>',
   };
   const SECIM = ['app', 'sparkle', 'display.2', 'eye', 'cube', 'iphone', 'camera', 'star', 'terminal', 'globe', 'folder', 'gamecontroller', 'music.note', 'doc.text', 'play.rectangle', 'message'];
+  const RENK = { app: '#6e6e73', sparkle: '#c8613d', 'display.2': '#0a66d8', eye: '#5b5bd6', cube: '#8e5bd6', iphone: '#3a3a3c', camera: '#2b2b2e', star: '#d99a00',
+    terminal: '#1e6fc4', globe: '#2f7de1', folder: '#e0a020', gamecontroller: '#1f3b6e', 'music.note': '#22a04b', 'doc.text': '#48484a', 'play.rectangle': '#d6455b', message: '#30a14e' };
   const sim = (ad, k) => ic(SIMGE[ad] || SIMGE.app, k);
   const ARTI = '<path d="M12 5.5v13M5.5 12h13"/>', TIK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>', CARPI = '<path d="M6 6l12 12M18 6L6 18"/>';
   const OK = '<path d="M9 6l6 6-6 6"/>';
@@ -51,7 +53,7 @@
   const CIZ = `<svg class="ciz" viewBox="0 0 176 140" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
     <rect x="98" y="36" width="56" height="38" rx="6" opacity=".7"/><path d="M118 88h16M126 74v14" opacity=".7"/>
     <path class="dalga" d="M84 50q6 7 0 14M91 44q11 13 0 26" opacity=".45"/>
-    <g transform="rotate(-10 52 72)"><rect x="34" y="34" width="36" height="72" rx="14" fill="var(--zemin)"/><circle cx="52" cy="56" r="7"/><path d="M46 76h12M46 84h12"/></g>
+    <g transform="rotate(-10 52 72)"><rect x="34" y="34" width="36" height="72" rx="14" fill="var(--icerik)"/><circle cx="52" cy="56" r="7"/><path d="M46 76h12M46 84h12"/></g>
     <path d="M40 122h96" stroke-dasharray="2 6" opacity=".5"/></svg>`;
 
   let K, S = {}, E = [], G = [], zam = null, tur = 0, kodVar = false, onceki = null, eylemYuk = false;
@@ -74,71 +76,63 @@
   }
 
   /* ---------- iskelet ---------- */
-  // taslaktaki kumanda çizimi: dalgalar yalnız yeni istek gelince bir kez yayılır (sürekli salınım yok)
-  const KUMANDA_B = `<svg viewBox="0 0 74 118" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-    <path class="kd1" d="M29 22a11 11 0 0 1 16 0"/><path class="kd2" d="M23 15a20 20 0 0 1 28 0"/><path class="kd3" d="M17 8a29 29 0 0 1 40 0"/>
-    <rect x="17" y="34" width="40" height="82" rx="14"/><circle cx="37" cy="58" r="11"/><circle class="tik" cx="37" cy="58" r="3.4" stroke="none"/>
-    <path d="M29 84h.01M45 84h.01M29 97h.01M45 97h.01" stroke-width="5"/><path d="M33 108h8" stroke-width="2.4"/></svg>`;
-  const KARE = (k, ad) => `<div class="km-h" data-h="${k}"><span>${ad}</span><b class="km-n" data-k="${k}"></b><i><u></u></i></div>`;
+  const KARE = (k, ad) => `<div class="km-h" data-h="${k}"><span>${ad}</span><b class="km-n" data-k="${k}"></b></div>`;
 
   function iskelet(kok) {
     K = kok;
+    const AD_T = t => `<h2 class="grup-bas">${t}</h2>`;
     K.querySelector('.govde').innerHTML = `
       <div class="km-kapali" hidden></div>
       <div class="km" hidden>
-        <section class="kutu kahraman km-kah km-s8" data-g>
-          <div class="km-pk">
-            <div class="km-kb">${KUMANDA_B}</div>
-            <div class="km-bd">
-              <div class="km-gec"><b class="km-n" data-k="uy"></b><span class="it">${t('kumanda.dk')}</span></div>
-              <div class="km-pkad mono"></div>
+        <section class="km-sol" data-g>
+          ${AD_T(t('kumanda.son_islemler'))}
+          <ul class="km-kl satirlar"></ul>
+          <div class="km-st">${KARE('uy', t('kumanda.istek'))}${KARE('cpu', 'CPU')}${KARE('ram', t('kumanda.bellek'))}${KARE('ms', t('kumanda.yanit'))}</div>
+        </section>
+        <section class="km-sag" data-g>
+          ${AD_T(t('kumanda.denetim'))}
+          <div class="grup km-dg">
+            <div class="km-r km-ses">
+              <button class="km-sus" aria-label="${t('kumanda.sessiz')}" aria-pressed="false">${ic(SES, 's1')}${ic(SESSIZ, 's2')}</button>
+              <span class="km-et">${t('kumanda.ses')}</span>
+              <div class="km-kayd" data-k="ses" role="slider" tabindex="0" aria-label="${t('kumanda.ses')}" aria-valuemin="0" aria-valuemax="100"><i class="kd"></i></div>
+              <b class="km-n" data-k="ses"></b>
             </div>
-            <div class="km-sp" aria-hidden="true"><svg class="km-spark" viewBox="0 0 300 96" preserveAspectRatio="none"></svg><i class="km-uc"></i></div>
+            <div class="km-r km-isik">
+              <span class="km-ik">${ic(GUNES)}</span>
+              <span class="km-et">${t('kumanda.parlaklik')}</span>
+              <div class="km-kayd" data-k="isik" role="slider" tabindex="0" aria-label="${t('kumanda.parlaklik')}" aria-valuemin="0" aria-valuemax="100"><i class="kd"></i></div>
+              <b class="km-n" data-k="isik"></b>
+            </div>
+            <div class="km-r km-md">
+              <span class="km-ik km-kap">${ic(MUZIK)}</span>
+              <div class="km-mdy"><b class="km-pa">${t('kumanda.medya')}</b><span class="km-sa"></span></div>
+              <div class="km-kon">
+                <button data-m="geri" aria-label="${t('kumanda.onceki')}">${ic(ONCEKI)}</button>
+                <button data-m="oynat" class="oyn" aria-label="${t('kumanda.oynat_duraklat')}">${ic(OYNAT)}</button>
+                <button data-m="ileri" aria-label="${t('kumanda.sonraki')}">${ic(SONRAKI)}</button>
+              </div>
+            </div>
+            <div class="km-r km-gk"><div class="km-guc"></div></div>
           </div>
-          <div class="km-alt km-alta">${KARE('cpu', 'CPU')}${KARE('ram', t('kumanda.bellek'))}${KARE('ms', t('kumanda.yanit'))}${KARE('son', t('kumanda.son_istek'))}${KARE('cih', t('kumanda.cihaz'))}${KARE('acik', t('kumanda.acik'))}</div>
-        </section>
-        <section class="kutu km-hal km-s4" aria-live="polite" data-g>
-          <div class="kb">${t('kumanda.esleme')} <div class="sagda"><button class="hapd kir" id="km-esle" disabled><span>${t('kumanda.esle')}</span></button></div></div>
-          <div class="km-kod">
-            <div class="km-rakam"><b></b></div>
-            <div class="km-halka"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/><circle class="on" cx="23" cy="23" r="20"/></svg><b class="km-n" data-k="kalan"></b></div>
-            <div class="km-oldu" aria-hidden="true">${ic(TIK)}<b></b></div>
-          </div>
-          <div class="km-cl km-alta"></div>
-        </section>
-        <section class="kutu km-kk km-s4 km-ses" data-g>
-          <div class="kb">${t('kumanda.ses')} <button class="km-sus" aria-label="${t('kumanda.sessiz')}" aria-pressed="false">${ic(SES, 's1')}${ic(SESSIZ, 's2')}</button><span class="sagda km-buyuk"><b class="km-n" data-k="ses"></b></span></div>
-          <div class="km-kayd km-alta" data-k="ses" role="slider" tabindex="0" aria-label="${t('kumanda.ses')}" aria-valuemin="0" aria-valuemax="100"><i class="kd"></i>${ic(SES, 'ki')}</div>
-        </section>
-        <section class="kutu km-kk km-s4 km-isik" data-g>
-          <div class="kb">${t('kumanda.parlaklik')} <span class="sagda km-buyuk"><b class="km-n" data-k="isik"></b></span></div>
-          <div class="km-kayd km-alta" data-k="isik" role="slider" tabindex="0" aria-label="${t('kumanda.parlaklik')}" aria-valuemin="0" aria-valuemax="100"><i class="kd"></i>${ic(GUNES, 'ki')}</div>
-        </section>
-        <section class="kutu km-s4 km-md" data-g>
-          <div class="km-mdu"><span class="km-kap">${ic(MUZIK)}</span><div class="km-mdy"><b class="km-pa">${t('kumanda.medya')}</b><span class="km-sa"></span></div></div>
-          <div class="km-kon km-alta">
-            <button data-m="geri" aria-label="${t('kumanda.onceki')}">${ic(ONCEKI)}</button>
-            <button data-m="oynat" class="oyn" aria-label="${t('kumanda.oynat_duraklat')}">${ic(OYNAT)}</button>
-            <button data-m="ileri" aria-label="${t('kumanda.sonraki')}">${ic(SONRAKI)}</button>
+          <div class="km-hal" aria-live="polite">
+            <div class="km-bb">${AD_T(t('kumanda.esleme'))}<button class="hapd sade" id="km-esle" disabled><span>${t('kumanda.esle')}</span></button></div>
+            <div class="km-kod">
+              <div class="km-rakam"><b></b></div>
+              <div class="km-halka"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/><circle class="on" cx="23" cy="23" r="20"/></svg><b class="km-n" data-k="kalan"></b></div>
+              <div class="km-oldu" aria-hidden="true">${ic(TIK)}<b></b></div>
+            </div>
+            <div class="grup km-cl"></div>
           </div>
         </section>
-        <section class="kutu km-gk km-s4" data-g>
-          <div class="kb">${t('kumanda.guc')}</div>
-          <div class="km-guc"></div>
-        </section>
-        <section class="kutu km-ey km-s8" data-g>
-          <div class="kb">${t('kumanda.uygulamalar')} <span class="mono" id="km-esay"></span><div class="sagda"><span class="km-olcu mono" id="km-bayt"></span></div></div>
-          <div class="km-izg km-alta" role="list"></div>
+        <section class="km-ey" data-g>
+          <div class="km-bb">${AD_T(t('kumanda.uygulamalar'))}<span class="km-olcu" id="km-bayt"></span><span id="km-esay" hidden></span></div>
+          <div class="km-izg" role="list"></div>
           <div class="km-hata" hidden></div>
         </section>
-        <details class="kutu km-kyt km-s12" data-g>
-          <summary class="kb">${t('kumanda.kayit')} ${ic(OK, 'ok')}</summary>
-          <div class="km-kl"></div>
-        </details>
       </div>`;
     K.insertAdjacentHTML('beforeend', '<div class="km-ort" hidden></div>');
     $('#km-esle').onclick = kodUret;
-    $('.km-kyt').addEventListener('toggle', () => { if ($('.km-kyt').open) kayitYukle(); });
     izgaraOlaylari($('.km-izg'));
     $('.km-guc').addEventListener('click', gucTik);
     kaydiriciKur($('.km-kayd[data-k=ses]'), p => api().ses(p, null));
@@ -252,7 +246,7 @@
     medyaYukle();
     if (prTur < 0 || tur - prTur >= 5) { prTur = tur; isikYukle(); }
     if (!eylemYuk || tur % 3 === 0) await eylemYukle();
-    if ($('.km-kyt').open && tur % 4 === 0) kayitYukle();
+    if (tur % 4 === 0) kayitYukle();
     tur++;
   }
   function dongu() {
@@ -298,54 +292,16 @@
     alt.dataset.imza = imza; alt.innerHTML = html;
   }
 
-  /* ---------- kahraman: istek/dk + çizgi + sayaçlar (hepsi /yerel/durum ve eylem listesinden) ---------- */
-  const IZ = [];  // son 40 yoklamanın uyanma_dk değeri (yalnız sayfa açıkken birikir)
-  const SURE = s => { const [n, b] = String(s).split(' '); return s === 'şimdi' ? 0 : (+n || 0) * ({ dk: 60, sa: 3600, 'gün': 86400 }[b] || 1e9); };
+  /* ---------- sayaçlar: istek/dk, CPU, bellek, yanıt (hepsi /yerel/durum'dan) ---------- */
   function kahramanCiz() {
-    const l = S.cihazlar || [], uy = S.uyanma_dk ?? 0, onceUy = IZ[IZ.length - 1];
-    let enson = null;  // en son istek atan cihaz: son = "eylem · süre"
-    for (const c of l) {
-      const p = String(c.son || '').split(' · ');
-      if (p.length < 2) continue;
-      const s = SURE(p[p.length - 1]);
-      if (!enson || s < enson.s) enson = { s, c, ne: p.slice(0, -1).join(' · '), t: p[p.length - 1] };
-    }
-    kay($('[data-k=uy]'), uy);
-    $('.km-pkad').textContent = enson ? `${enson.c.cihaz} · ${enson.ne}` : l.length ? l[0].cihaz : t('kumanda.esleme_yok');
-    $('.km-kb').classList.toggle('bagli', l.length > 0);
-    kare('cpu', `${(S.cpu ?? 0).toFixed(1)}%`, Math.min(100, S.cpu ?? 0));
+    kare('uy', S.uyanma_dk ?? 0);
+    kare('cpu', `${(S.cpu ?? 0).toFixed(1)}%`);
     kare('ram', `${(S.ram_mb ?? 0).toFixed(1)} MB`);
     kare('ms', typeof S.ms === 'number' ? `${S.ms < 10 ? S.ms.toFixed(1) : Math.round(S.ms)} ms` : '—');
-    kare('son', enson ? enson.t : '—');
-    kare('cih', l.length);
-    acikCiz();
-    if (IZ.length === 0) for (let i = 0; i < 40; i++) IZ.push(uy);
-    else { IZ.push(uy); IZ.shift(); }
-    cizgiCiz();
-    if (onceUy !== undefined && uy > onceUy && !AZHAREKET.matches) {  // yeni istek: dalga + uçta tek nabız
-      const kb = $('.km-kb'); kb.classList.remove('yayin'); void kb.offsetWidth; kb.classList.add('yayin');
-    }
   }
-  function kare(k, v, p) {
-    kay($(`[data-k=${k}]`), v);
-    const h = $(`[data-h=${k}]`);
-    h.classList.toggle('olcu', p !== undefined);
-    if (p !== undefined) h.style.setProperty('--p', `${p}%`);
-  }
-  function acikCiz() {
-    if (!K || !eylemYuk) { kare('acik', '—'); return; }
-    const a = E.filter(x => x.acik).length;
-    kare('acik', `${a} / ${E.length}`, E.length ? a / E.length * 100 : 0);
-  }
-  function cizgiCiz() {
-    const W = 300, H = 96, mx = Math.max(4, ...IZ) * 1.15;
-    const p = IZ.map((y, i) => [i / (IZ.length - 1) * W, H - 6 - y / mx * (H - 16)]);
-    let d = `M${p[0][0]} ${p[0][1].toFixed(1)}`;
-    for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], cx = (a[0] + b[0]) / 2; d += `C${cx} ${a[1].toFixed(1)} ${cx} ${b[1].toFixed(1)} ${b[0]} ${b[1].toFixed(1)}`; }
-    const son = p[p.length - 1], s = $('.km-spark');
-    s.innerHTML = `<defs><linearGradient id="km-sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--kir)" stop-opacity=".32"/><stop offset="1" stop-color="var(--kir)" stop-opacity="0"/></linearGradient></defs>
-      <path class="alan" d="${d}L${W} ${H}L0 ${H}Z"/><path class="cz" d="${d}"/>`;
-    $('.km-uc').style.top = `${(son[1] / H * 100).toFixed(2)}%`;  // uç noktası HTML: viewBox gerilince daire basıklaşmasın
+  function kare(k, v) {
+    const el = $(`.km-st [data-k=${k}]`);
+    if (el) kay(el, v);
   }
 
   /* ---------- eşleşme kodu ---------- */
@@ -401,8 +357,8 @@
     const silinecek = kl.querySelector('.km-kal.onay')?.closest('[data-id]')?.dataset.id;
     kurulu = imza;
     if (!l.length) { kl.innerHTML = `<div class="km-yok">${use('phone')}<b>${t('kumanda.esleme_yok')}</b></div>`; return; }
-    kl.innerHTML = l.map(c => `<div class="km-c${c.id === parlat ? ' yeni' : ''}" data-id="${esc(c.id)}">${use('phone')}<b>${esc(c.cihaz)}</b>
-        <small class="mono">${esc(c.son || '—')}</small>
+    kl.innerHTML = l.map(c => `<div class="km-c${c.id === parlat ? ' yeni' : ''}" data-id="${esc(c.id)}"><span class="km-ik">${use('phone')}</span><span class="km-lm"><b>${esc(c.cihaz)}</b>
+        <small>${esc(c.son || '—')}</small></span>
         <button class="km-kal${c.id === silinecek ? ' onay' : ''}" aria-label="${t('kumanda.kaldir')}">${c.id === silinecek ? t('kumanda.kaldir') : ic(CARPI)}</button></div>`).join('');
     parlat = null;
     kl.querySelectorAll('.km-kal').forEach(b => b.onclick = e => kaldirTik(b, e));
@@ -454,12 +410,11 @@
     const izg = $('.km-izg');
     $('#km-esay').textContent = E.length || '';
     izg.innerHTML = E.map((x, i) => `<button class="km-k${x.one ? ' buyuk' : ''}${x.acik ? ' acik' : ''}${i === hataSira ? ' hatali' : ''}" role="listitem" draggable="true" data-id="${esc(x.id)}" aria-label="${esc(x.ad)}${x.acik ? t('kumanda.acik_ek') : ''}">
-        <span class="km-ks">${sim(x.simge)}</span><i class="km-nok" aria-hidden="true"></i><b>${esc(x.ad)}</b></button>`).join('')
+        <span class="km-ks" style="--r:${RENK[x.simge] || RENK.app}">${sim(x.simge)}</span><i class="km-nok" aria-hidden="true"></i><b>${esc(x.ad)}</b></button>`).join('')
       + `<button class="km-k km-yeni" aria-label="${t('kumanda.eylem_ekle')}"><span class="km-ks">${ic(ARTI)}</span><b>${t('kumanda.ekle')}</b></button>`;
     // güç: sayaç sürerken yeniden çizme (Vazgeç kaybolmasın)
     if (!$('.km-g.sayiyor')) $('.km-guc').innerHTML = G.map(x => `<button class="km-g" data-id="${esc(x.id)}"${x.id === 'kilitle' ? '' : ' data-sure="1"'}><span class="yuv">${sim(x.simge)}<svg class="sayac" viewBox="0 0 60 60"><circle cx="30" cy="30" r="33"/></svg></span><span class="ga">${esc(x.ad)}</span></button>`).join('');
     olcuCiz();
-    acikCiz();
   }
 
   /* ---------- güç: /yerel/calistir kuru:false. Kilitle/Uyku anında; Yeniden/Kapat'ta tek sayaç Kumanda'nınki (5 sn):
@@ -595,7 +550,7 @@
     duzAcik = true;
     ort.innerHTML = `<div class="km-duz" role="dialog" aria-modal="true" aria-label="${yeni ? t('kumanda.yeni_eylem') : esc(T.ad)}">
       <div class="km-db">
-        <span class="km-ks buyuk" id="km-dsim">${sim(T.simge)}</span>
+        <span class="km-ks buyuk" id="km-dsim" style="--r:${RENK[T.simge] || RENK.app}">${sim(T.simge)}</span>
         <input class="km-dad" id="km-ad" placeholder="${t('kumanda.ad')}" maxlength="40" value="${esc(T.ad)}" spellcheck="false" autocomplete="off">
         <button class="hapd yuv" id="km-dx" aria-label="${t('kumanda.kapat')}">${ic(CARPI)}</button>
       </div>
@@ -627,7 +582,7 @@
       const b = e.target.closest('[data-s]'); if (!b) return;
       T.simge = b.dataset.s;
       q('.km-ds').querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-checked', x === b));
-      q('#km-dsim').innerHTML = sim(T.simge);
+      q("#km-dsim").innerHTML = sim(T.simge); q("#km-dsim").style.setProperty("--r", RENK[T.simge] || RENK.app);
       q('#km-dsim').classList.remove('vur'); void q('#km-dsim').offsetWidth; q('#km-dsim').classList.add('vur');
     };
     q('#km-one').onclick = () => { T.one = !T.one; q('#km-one').setAttribute('aria-checked', T.one); };
@@ -715,12 +670,15 @@
     const imza = JSON.stringify(l);
     if (kl.dataset.imza === imza) return;
     kl.dataset.imza = imza;
-    const ad = Object.fromEntries([...E, ...G].map(x => [x.id, x.ad]));
-    kl.innerHTML = l.length ? l.map(([z, ne, kim, ek]) => {
+    const by = Object.fromEntries([...E, ...G].map(x => [x.id, x]));
+    const yer = { ses: [t('kumanda.ses'), ic(SES)], parlaklik: [t('kumanda.parlaklik'), ic(GUNES)], medya: [t('kumanda.medya'), ic(MUZIK)] };
+    kl.innerHTML = l.length ? l.slice(0, 6).map(([z, ne, kim]) => {
       const [g, s] = String(z).split(' '), [id, ...son] = String(ne || '').split(' · ');
-      ne = [ad[id] || id, ...son].join(' · ');
-      return `<div class="km-ks2"><time>${esc(g === bugun ? s : `${g.slice(8, 10)}.${g.slice(5, 7)} ${s?.slice(0, 5) || ''}`)}</time><b>${esc(ne)}</b><span>${esc(kim || '')}</span>${ek ? `<em>${esc(ek)}</em>` : ''}</div>`;
-    }).join('') : `<div class="km-yok">${ic('<path d="M4 6h16M4 11h16M4 16h10"/>')}<b>${t('kumanda.bos')}</b></div>`;
+      const x = by[id], y = yer[id];
+      ne = [x?.ad || y?.[0] || id, ...son].join(' · ');
+      const zt = g === bugun ? (s || '').slice(0, 5) : `${g.slice(8, 10)}.${g.slice(5, 7)} ${s?.slice(0, 5) || ''}`;
+      return `<li class="km-ks2"><span class="km-li">${y ? y[1] : sim(x?.simge)}</span><span class="km-lm"><b>${esc(ne)}</b>${kim ? `<small>${esc(kim)}</small>` : ''}</span><time>${esc(zt)}</time></li>`;
+    }).join('') : `<li class="km-yok">${ic('<path d="M4 6h16M4 11h16M4 16h10"/>')}<b>${t('kumanda.bos')}</b></li>`;
   }
 
   Helm.sayfa(AD, {
