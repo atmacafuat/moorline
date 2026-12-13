@@ -87,9 +87,9 @@ private struct SesKarti: View {
             .kartli()
             .accessibilityElement(children: .combine)
             Button { secici.ac() } label: {
-                Label(acik ? "Durdur" : "PC sesini telefona al", systemImage: acik ? "stop.fill" : "hifispeaker")
+                Label(L(acik ? "Durdur" : "PC sesini telefona al"), systemImage: acik ? "stop.fill" : "hifispeaker")
             }
-            .buttonStyle(acik ? .anaIkincil : .ana)
+            .buttonStyle(AnaDugmeStili(ikincil: acik))
             .background { YayinSecici(v: secici.v).frame(width: 1, height: 1).opacity(0.01).accessibilityHidden(true) }
         }
         .task(id: evre) {
@@ -145,7 +145,12 @@ private final class SeciciKutu {
     }()
 
     func ac() {
-        for case let d as UIButton in v.subviews { d.sendActions(for: .allTouchEvents) }
+        func dugme(_ g: UIView) -> UIButton? {
+            if let d = g as? UIButton { return d }
+            for a in g.subviews { if let d = dugme(a) { return d } }
+            return nil
+        }
+        dugme(v)?.sendActions(for: .allTouchEvents)
     }
 }
 

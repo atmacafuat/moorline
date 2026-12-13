@@ -181,7 +181,7 @@ struct WakeEkrani: View {
                     ForEach(g.canli, id: \.id) { c in
                         WakeFazKarti(c: c, pc: depo.pcAd ?? "PC")
                             .padding(.top, 14)
-                            .transition(az ? .opacity : .move(edge: .top).combined(with: .opacity))
+                            .transition(az ? AnyTransition.opacity : .move(edge: .top).combined(with: .opacity))
                     }
                     Picker("Aktarım", selection: $yon) {
                         Text("Gelen").tag(WakeYon.gelen)
@@ -573,7 +573,7 @@ private struct WakeFazKarti: View {
                 Label("Aktarım", systemImage: giden ? "arrow.up" : "arrow.down")
                     .font(F.dip.weight(.semibold))
                     .foregroundStyle(T.gumus)
-                FazRozeti(metin: "Gidiyor", tur: .gidiyor)
+                FazRozeti(metin: giden ? "Gidiyor" : "Geliyor", tur: .gidiyor)
                 Spacer(minLength: 8)
                 if ilerliyor { Text(WakeBicim.hiz(c.hiz)).font(F.kod).foregroundStyle(T.gumus) }
             }
