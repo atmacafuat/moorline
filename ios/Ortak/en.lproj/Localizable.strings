@@ -329,3 +329,9 @@
 "Aranıyor" = "Searching";
 "PC'ye gidiyor" = "Sending to PC";
 "PC'den geliyor" = "Receiving from PC";
+
+/* Tasarım v3: Aktarım + Yayın ekranları */
+"PC'ye gönder" = "Send to PC";
+"PC sesini telefona al" = "Play PC audio on phone";
+"Durdur" = "Stop";
+"Webcam olarak aç" = "Use as webcam";
