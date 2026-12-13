@@ -333,3 +333,9 @@
 /* PC sekmesi (tasarım v3) */
 "Uygulamalar" = "Apps";
 "Diğer" = "More";
+/* Tasarım v3: Aktarım + Yayın ekranları */
+"PC'ye gönder" = "Send to PC";
+"PC sesini telefona al" = "Play PC audio on phone";
+"Durdur" = "Stop";
+"Webcam olarak aç" = "Use as webcam";
+"Geliyor" = "Receiving";

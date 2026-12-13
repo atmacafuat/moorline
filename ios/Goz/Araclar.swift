@@ -1,86 +1,97 @@
 import ReplayKit
 import SwiftUI
 
-// Ekran ve Kamera sekmeleri: hazırlık görünümü. Aç / Bağlan tam ekran akışı (Ana'daki kapak) başlatır;
-// oturum, kamera ve dinleyici yalnız kapak açıkken yaşar. PC yokken de açılabilir (USB kendi yolundan bağlanır).
+// Yayın sekmesi (maket v3 "Yayın"): Ekran / Kamera / Ses yayını segmenti; Kamera yalnız `kamera` verilince
+// (GozApp Kamera'yı ayrı sekmede tutarken segmentte iki kez görünmesin). Aç / Bağlan tam ekran akışı (Ana'daki kapak)
+// başlatır; oturum, kamera ve dinleyici yalnız kapak açıkken yaşar. PC yokken de açılabilir (USB kendi yolundan bağlanır).
+
+private enum YayinBolum: Hashable { case ekran, kamera, ses }
 
 struct EkranSekmesi: View {
     let ac: () -> Void
+    var kamera: (() -> Void)? = nil
     @EnvironmentObject private var depo: Depo
+    @State private var bolum: YayinBolum = .ekran
     @State private var vurus = 0
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 24) {
-                    YerlesimCizimi(ad: depo.pcAd ?? "PC")
-                    Button {
-                        vurus += 1
-                        ac()
-                    } label: {
-                        VStack(spacing: 10) {
-                            Image(systemName: "power")
-                                .font(.system(size: 30, weight: .medium))
-                                .frame(width: 88, height: 88)
-                                .background(T.yuzey, in: Circle())
-                                .overlay(Circle().strokeBorder(T.cizgi, lineWidth: 1))
-                            Text("Aç")
-                                .font(F.bolum)
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                        }
-                        .foregroundStyle(T.murekkep)
-                        .contentShape(Rectangle())
+                VStack(spacing: 14) {
+                    Picker("Yayın", selection: $bolum) {
+                        Text("Ekran").tag(YayinBolum.ekran)
+                        if kamera != nil { Text("Kamera").tag(YayinBolum.kamera) }
+                        Text("Ses yayını").tag(YayinBolum.ses)
                     }
-                    .buttonStyle(Bas(olcek: 0.94))
-                    .accessibilityLabel("İkinci ekranı aç")
-                    SesKarti()
+                    .pickerStyle(.segmented)
+                    .controlSize(.large)
+                    switch bolum {
+                    case .ekran: ekranBolumu
+                    case .kamera: if let kamera { KameraIcerik(ac: kamera) }
+                    case .ses: SesKarti()
+                    }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
                 .padding(.bottom, 24)
             }
             .zeminli()
-            .navigationTitle("Ekran")
-            .navigationSubtitle("USB")   // ikinci ekran yalnız kabloyla; Wi-Fi durumu burada anlamsız
+            .navigationTitle("Yayın")
+            .navigationSubtitle("USB")   // ikinci ekran, kamera ve ses yayını yalnız kabloyla
             .toolbar { AyarlarDugmesi() }
             .ayarlarYolu()
         }
         .modifier(DikeyYenile())
         .sensoryFeedback(.impact(weight: .medium), trigger: vurus)
     }
+
+    @ViewBuilder private var ekranBolumu: some View {
+        YerlesimCizimi(ad: depo.pcAd ?? "PC")
+        Button {
+            vurus += 1
+            ac()
+        } label: {
+            Label("İkinci ekranı aç", systemImage: "cable.connector")
+        }
+        .buttonStyle(.ana)
+    }
 }
 
-// Conch ses yayını (HelmSes uzantısı, yalnız USB): kabuk + dalga + durum + sistem seçici. Uzantı panoya
-// "durum|unix|seviye" yazar (Kopru.ses, 4/sn). Yalnız ön planda okunur: akarken 0,25 sn, değilse 1 sn aralıkla.
+// Ses yayını (kod adı Conch; HelmSes uzantısı, yalnız USB): kabuk + dalga + durum kartı, altında ana düğme.
+// Düğme sistem yayın seçicisini açar (seçici görünmez, düğmesi tetiklenir); akarken "Durdur" aynı seçiciyle durdurur.
+// Uzantı panoya "durum|unix|seviye" yazar (Kopru.ses, 4/sn). Yalnız ön planda okunur: akarken 0,25 sn, değilse 1 sn aralıkla.
 private struct SesKarti: View {
     @Environment(\.scenePhase) private var evre
     @State private var durum = "kapali"
     @State private var seviye: Double = 0
+    @State private var secici = SeciciKutu()
 
     var body: some View {
         let hal: ConchHal = durum == "usb" ? .bagli : (durum == "bekliyor" ? .bagliyor : .kapali)
-        HStack(spacing: 14) {
-            ConchSahne(hal: hal, boy: 56)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 10) {
-                    Text("Conch")
+        let acik: Bool = hal != .kapali
+        VStack(spacing: 14) {
+            VStack(spacing: 14) {
+                ConchSahne(hal: hal, boy: 88)
+                ConchDalga(seviye: hal == .bagli ? seviye : 0)
+                    .frame(height: 28)
+                    .padding(.horizontal, 24)
+                HStack(spacing: 8) {
+                    Text("Ses yayını")
                         .font(F.levha)
                         .foregroundStyle(T.murekkep)
                         .lineLimit(1)
-                    ConchDalga(seviye: hal == .bagli ? seviye : 0)
-                        .frame(height: 18)
+                    SesDurumu(durum: durum)
                 }
-                SesDurumu(durum: durum)
             }
-            Spacer(minLength: 8)
-            YayinSecici()
-                .frame(width: 52, height: 52)
-                .background(T.yuzey2, in: Circle())
-                .accessibilityLabel("Ses yayını")
+            .frame(maxWidth: .infinity)
+            .kartli()
+            .accessibilityElement(children: .combine)
+            Button { secici.ac() } label: {
+                Label(L(acik ? "Durdur" : "PC sesini telefona al"), systemImage: acik ? "stop.fill" : "hifispeaker")
+            }
+            .buttonStyle(AnaDugmeStili(ikincil: acik))
+            .background { YayinSecici(v: secici.v).frame(width: 1, height: 1).opacity(0.01).accessibilityHidden(true) }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .kagit(20)
         .task(id: evre) {
             guard evre == .active else { return }
             while !Task.isCancelled {
@@ -110,12 +121,12 @@ private struct SesDurumu: View {
         let ad: String
         let renk: Color
         switch durum {
-        case "usb": simge = "cable.connector"; ad = "USB"; renk = T.murekkep
+        case "usb": simge = "cable.connector"; ad = "USB"; renk = T.yesilYazi
         case "bekliyor": simge = "ellipsis"; ad = "Bekliyor"; renk = T.gumus
         default: simge = "speaker.slash"; ad = "Kapalı"; renk = T.ikincil
         }
         return Label(L(ad), systemImage: simge)
-            .font(F.kod)
+            .font(F.dip)
             .foregroundStyle(renk)
             .lineLimit(1).minimumScaleFactor(0.7)
             .contentTransition(.symbolEffect(.replace))
@@ -123,18 +134,33 @@ private struct SesDurumu: View {
 }
 
 // Sistem yayın seçicisi; yalnız HelmSes görünür (kimlik: uygulama kimliği + ".ses", yeniden imzada önek değişse de tutar).
-private struct YayinSecici: UIViewRepresentable {
-    func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
-        let v = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 52, height: 52))
+// Görünüm SwiftUI düğmesinin arkasında durur; ac() seçicinin kendi düğmesini tetikler (iOS'ta resmi açma yolu yok).
+@MainActor
+private final class SeciciKutu {
+    let v: RPSystemBroadcastPickerView = {
+        let v = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
         v.preferredExtension = (Bundle.main.bundleIdentifier ?? "\(Kimlik.onek).goz") + ".ses"
         v.showsMicrophoneButton = false
         return v
-    }
+    }()
 
+    func ac() {
+        func dugme(_ g: UIView) -> UIButton? {
+            if let d = g as? UIButton { return d }
+            for a in g.subviews { if let d = dugme(a) { return d } }
+            return nil
+        }
+        dugme(v)?.sendActions(for: .allTouchEvents)
+    }
+}
+
+private struct YayinSecici: UIViewRepresentable {
+    let v: RPSystemBroadcastPickerView
+    func makeUIView(context: Context) -> RPSystemBroadcastPickerView { v }
     func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
 }
 
-// Masaüstü + yanında telefon (yerleşimi PC seçer; burada yalnız çizim).
+// PC + yanında telefon (yerleşimi PC seçer; burada yalnız çizim). Maket .pcard içinde.
 private struct YerlesimCizimi: View {
     let ad: String
 
@@ -146,7 +172,7 @@ private struct YerlesimCizimi: View {
                     .frame(width: 150, height: 96)
                     .overlay {
                         Text(ad)
-                            .font(F.kod)
+                            .font(F.dip)
                             .foregroundStyle(T.gumus)
                             .lineLimit(1).minimumScaleFactor(0.6)
                             .padding(.horizontal, 10)
@@ -155,44 +181,29 @@ private struct YerlesimCizimi: View {
                 Capsule().fill(T.murekkep).frame(width: 46, height: 1.5)
             }
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(T.murekkep, lineWidth: 1.5)
+                .strokeBorder(T.vurgu, lineWidth: 1.5)
+                .background(T.vurgu.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .frame(width: 64, height: 32)
-                .overlay { Capsule().fill(T.murekkep).frame(width: 18, height: 2) }
+                .overlay { Capsule().fill(T.vurgu).frame(width: 18, height: 2) }
                 .padding(.bottom, 17)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .kagit(24)
+        .padding(.vertical, 14)
+        .kartli()
         .accessibilityHidden(true)
     }
 }
 
 struct KameraSekmesi: View {
     let ac: () -> Void
-    @State private var vurus = 0
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
-                    Vizor()
-                    Button {
-                        vurus += 1
-                        ac()
-                    } label: {
-                        Label("Bağlan", systemImage: "dot.radiowaves.left.and.right")
-                            .font(F.geist(16, .semibold, .headline))
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 44)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(T.kirmizi)
-                    .controlSize(.large)
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
+                VStack(spacing: 14) { KameraIcerik(ac: ac) }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+                    .padding(.bottom, 24)
             }
             .zeminli()
             .navigationTitle("Kamera")
@@ -201,14 +212,31 @@ struct KameraSekmesi: View {
             .ayarlarYolu()
         }
         .modifier(DikeyYenile())
+    }
+}
+
+// Kamera: vizör + "Webcam olarak aç" (Kamera sekmesi ve Yayın segmenti aynı içerik).
+private struct KameraIcerik: View {
+    let ac: () -> Void
+    @State private var vurus = 0
+
+    var body: some View {
+        Vizor()
+        Button {
+            vurus += 1
+            ac()
+        } label: {
+            Label("Webcam olarak aç", systemImage: "web.camera")
+        }
+        .buttonStyle(.ana)
         .sensoryFeedback(.impact(weight: .medium), trigger: vurus)
     }
 }
 
-// Vizör yeri: canlı görüntü kapakta (kamera yalnız orada açılır); burada üçte bir ızgaralı boş kadraj (4:3, Ekran kartıyla aynı dil).
+// Vizör yeri: canlı görüntü kapakta (kamera yalnız orada açılır); burada üçte bir ızgaralı boş kadraj (4:3).
 private struct Vizor: View {
     var body: some View {
-        let sekil = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let sekil = RoundedRectangle(cornerRadius: 22, style: .continuous)
         let izgara = Canvas { c, s in
             var p = Path()
             for i in 1...2 {
@@ -230,7 +258,6 @@ private struct Vizor: View {
             .overlay { izgara }
             .overlay { simge }
             .clipShape(sekil)
-            .overlay { sekil.strokeBorder(T.cizgi, lineWidth: 1) }
             .accessibilityHidden(true)
     }
 }
@@ -249,32 +276,13 @@ struct PCYok: View {
     }
 
     private var bos: some View {
-        ContentUnavailableView {
-            Label("PC yok", systemImage: "desktopcomputer")
-        } description: {
-            EmptyView()
-        } actions: {
-            ViewThatFits {
-                HStack(spacing: 10) { dugmeler }
-                VStack(spacing: 10) { dugmeler }
+        VStack(spacing: 12) {
+            UyariBlogu(baslik: "PC yok", eylem: ara)
+            NavigationLink(value: Yol.tani) {
+                Label("Tanı", systemImage: "stethoscope")
             }
+            .buttonStyle(.hapIkincil)
         }
-        .foregroundStyle(T.gumus)
-    }
-
-    @ViewBuilder private var dugmeler: some View {
-        Button(action: ara) {
-            Label("Tekrar ara", systemImage: "arrow.clockwise")
-                .lineLimit(1)
-        }
-        .buttonStyle(.glass)
-        .foregroundStyle(T.murekkep)
-        NavigationLink(value: Yol.tani) {
-            Label("Tanı", systemImage: "stethoscope")
-                .lineLimit(1)
-        }
-        .buttonStyle(.glass)
-        .foregroundStyle(T.murekkep)
     }
 }
 
