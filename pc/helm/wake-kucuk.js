@@ -25,7 +25,8 @@ const halka = p => `<svg class="halka" viewBox="0 0 24 24"><circle class="y" cx=
 const SAYAC = `<svg class="sayac" viewBox="0 0 32 32"><circle class="yol" cx="16" cy="16" r="14"/><circle class="kalan" cx="16" cy="16" r="14"/></svg>`;
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const onzUrl = u => /^data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+$/i.test(u || '') ? esc(u) : '';
-const boyut = b => (b = +b || 0) < 1e3 ? `${b} B` : b < 1e6 ? `${(b / 1e3).toFixed(0)} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
+const sayi = (x, k) => x.toLocaleString(window.dil === 'en' ? 'en-US' : 'tr-TR', { minimumFractionDigits: k, maximumFractionDigits: k });
+const boyut = b => (b = +b || 0) < 1e3 ? `${b} B` : b < 1e6 ? `${sayi(b / 1e3, 0)} KB` : b < 1e9 ? `${sayi(b / 1e6, 1)} MB` : `${sayi(b / 1e9, 2)} GB`;
 const sure = s => (s = +s || 0) < 60 ? t('wk.sn', { n: Math.max(1, Math.round(s)) }) : t('wk.dk_sn', { m: Math.floor(s / 60), s: Math.round(s % 60) });
 const yuz = p => { const n = Math.floor(Math.min(1, p) * 100); return window.dil === 'en' ? n + '%' : '%' + n; };
 const nd = n => t(n === 1 ? 'wk.n_dosya_1' : 'wk.n_dosya', { n });

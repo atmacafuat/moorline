@@ -8,7 +8,7 @@
   const DUR_IK = '<svg class="ic" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg>';
   const SAG_IK = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="11" height="15" rx="2"/><path d="M6.5 8h5M6.5 11h5M6.5 14h3"/><path d="M15 12l5.5 2.2-2.4 1 -1 2.4z" fill="currentColor"/></svg>';
 
-  let kok, D = null, zam = 0, gor = false, adaId = '';
+  let kok, D = null, zam = 0, gor = false, adaId = '', cizildi = false;
   const api = () => Helm.api('wake');
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const url = u => /^(https?:|data:image\/)/i.test(u || '') ? esc(u) : '';
@@ -129,6 +129,7 @@
 
   function ciz() {
     if (!D) return;
+    cizildi = true;
     // ilk canlı iş üstteki kartta; listede tekrar edilmez (bitince listeye düşer)
     const kart = D.canli[0]?.id, cg = new Map(D.canli.filter(c => c.yon === 'giden').map(c => [c.id, c])), cl = D.canli.filter(c => c.yon === 'gelen' && c.id !== kart);
     const [ek, gk] = kok.querySelectorAll('.w-liste');
@@ -156,11 +157,13 @@
     durumYaz();
   }
   async function yokla() {
-    clearTimeout(zam);
-    try { const d = await api()?.durum(); if (d) { d.ilk = !D; D = d; if (gor) ciz(); adaYaz(); } } catch (e) { console.error(e); }
-    // görünmezken yalnız süren aktarım varken (adacık için) yoklanır
-    if (gor || D?.canli?.length) zam = setTimeout(yokla, D?.canli?.length ? 400 : 1000);
+    clearTimeout(zam); zam = -1;  // -1: istek sürüyor (arka plan yoklaması üst üste binmesin)
+    try { const d = await api()?.durum(); if (d) { d.ilk = !cizildi; D = d; if (gor) ciz(); adaYaz(); } } catch (e) { console.error(e); }
+    // görünmezken yalnız süren aktarım varken (adacık için) ve pencere açıkken yoklanır
+    zam = gor || D?.canli?.length && !document.hidden ? setTimeout(yokla, D?.canli?.length ? 400 : 1000) : 0;
   }
+  // adacık: sayfa hiç açılmadıysa ya da başka sayfadaysa yeni başlayan aktarımı 2 sn'de bir yakalar; pencere gizliyken (tepside) çağrı yok
+  setInterval(() => { if (!gor && !zam && !document.hidden) yokla(); }, 2000);
   const yeni = d => { if (d) { d.ilk = false; D = d; if (gor) ciz(); adaYaz(); yokla(); } };
 
   // ---- gelen önizleme: tıkla → pencere içi önizleme; sağ tık → aynı seçenekler (iOS Wake ile aynı dil) ----
@@ -300,6 +303,6 @@
       api()?.bagla();
       durumYaz();
     },
-    gorunur(acik) { gor = acik; if (acik) yokla(); else { menuKapat(); onizleKapat(true); if (!D?.canli?.length) clearTimeout(zam); } },
+    gorunur(acik) { gor = acik; if (acik) yokla(); else { menuKapat(); onizleKapat(true); if (!D?.canli?.length) { clearTimeout(zam); zam = 0; } } },
   });
 })();

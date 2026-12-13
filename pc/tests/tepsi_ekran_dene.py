@@ -63,8 +63,8 @@ with sync_playwright() as pw:
                 ad = f"{olcek}x-{tema}-{'tel' if var else 'yok'}"
                 metin = p.inner_text("body")
                 if var:
-                    bak(f"{ad}: ad + pil + son aktarım", "iPhone 17 Pro" in metin and "82%" in metin
-                        and "<b>IMG_4821</b>.HEIC" in metin and "3.5 MB" in metin, metin)
+                    bak(f"{ad}: ad + pil + son aktarım", "iPhone 17 Pro" in metin and "%82" in metin
+                        and "<b>IMG_4821</b>.HEIC" in metin and "3,5 MB" in metin, metin)
                     bak(f"{ad}: dosya adı HTML olarak işlenmez", p.locator("#son b").count() == 0)
                     bak(f"{ad}: eylemler açık", all(p.is_enabled(f"#{k}") for k in ("gonder", "ekran", "kilitle")))
                 else:
