@@ -1,4 +1,4 @@
-// Wake küçük pencere (wake-kucuk.html'den taşındı: CSP)
+// Aktarım küçük penceresi (modül wake) (wake-kucuk.html'den taşındı: CSP)
 const I = {
   carpi: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   tik: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -27,6 +27,7 @@ const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const onzUrl = u => /^data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+$/i.test(u || '') ? esc(u) : '';
 const boyut = b => (b = +b || 0) < 1e3 ? `${b} B` : b < 1e6 ? `${(b / 1e3).toFixed(0)} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
 const sure = s => (s = +s || 0) < 60 ? t('wk.sn', { n: Math.max(1, Math.round(s)) }) : t('wk.dk_sn', { m: Math.floor(s / 60), s: Math.round(s % 60) });
+const yuz = p => { const n = Math.floor(Math.min(1, p) * 100); return window.dil === 'en' ? n + '%' : '%' + n; };
 const nd = n => t(n === 1 ? 'wk.n_dosya_1' : 'wk.n_dosya', { n });
 const uz = ad => (ad.split('.').pop() || '').toLowerCase();
 const turIk = o => o.klasor ? 'klasor' : /^(heic|heif|jpe?g|png|gif|webp|dng|tiff?|bmp)$/.test(uz(o.ad)) ? 'foto' : /^(mp4|mov|m4v|mkv|webm|avi)$/.test(uz(o.ad)) ? 'oynat' : 'belge';
@@ -61,7 +62,7 @@ function m2(o) {
 const liste = l => `<div class="liste">${l.map(o => `<div class="sat">${kk(o)}<div class="metin"><div class="m1">${esc(o.ad)}</div><div class="m2">${m2(o)}</div></div>${sag(o)}</div>`).join('')}</div>`;
 function ilerle() {
   const p = D.toplam ? D.biten / D.toplam : 0, bekl = D.ogeler.every(o => o.durum === 'bekliyor');
-  return `<div class="ilerle"><div class="ys"><b>${Math.floor(Math.min(1, p) * 100)}%</b><span>${D.hiz ? esc(D.hiz) + ' MB/s' : bekl ? sv('saat').replace('class="i"', 'class="i" style="width:14px;height:14px;display:inline;vertical-align:-2px"') : ''}</span><span>${D.kalan ? sure(D.kalan) : ''}</span></div><div class="cubuk"><i style="width:${(Math.min(1, p) * 100).toFixed(1)}%"></i></div></div>`;
+  return `<div class="ilerle"><div class="ys"><b>${yuz(p)}</b><span>${D.hiz ? esc(D.hiz) + ' MB/s' : bekl ? sv('saat').replace('class="i"', 'class="i" style="width:14px;height:14px;display:inline;vertical-align:-2px"') : ''}</span><span>${D.kalan ? sure(D.kalan) : ''}</span></div><div class="cubuk"><i style="width:${(Math.min(1, p) * 100).toFixed(1)}%"></i></div></div>`;
 }
 const toplam = () => `<div class="toplam"><span>${D.ogeler.filter(o => o.durum === 'tamam').length} / ${D.ogeler.length}</span><span>${boyut(Math.min(D.biten, D.toplam))} / ${boyut(D.toplam)}</span></div>`;
 const sonuc = (iyi, s1, s2, yan = false) => `<div class="sonuc${yan ? ' yan' : ''}"><div class="rozet${iyi ? '' : ' hata'}">${iyi ? wk('', 's w firla') + `<span class="tk">${sv('tik')}</span>` : sv(s1 === 'Yer yok' ? 'disk' : 'kopuk')}</div><div><div class="s1">${esc(s1)}</div><div class="s2">${esc(s2)}</div></div></div>`;
@@ -98,7 +99,7 @@ function alicilarCiz() {
 let imzaSol = '', imzaSag = '';
 function cizGonder(l, n, kapat) {
   const a = D.alici || D.cihazlar[0], ad = a?.ad || 'iPhone';
-  const bas = `${wk('width:18px;height:18px;color:var(--kir)')}<span class="ad">Wake</span><span class="alt mono">${D.hal === 'hazir' ? '' : esc(ad)}</span>${kapat}`;
+  const bas = `${wk('width:18px;height:18px;color:var(--kir)')}<span class="ad">${t('kabuk.wake')}</span><span class="alt mono">${D.hal === 'hazir' ? '' : esc(ad)}</span>${kapat}`;
   if (bas !== imza) { imza = bas; $('#bas').innerHTML = bas; }
   if (!$('#sagk')) { $('#ic').innerHTML = `<div class="iki"><div class="sol" id="sol"></div><div class="sagk" id="sagk"></div></div>`; imzaSol = imzaSag = ''; }
   const sol = solCiz(l, n);
@@ -164,7 +165,7 @@ function ciz() {
     }
   }
   const c = l.find(o => o.durum === 'iniyor' || o.durum === 'gidiyor') || l[l.length - 1];
-  $('#pil').innerHTML = `<span class="pi">${wk('', 's')}</span><div class="metin"><div class="m1">${esc(c?.ad || '')}</div><div class="m2">${nd(n)} · ${Math.floor(Math.min(1, D.biten / Math.max(1, D.toplam)) * 100)}%</div></div>${D.hal === 'aktarim' ? halka(D.biten / Math.max(1, D.toplam)) : `<span class="sag ok">${sv(D.hal === 'hata' ? 'unlem' : 'tik')}</span>`}`;
+  $('#pil').innerHTML = `<span class="pi">${wk('', 's')}</span><div class="metin"><div class="m1">${esc(c?.ad || '')}</div><div class="m2">${nd(n)} · ${yuz(D.biten / Math.max(1, D.toplam))}</div></div>${D.hal === 'aktarim' ? halka(D.biten / Math.max(1, D.toplam)) : `<span class="sag ok">${sv(D.hal === 'hata' ? 'unlem' : 'tik')}</span>`}`;
   if (sayac && D.hal === 'hata') sayac = null;  // hata kendiliğinden kaybolmaz
   sayacCiz();
   // hapta iş bitti: biraz durur, kaybolur; hata olursa pencere geri büyür

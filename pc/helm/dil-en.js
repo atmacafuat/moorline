@@ -543,6 +543,10 @@
   'wake.sag_tik': "Right-click",
   'wake.gezgin': "Explorer",
   'wake.sag_tik_menu': "Right-click menu",
+  'wake.gidiyor': "Sending",
+  'wake.geliyor': "Receiving",
+  'wake.durdur': "Stop",
+  'wake.kalan': "~{n} s",
 
   'ses.yol': "Route",
   'ses.yayin': "Stream",

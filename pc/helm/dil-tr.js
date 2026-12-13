@@ -543,6 +543,10 @@
   'wake.sag_tik': "Sağ tık",
   'wake.gezgin': "Gezgin",
   'wake.sag_tik_menu': "Sağ tık menüsü",
+  'wake.gidiyor': "Gidiyor",
+  'wake.geliyor': "Geliyor",
+  'wake.durdur': "Durdur",
+  'wake.kalan': "~{n} sn",
 
   'ses.yol': "Yol",
   'ses.yayin': "Yayın",
