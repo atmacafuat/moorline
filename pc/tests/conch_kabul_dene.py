@@ -115,7 +115,8 @@ ISARETLE = """() => {
     const s = e.querySelector('svg');
     return { tk: n, tag: e.tagName.toLowerCase(), rol: e.getAttribute('role') || '', aria: e.getAttribute('aria-label') || '', title: e.getAttribute('title') || '',
              metin: (e.textContent || '').trim(), svg: s ? s.innerHTML : '', dis: !!e.disabled || e.getAttribute('aria-disabled') === 'true',
-             on: e.getAttribute('aria-checked') ?? e.getAttribute('aria-pressed'), tur: e.type || '' };
+             on: e.getAttribute('aria-checked') ?? e.getAttribute('aria-pressed'), tur: e.type || '',
+             ust: !!e.closest('.ust') };   // başlıktaki Başlat/Durdur modülü açar-kapar; medya komutu değildir
   });
 }"""
 KONTRAST = """(sel) => {
@@ -173,7 +174,7 @@ try:
             # --- A1: oynat/durdur/geç/geri → köprü
             kon = ctl()
             for kat, (ara, cagri) in KATEGORI.items():
-                aday = [c for c in kon if c["tag"] in ("button", "") and c["rol"] != "switch" and c["tur"] != "range" and re.search(ara, ETIKET(c), re.I)]
+                aday = [c for c in kon if not c["ust"] and c["tag"] in ("button", "") and c["rol"] != "switch" and c["tur"] != "range" and re.search(ara, ETIKET(c), re.I)]
                 if not aday:
                     bak(f"A1 komut düğmesi var: {kat} ({t})", False, "etiketi (aria-label/title/metin) eşleşen düğme yok")
                     continue
@@ -185,7 +186,7 @@ try:
                     GECERLI.setdefault(kat, (yeni[0][1], yeni[0][2]))
             # oynat/durdur düğmesi çalma durumuna göre değişir
             def pp():
-                aday = [c for c in ctl() if c["rol"] != "switch" and c["tur"] != "range" and re.search(KATEGORI["oynat/durdur"][0], ETIKET(c), re.I)]
+                aday = [c for c in ctl() if not c["ust"] and c["rol"] != "switch" and c["tur"] != "range" and re.search(KATEGORI["oynat/durdur"][0], ETIKET(c), re.I)]
                 return (ETIKET(aday[0]), aday[0]["svg"], aday[0]["on"]) if aday else None
             a0 = pp(); ST["caliyor"] = False; p.wait_for_timeout(1800); a1 = pp(); shot("duraklatildi")
             bak(f"A1 oynat/durdur düğmesi çalıyor↔duraklatıldı farkı gösterir ({t})", a0 is not None and a1 is not None and a0 != a1)
@@ -193,7 +194,7 @@ try:
             # oturum yokken bayat başlık yok, komut düğmesi pasif/gizli
             ST["destek"] = False; p.wait_for_timeout(1800); shot("medya-yok")
             kon2 = ctl()
-            canli = [c for c in kon2 if re.search(KATEGORI["oynat/durdur"][0], ETIKET(c), re.I) and c["rol"] != "switch" and not c["dis"]]
+            canli = [c for c in kon2 if not c["ust"] and re.search(KATEGORI["oynat/durdur"][0], ETIKET(c), re.I) and c["rol"] != "switch" and not c["dis"]]
             bak(f"A1 medya oturumu yokken başlık gösterilmez, komut düğmesi pasif/yok ({t})", "Gece Yolu" not in metin() and not canli, [ETIKET(c) for c in canli])
             ST["destek"] = True; p.wait_for_timeout(1800)
 

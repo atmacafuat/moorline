@@ -196,7 +196,7 @@
       const bu = c.id === b.id || c.id === a.bt_id, as = bu ? b.asama : '';
       const kes = as === 'bagli' || as === 'bekliyor';
       return `<button class="satir" data-id="${esc(c.id)}" data-a="${as || ''}" title="${kes ? t('ses.bagli') : t('ses.baglan')}"><span class="ikon">${I.tel}</span><span class="metin"><span class="m1">${esc(c.ad)}</span></span>
-        <i class="nk"></i>${kes ? `<span class="yd kes" aria-label="${t('ses.kes')}" title="${t('ses.kes')}">${I.kes}</span>` : ''}</button>`;
+        <i class="nk"></i>${kes ? `<span class="hapd yuv kes" aria-label="${t('ses.kes')}" title="${t('ses.kes')}">${I.kes}</span>` : ''}</button>`;
     }).join('') : `<div class="bosd">${I.tel}</div>`;
     // yayın
     const canli = !!y.link;
