@@ -2,8 +2,6 @@
 addEventListener('error',e=>{const t=e.target;if(t instanceof HTMLImageElement&&t.hasAttribute('data-sil'))t.remove()},true);  // CSP: satır içi onerror yerine
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], api=()=>window.pywebview.api.goz;
 const AZ=matchMedia('(prefers-reduced-motion: reduce)');
-// yazı tipleri ilk kullanımda yüklenince o kare takılıyor (sayaçlar serif, satırlar mono): açılışta önden yükle
-['400 116px "Instrument Serif"','italic 400 22px "Instrument Serif"','400 12px "Geist Mono"','400 13px Geist','500 13px Geist','600 15px Geist'].forEach(f=>document.fonts?.load(f).catch(()=>{}));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kare=(id,n)=>`ilham/${id}/kare${n}.jpg`;
 const saat=t=>t.slice(11,16);
@@ -100,17 +98,14 @@ document.addEventListener('drop',e=>{e.preventDefault();derin=0;document.body.cl
 /* ---------- gezinme: başlıkta Bugün · İncelemeler · Profil · İşler (eski sekme adları uyumla eşlenir) ---------- */
 const SEKME_ES={bugun:'bugun',sira:'bugun',inc:'inc',incelemeler:'inc',kan:'pro',pro:'pro',is:'is'};
 const SEKME_AD={bugun:t('goz.sek_bugun'),inc:t('goz.sek_inc'),pro:t('goz.sek_pro'),is:t('goz.sek_is')}, SEKMELER=['bugun','inc','pro','is'];
-function baslikYaz(t,yon,anli){const b=$('#gbas');if(b.textContent===t)return;b.getAnimations().forEach(a=>a.cancel());
-  if(!anli||AZ.matches){b.textContent=t;return}
-  b.animate([{transform:'none',opacity:1},{transform:`translateY(${-yon*30}%)`,opacity:0}],{duration:130,easing:'ease-in'}).finished
-    .then(()=>{b.textContent=t;b.animate([{transform:`translateY(${yon*40}%)`,opacity:0},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.2,.9,.2,1)'})}).catch(()=>{b.textContent=t})}
+// başlık hep "Göz" (tasarım v3); sekme adı yalnız seçicide
+$('#gbas').dataset.l='kabuk.goz';$('#gbas').textContent=t('kabuk.goz');
 function gecisOyna(el,yon){if(AZ.matches)return;[...el.querySelectorAll('[data-g]')].filter(e=>e.offsetParent).forEach((e,i)=>
   e.animate([{opacity:0,transform:`translateX(${yon*48}px)`},{opacity:1,transform:'none'}],{duration:520,delay:i*45,easing:'cubic-bezier(.2,.9,.2,1)',fill:'backwards'}))}
 function sekme(v,yaz,ust=true){
   const g=SEKME_ES[v];if(!g)return;
   const yon=Math.sign(SEKMELER.indexOf(g)-SEKMELER.indexOf(GV))||1, degisti=g!==GV, gor=Helm.gorunur('goz');
   GV=g;$('#gseg')._sec(g,gor);$('.sayfa[data-sayfa=goz]').dataset.gv=g;
-  baslikYaz(SEKME_AD[g],yon,gor&&degisti);
   if(degisti)kapa(true);
   if(ust)Helm.git('goz');
   $$('.gv').forEach(x=>x.classList.toggle('sel',x.id==='v-'+g));
@@ -347,12 +342,12 @@ function durumBosCiz(){const d=durum;let h='';
 function gonCiz(){
   const bugun=gunStr(new Date()), d=durum, l=d.islenenler||[], b=d.bekleyenler||[];
   const hz=INC.filter(r=>r.tarih.slice(0,10)===bugun&&!r.gizli), ht=HATA.filter(h=>(h.tarih||'').slice(0,10)===bugun), tk=(d.parti?.ogeler||[]).filter(o=>o.durum==='tekrar');
-  const sr=Math.max(d.sira||0,b.length), say=[[hz.length,t('goz.hazir'),'var(--murekkep)'],[l.length,t('goz.isleniyor'),'var(--gumus)'],[ht.length,t('goz.hata'),'var(--kir)'],[sr,t('goz.sirada_k'),'var(--yuzey3)']];
+  const sr=Math.max(d.sira||0,b.length), say=[[hz.length,t('goz.hazir'),'var(--yesil-n)'],[l.length,t('goz.isleniyor'),'var(--vurgu-z)'],[ht.length,t('goz.hata'),'var(--turuncu-n)'],[sr,t('goz.sirada_k'),'var(--dolgu)']];
   const top=hz.length+l.length+ht.length+sr+tk.length;
   $('#gon-n').textContent=top||'';
   const bar=top?`<div class="g-parca">${say.filter(x=>x[0]).map(([n,,c])=>`<i style="--f:${n};background:${c}"></i>`).join('')}</div><div class="g-lej">${say.map(([n,a,c])=>`<span><i style="background:${c}"></i><b>${n}</b> ${a}</span>`).join('')}${tk.length?`<span><b>${tk.length}</b> ${t('goz.tekrar')}</span>`:''}</div>`:'';
   if($('#gon-bar').dataset.h!==bar){$('#gon-bar').innerHTML=bar;$('#gon-bar').dataset.h=bar}
-  const sat=[...hz.map(r=>[r.tarih,`<div class="satir ak" data-id="${esc(r.id)}"><span class="kk">${r.kare?`<img src="${esc(kare(r.id,1))}" alt="" loading="lazy" decoding="async">`:ic(TUR_IC[r.tur]||'link')}</span><div class="metin"><div class="m1">${esc(r.baslik)}</div><div class="m2 mono">${esc(r.kanal)} · ${esc(saat(r.tarih))}</div></div><span class="gumus">${ic('check')}</span></div>`]),
+  const sat=[...hz.map(r=>[r.tarih,`<div class="satir ak" data-id="${esc(r.id)}"><span class="kk">${r.kare?`<img src="${esc(kare(r.id,1))}" alt="" loading="lazy" decoding="async">`:ic(TUR_IC[r.tur]||'link')}</span><div class="metin"><div class="m1">${esc(r.baslik)}</div><div class="m2">${esc(r.kanal)} · ${esc(saat(r.tarih))}${yarar(r)?' · ':''}${puan3(r)}</div></div><span class="gumus">${ic('check')}</span></div>`]),
     ...ht.map(h=>[h.tarih||'',`<div class="satir ak"><span class="kk">${ic('link')}</span><div class="metin"><div class="m1 mono">${esc(adKisa(h.url||t('goz.gonderi_tek')))}</div><div class="m2 kir">${esc(h.sebep||t('goz.hata'))}</div></div>${h.url?`<button class="hapd" data-htek="${esc(h.id)}">${ic('tekrar','width:15px;height:15px')}${t('goz.tekrar_dene')}</button>`:''}</div>`]),
     ...tk.map(o=>['',`<div class="satir ak"${o.inceleme?` data-id="${esc(o.inceleme)}"`:''}><span class="kk">${ic('tekrar')}</span><div class="metin"><div class="m1 mono">${esc(adKisa(o.ad||''))}</div><div class="m2">${t('goz.tekrar')}</div></div></div>`])]
     .sort((a,b)=>b[0].localeCompare(a[0])).slice(0,6);
@@ -366,6 +361,9 @@ const geriHTML=(r,yazi)=>`<div class="${yazi?'gbs':'hizli'}">${GERI.map(([t,i,ad
 const rozet=`<span title="${t('goz.rozet')}">${ic('leaf')}</span>`;
 const olumsuz=t=>/^\s*(hayır|pek |doğrudan değil|yok\b|şimdilik hayır|işe yaramaz|yaramaz)/i.test(t||'');
 const YD=['',t('goz.yd_zayif'),t('goz.yd_dolayli'),t('goz.yd_dogrudan')];
+// puan her yerde n/3 (işe yarama derecesi); olumsuzsa gösterilmez
+const puan3=(r,buyuk)=>{const y=yarar(r);if(!y)return '';const ad=`${y.n}/3 · ${y.d}${y.p.length?' · '+y.p.join(', '):''}`;
+  return buyuk?`<span class="puan3 buyuk" title="${esc(ad)}"><b>${y.n}</b><span>/3</span></span>`:`<span class="puan3${y.n<2?' m':''}" title="${esc(ad)}">${y.n}/3</span>`};
 const EK_PROJ=['Keskin','The Other Name'], KISA_P={'Shorts fabrikası':'Shorts'};
 function yarar(r){const t=r.bolum.yarar||r.bolum.fikir||'';if(!t||olumsuz(t))return null;const k=t.toLocaleLowerCase('tr');
   const p=[...PROJ.filter(x=>x!=='Genel'),...EK_PROJ].filter(x=>k.includes(x.toLocaleLowerCase('tr'))).map(x=>KISA_P[x]||x).slice(0,3);
@@ -374,9 +372,9 @@ function projeBul(r){const t=(r.bolum.yarar||r.bolum.fikir||'');if(!t||olumsuz(t
 const puan=r=>(r.geri==='yarar'?4:r.geri==='ilham'?3:r.geri==='yanlis'?-4:0)+(projeBul(r)?2:0)+((r.bolum.yarar||r.bolum.fikir)&&!olumsuz(r.bolum.yarar)?1:0);
 function kartHTML(r){
   const k=r.kare, im=k?`<img src="${esc(kare(r.id,1))}" alt="" loading="lazy" decoding="async">`:`<span class="yok">${ic(TUR_IC[r.tur]||'link')}</span>`;
-  const yd=yarar(r), ta=turAd(r.tur), tur=r.uzun&&!['Makale','Repo'].includes(r.tur)?ta+t('goz.uzun_k'):ta;
+  const ta=turAd(r.tur), tur=r.uzun&&!['Makale','Repo'].includes(r.tur)?ta+t('goz.uzun_k'):ta;
   return imzali(`<div class="gc${SECIM.has(r.id)?' secili':''}${$('#det').dataset.id===r.id&&$('#ort').classList.contains('ac')?' sec':''}" role="button" tabindex="0" data-id="${esc(r.id)}" data-k="${esc(k)}" aria-label="${esc(r.baslik)}"><div class="kare">${im}<span class="etk">${esc(tur)}</span><span class="etk sure">${r.dogrulaniyor?`<i class="g-dgr" title="${t('goz.dogrulaniyor_k')}"></i>`:''}${r.hafif?rozet:''}${r.kaynak&&KAY_IC[r.kaynak]?`<span title="${esc(r.kaynak)}">${ic(KAY_IC[r.kaynak])}</span>`:''}${k>1?t('goz.n_kare',{n:k}):saat(r.tarih)}</span>${r.yeni?`<i class="yn" title="${t('goz.yeni')}"></i>`:''}${geriHTML(r)}</div>
-    <div class="k1">${esc(r.baslik)}</div><div class="k2"><span class="kn">${esc(r.kanal)} · ${esc(saat(r.tarih))}</span>${yd?`<span class="drc" data-n="${yd.n}" title="${t('goz.yarar_baslik',{d:yd.d})}${yd.p.length?' · '+esc(yd.p.join(', ')):''}"><i></i><i></i><i></i></span>`:''}</div></div>`);
+    <div class="k1">${esc(r.baslik)}</div><div class="k2"><span class="kn">${esc(r.kanal)} · ${esc(saat(r.tarih))}</span>${puan3(r)}</div></div>`);
 }
 // değişmeyen kart DOM'da kalır: <img> yeniden oluşup yeniden çözülmez (yeni inceleme gelince ızgaranın takılması buydu)
 const imzali=h=>h.replace('<div class="gc','<div data-h="'+(hash(h.replace(/ sec"/,'"'))>>>0).toString(36)+'" class="gc');
@@ -386,8 +384,9 @@ function kartYerlestir(kap,html){const eski=new Map([...kap.querySelectorAll('.g
   kap.replaceChildren(t.content)}
 let ESKI_IDS=new Set(), HATA=[];
 function hataHTML(h){let ad=h.url;try{ad=new URL(h.url).hostname.replace(/^www\./,'')}catch{}
-  return `<div class="hk">${ic('uyari')}<div style="min-width:0;flex:1"><b>${t('goz.indirilemedi')}</b><small title="${esc(h.url)}">${esc(ad||t('goz.gonderi_tek'))}</small><p>${esc(h.eylem||h.sebep)}</p>
-    ${h.url?`<div class="hkb"><button class="hapd" data-htek="${esc(h.id)}">${ic('tekrar','width:14px;height:14px')}${t('goz.yeniden_dene')}</button><button class="hapd" data-url="${esc(h.url)}">${t('goz.linki_ac')}</button></div>`:''}</div>
+  const alt=[ad||t('goz.gonderi_tek'),h.sebep].filter(Boolean).join(' · ');
+  return `<div class="hk">${ic('uyari')}<div class="hkm"><b>${t('goz.indirilemedi')}</b>${h.url?`<a href="${esc(h.url)}" data-url="${esc(h.url)}" title="${t('goz.linki_ac')} · ${esc(h.url)}">${esc(alt)}</a>`:`<small>${esc(alt)}</small>`}</div>
+    ${h.url?`<button class="hapd" data-htek="${esc(h.id)}">${t('goz.yeniden_dene')}</button>`:''}
     <button class="xb" aria-label="${t('goz.kaldir')}" title="${t('goz.kaldir')}" data-hsil="${esc(h.id)}">${ic('x')}</button></div>`}
 function kartParla(id,sessiz){const c=$(`.gc[data-id="${id}"]`);if(!c||!c.offsetParent)return;c.scrollIntoView({block:'nearest',behavior:AZ.matches?'auto':'smooth'});if(sessiz)return;c.classList.remove('parla');void c.offsetWidth;c.classList.add('parla')}
 function kartCiz(hareket){
@@ -466,8 +465,9 @@ async function incCiz(){
 }
 
 /* ---------- detay paneli ---------- */
-const YENI=[['istek','pencil',t('goz.y_istek')],['konu','text',t('goz.y_konu')],['dogru','shield',t('goz.y_dogru')],['bicim','eyedrop',t('goz.y_bicim')]];
-const ESKI=[['kanca','hook',t('goz.e_kanca')],['gorsel','eyedrop',t('goz.e_gorsel')],['anlatim','wave',t('goz.e_anlatim')],['neden','trend',t('goz.e_neden')]];
+// tasarım v3: alanlar tek liste, maket sırasıyla (Kanca, Neden, Fikir, İşe yarar); olan her alan bir satır
+const ALAN=[['istek',t('goz.y_istek')],['kanca',t('goz.e_kanca')],['konu',t('goz.y_konu')],['neden',t('goz.e_neden')],['gorsel',t('goz.e_gorsel')],['anlatim',t('goz.e_anlatim')],
+  ['bicim',t('goz.y_bicim')],['dogru',t('goz.y_dogru')],['fikir',t('goz.v_fikir')],['yarar',t('goz.ise_yarar')]];
 const vurgu=b=>b.yarar?[t('goz.v_yarar'),b.yarar]:b.fikir?[t('goz.v_fikir'),b.fikir]:null;
 function bolumHTML(id,k,t,url){
   const m=t.match(/\s*Kaynaklar?\s*:\s*/i); let ana=t, kay='';
@@ -486,16 +486,15 @@ function detay(id,yenile){
   const acikti=$('#ort').classList.contains('ac');
   if(!acikti)ONCEKI=document.activeElement;
   const kay=yenile?$('#det').scrollTop:0;
-  const b=r.bolum, v=vurgu(b), yd=yarar(r), k=r.kare, i=LISTE.findIndex(x=>x.id===id);
+  const b=r.bolum, v=vurgu(b), k=r.kare, i=LISTE.findIndex(x=>x.id===id);
   const serit=k>1?Array.from({length:k},(_,i)=>`<img src="${esc(kare(id,i+1))}" data-n="${i+1}" class="${i?'':'sel'}" alt="">`).join(''):'';
-  $('#det').innerHTML=`<div class="pn-ust"><span class="mono">${ic(TUR_IC[r.tur]||'link')}${esc(turAd(r.tur))}${r.uzun?t('goz.uzun_k'):''} · ${esc(r.tarih.slice(8,10))}.${esc(r.tarih.slice(5,7))} ${esc(saat(r.tarih))}${r.hafif?rozet:''}${r.kaynak&&KAY_IC[r.kaynak]?ic(KAY_IC[r.kaynak]):''}</span>
+  $('#det').innerHTML=`<div class="pn-ust"><span class="pn-meta"><span class="cip">${esc(turAd(r.tur))}${r.uzun?t('goz.uzun_k'):''}</span><span class="pn-k">${esc(r.kanal)} · ${esc(r.tarih.slice(8,10))}.${esc(r.tarih.slice(5,7))} ${esc(saat(r.tarih))}</span>${r.hafif?rozet:''}${r.kaynak&&KAY_IC[r.kaynak]?ic(KAY_IC[r.kaynak]):''}</span>
     <button class="hapd yuv" data-pn="-1" aria-label="${t('goz.onceki')}"${i>0?'':' disabled'}>${ic('sol')}</button><button class="hapd yuv" data-pn="1" aria-label="${t('goz.sonraki')}"${i>=0&&i<LISTE.length-1?'':' disabled'}>${ic('sag')}</button><button class="hapd yuv kapat" aria-label="${t('goz.kapat')}">${ic('x')}</button></div>
-   <h2 id="dbas"${r.baslik.length>80?` class="uzunb" title="${esc(r.baslik)}"`:''}>${esc(r.baslik)}</h2><div class="pn-k">${esc(r.kanal)}</div>
+   <div class="pn-bas"><h2 id="dbas"${r.baslik.length>80?` class="uzunb" title="${esc(r.baslik)}"`:''}>${esc(r.baslik)}</h2>${puan3(r,true)}</div>
    ${k?`<div class="kareler"><figure><img id="buyuk" src="${esc(kare(id,1))}" alt=""><figcaption id="buyukn">${k>1?'1 / '+k:t('goz.ilk')}</figcaption></figure>${k>1?`<figure><img src="${esc(kare(id,k))}" alt=""><figcaption>${t('goz.son')}</figcaption></figure>`:''}</div>${serit?`<div class="serit2">${serit}</div>`:''}`:''}
    ${geriHTML(r,true)}
-   ${yd?`<div class="puan">${t('goz.ise_yarar')} ${yd.p.map(p=>`<em class="pj">${esc(p)}</em>`).join('')}<span title="${yd.d}">${[1,2,3].map(j=>`<i class="${j<=yd.n?'d':''}"></i>`).join('')}</span></div>`:''}
-   ${(b.konu||b.yarar?YENI:ESKI).filter(([k])=>b[k]).map(([k,i,ad])=>`<div class="sx"><b>${ic(i)}${ad}${k==='dogru'&&r.dogrulaniyor?'<i class="g-dgr"></i>':''}</b>${bolumHTML(id,k,b[k],r.url)}</div>`).join('')}
-   ${v?`<div class="idea"><b>${ic('bulb')}${v[0]}</b><p>${linkli(v[1],r.url)}</p><div class="ise" id="ise"><button class="hapd" id="iseac">${t('goz.ise_donustur')}</button></div></div>`:''}
+   <div class="facts">${ALAN.filter(([k])=>b[k]).map(([k,ad])=>`<div class="sx"><b>${ad}${k==='dogru'&&r.dogrulaniyor?'<i class="g-dgr"></i>':''}</b><div>${bolumHTML(id,k,b[k],r.url)}</div></div>`).join('')}</div>
+   ${v?`<div class="ise" id="ise"><button class="hapd kir" id="iseac">${ic('arti')}${t('goz.ise_donustur')}</button></div>`:''}
    <div class="alt"><button class="hapd koyu" id="sorac">${ic('soru')}${t('goz.sor')}</button>${r.url?`<button class="hapd" data-url="${esc(r.url)}">${ic('dis')}${t('goz.ac')}</button>`:''}<button class="hapd" id="gizle">${r.gizli?t('goz.goster'):t('goz.gizle')}</button><button class="hapd yuv" id="sil" aria-label="${t('goz.sil')}" title="${t('goz.sil')}">${ic('trash')}</button></div>
    <div class="alt2">${r.hafif?`<button class="hapd" id="tam">${ic('play')}${t('goz.tam_incele')}</button>`:''}<button class="hapd" id="yeni">${t('goz.yeniden_incele')}</button><button class="hapd" data-ac="ilham/${esc(id)}/not.md">not.md</button><button class="hapd" id="notk">${t('goz.notu_kopyala')}</button>${r.url?`<button class="hapd" id="kaynak">${t('goz.linki_kopyala')}</button>`:''}</div>
    <div class="soru"><form id="sorf"><input class="g-alan" id="sori" placeholder="${t('goz.soru')}" autocomplete="off" aria-label="${t('goz.soru')}"><button class="hapd yuv" aria-label="${t('goz.sor')}" title="${t('goz.sor_baslik')}">${ic('up')}</button></form>
