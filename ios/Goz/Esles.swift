@@ -97,7 +97,7 @@ enum Eslestirici {
     // 6 haneye sıfırla doldurulur. Deneme vektörü: jeton "abc" → "432319".
     static func kod(_ jeton: String) -> String {
         let d = Array(SHA256.hash(data: Data(jeton.utf8)))
-        let n = (UInt32(d[0]) << 24 | UInt32(d[1]) << 16 | UInt32(d[2]) << 8 | UInt32(d[3])) % 1_000_000
+        let n = d.prefix(4).reduce(UInt32(0)) { $0 << 8 | UInt32($1) } % 1_000_000
         return String(format: "%06u", n)
     }
 
@@ -255,7 +255,7 @@ struct EslesSayfasi: View {
             Spacer(minLength: 24)
             PcOnayCizimi(telefon: String(UIDevice.current.name.prefix(40)), pc: pcAdi)
             Text("Kodlar aynı mı?")
-                .font(.system(size: 26, weight: .bold))
+                .font(Font.title.weight(.bold))
                 .foregroundStyle(T.murekkep)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .padding(.top, 36)
