@@ -411,7 +411,6 @@
   'kumanda.evet_sil': "Evet, <b>sil</b>",
   'kumanda.bos': "Boş",
   'kumanda.son_islemler': "Son işlemler",
-  'kumanda.istek': "İstek/dk",
   'kumanda.denetim': "Telefondan denetim",
 
   'ekran.kapali': "Kapalı",

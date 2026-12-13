@@ -43,11 +43,6 @@
 [data-sayfa="kumanda"] .km-kl .km-yok{border-top:.5px solid var(--ayrac);min-height:42px;gap:12px;color:var(--etiket2);font-size:14px}
 [data-sayfa="kumanda"] .km-kl .km-yok .ic{width:17px;height:17px}
 [data-sayfa="kumanda"] .km-kl .km-yok b{font-weight:400}
-/* küçük ölçüler (maket .stat, bir boy küçük) */
-[data-sayfa="kumanda"] .km-st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:20px}
-[data-sayfa="kumanda"] .km-h{background:var(--kart);border-radius:14px;padding:12px 14px;min-width:0}
-[data-sayfa="kumanda"] .km-h>span{display:block;font-size:12px;color:var(--etiket2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-[data-sayfa="kumanda"] .km-h>b{display:inline-grid;margin-top:2px;font:500 17px var(--fd);letter-spacing:-.01em;white-space:nowrap;max-width:100%}
 
 /* ---------- Telefondan denetim: gruplu kart (maket .card + .opts) ---------- */
 [data-sayfa="kumanda"] .km-dg{padding:4px 20px}
@@ -67,10 +62,10 @@
 [data-sayfa="kumanda"] .km-ses.sus .km-sus .s2{opacity:1;transform:none}
 [data-sayfa="kumanda"] .km-ses.sus .km-sus{color:var(--turuncu)}
 [data-sayfa="kumanda"] .km-ses.sus .km-kayd .kd{background:var(--etiket3)}
-/* kaydırıcı: ince iz + beyaz düğme (iOS), dokunma alanı 32 px */
-[data-sayfa="kumanda"] .km-kayd{position:relative;flex:1;min-width:60px;height:32px;cursor:pointer;touch-action:none;outline:none;border-radius:16px}
-[data-sayfa="kumanda"] .km-kayd::before{content:"";position:absolute;left:0;right:0;top:14px;height:4px;border-radius:2px;background:var(--dolgu)}
-[data-sayfa="kumanda"] .km-kayd .kd{position:absolute;left:0;top:14px;height:4px;border-radius:2px;width:calc(var(--p,0) * 1%);background:var(--vurgu-z);transition:width .3s var(--yay)}
+/* kaydırıcı: ince iz + beyaz düğme (iOS), dokunma alanı 36 px */
+[data-sayfa="kumanda"] .km-kayd{position:relative;flex:1;min-width:60px;height:36px;cursor:pointer;touch-action:none;outline:none;border-radius:16px}
+[data-sayfa="kumanda"] .km-kayd::before{content:"";position:absolute;left:0;right:0;top:16px;height:4px;border-radius:2px;background:var(--dolgu)}
+[data-sayfa="kumanda"] .km-kayd .kd{position:absolute;left:0;top:16px;height:4px;border-radius:2px;width:calc(var(--p,0) * 1%);background:var(--vurgu-z);transition:width .3s var(--yay)}
 [data-sayfa="kumanda"] .km-kayd .kd::after{content:"";position:absolute;right:-11px;top:-9px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 .5px 4px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.06);transition:transform .3s var(--yay)}
 [data-sayfa="kumanda"] .km-kayd.surukle .kd{transition:none}
 [data-sayfa="kumanda"] .km-kayd.surukle .kd::after{transform:scale(1.12)}

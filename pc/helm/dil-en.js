@@ -411,7 +411,6 @@
   'kumanda.evet_sil': "Yes, <b>delete</b>",
   'kumanda.bos': "Empty",
   'kumanda.son_islemler': "Recent actions",
-  'kumanda.istek': "Requests/min",
   'kumanda.denetim': "Phone controls",
 
   'ekran.kapali': "Off",

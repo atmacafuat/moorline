@@ -76,8 +76,6 @@
   }
 
   /* ---------- iskelet ---------- */
-  const KARE = (k, ad) => `<div class="km-h" data-h="${k}"><span>${ad}</span><b class="km-n" data-k="${k}"></b></div>`;
-
   function iskelet(kok) {
     K = kok;
     const AD_T = t => `<h2 class="grup-bas">${t}</h2>`;
@@ -87,7 +85,15 @@
         <section class="km-sol" data-g>
           ${AD_T(t('kumanda.son_islemler'))}
           <ul class="km-kl satirlar"></ul>
-          <div class="km-st">${KARE('uy', t('kumanda.istek'))}${KARE('cpu', 'CPU')}${KARE('ram', t('kumanda.bellek'))}${KARE('ms', t('kumanda.yanit'))}</div>
+          <div class="km-hal" aria-live="polite">
+            <div class="km-bb">${AD_T(t('kumanda.esleme'))}<button class="hapd sade" id="km-esle" disabled><span>${t('kumanda.esle')}</span></button></div>
+            <div class="km-kod">
+              <div class="km-rakam"><b></b></div>
+              <div class="km-halka"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/><circle class="on" cx="23" cy="23" r="20"/></svg><b class="km-n" data-k="kalan"></b></div>
+              <div class="km-oldu" aria-hidden="true">${ic(TIK)}<b></b></div>
+            </div>
+            <div class="grup km-cl"></div>
+          </div>
         </section>
         <section class="km-sag" data-g>
           ${AD_T(t('kumanda.denetim'))}
@@ -114,15 +120,6 @@
               </div>
             </div>
             <div class="km-r km-gk"><div class="km-guc"></div></div>
-          </div>
-          <div class="km-hal" aria-live="polite">
-            <div class="km-bb">${AD_T(t('kumanda.esleme'))}<button class="hapd sade" id="km-esle" disabled><span>${t('kumanda.esle')}</span></button></div>
-            <div class="km-kod">
-              <div class="km-rakam"><b></b></div>
-              <div class="km-halka"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"/><circle class="on" cx="23" cy="23" r="20"/></svg><b class="km-n" data-k="kalan"></b></div>
-              <div class="km-oldu" aria-hidden="true">${ic(TIK)}<b></b></div>
-            </div>
-            <div class="grup km-cl"></div>
           </div>
         </section>
         <section class="km-ey" data-g>
@@ -282,7 +279,6 @@
     kap.hidden = true; kap.dataset.imza = '';
     if (ana.hidden) { ana.hidden = false; ana.classList.remove('gir'); void ana.offsetWidth; ana.classList.add('gir'); }
     ustYaz(`canli|${S.ad}|${S.ip}`, `<i class="nokta"></i><span class="km-ad">${esc(S.ad || 'PC')}</span><span>·</span><span class="km-ip">${esc(S.ip || '—')}:8790</span>`);
-    kahramanCiz();
     kodCiz();
     cihazCiz();
   }
@@ -290,18 +286,6 @@
     const alt = K.querySelector('.sbas small');
     if (alt.dataset.imza === imza) return;
     alt.dataset.imza = imza; alt.innerHTML = html;
-  }
-
-  /* ---------- sayaçlar: istek/dk, CPU, bellek, yanıt (hepsi /yerel/durum'dan) ---------- */
-  function kahramanCiz() {
-    kare('uy', S.uyanma_dk ?? 0);
-    kare('cpu', `${(S.cpu ?? 0).toFixed(1)}%`);
-    kare('ram', `${(S.ram_mb ?? 0).toFixed(1)} MB`);
-    kare('ms', typeof S.ms === 'number' ? `${S.ms < 10 ? S.ms.toFixed(1) : Math.round(S.ms)} ms` : '—');
-  }
-  function kare(k, v) {
-    const el = $(`.km-st [data-k=${k}]`);
-    if (el) kay(el, v);
   }
 
   /* ---------- eşleşme kodu ---------- */

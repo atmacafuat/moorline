@@ -6,7 +6,7 @@ Koyu + açık 1200×760 ve dar 860×700: her sayfa canlı veriyle çizilir; dü�
 düzenleyici, ekran aç/kapat + konum + yön + çözünürlük, kamera aç/kapat + ayna); simge düğmelerinin aria-label'ı var,
 tıklanabilir alanlar ≥26 px (bölmeli seçici parçaları hariç); yatay taşma yok; sayfa kaynaklı konsol hatası yok.
 """
-import functools, http.server, json, sys, tempfile, threading
+import functools, http.server, json, sys, tempfile, threading, urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -33,10 +33,16 @@ EYLEM = [
     {"id": "yeniden", "ad": "Yeniden", "simge": "arrow.clockwise", "tur": "guc"},
     {"id": "kapat", "ad": "Kapat", "simge": "power", "tur": "guc"},
 ]
+# vizör karesi: 16:9 sahte görüntü (gerçek akış yok); onizle() bunu <img>'e verir
+KARE = ("data:image/svg+xml," + urllib.parse.quote(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 160 90"><defs><radialGradient id="g" cx=".78" cy=".22" r=".7">'
+    '<stop offset="0" stop-color="#f3c58c"/><stop offset=".45" stop-color="#7a5236"/><stop offset="1" stop-color="#241812"/></radialGradient></defs>'
+    '<rect width="160" height="90" fill="url(#g)"/><rect y="70" width="160" height="20" fill="#1a110c" opacity=".7"/>'
+    '<circle cx="72" cy="42" r="13" fill="#3b2a20"/><path d="M44 90c2-18 14-28 28-28s26 10 28 28z" fill="#3b2a20"/></svg>'))
 DURUM = {
     "ekran": {"asama": "canli", "surec": True, "ayar": {"mode": "usb", "ip": "", "code": "", "res": 1, "mbps": 60, "rot": 0, "pos": 2},
               "cozunurluk": "2556x1179", "telefon": "Ada'nın iPhone'u", "ms": 18, "fps": 60, "mbps": 24, "guvenli": True},
-    "kamera": {"asama": "acik", "bagli": True, "fps": 30, "mbps": 8.2, "ayar": {"mode": "usb", "ayna": True},
+    "kamera": {"asama": "acik", "bagli": True, "onizleme": KARE, "fps": 30, "mbps": 8.2, "ayar": {"mode": "usb", "ayna": True},
                "state": {"camera": "on", "w": 1920, "h": 1080, "fps": 30, "zoom": 1, "ev": 0, "ae": "auto", "af": "auto", "awb": "auto", "torch": False},
                "caps": {"cameras": [{"id": "on", "position": "front", "name": "Ön", "device_type": "TrueDepth"},
                                     {"id": "arka", "position": "back", "name": "Geniş", "device_type": "WideAngle"}],
@@ -148,7 +154,7 @@ with sync_playwright() as pw:
         p.wait_for_function("document.querySelectorAll('.km-izg .km-k[data-id]').length===7", timeout=6000)
         p.wait_for_function("document.querySelectorAll('.km-kl .km-ks2').length>0", timeout=6000)
         p.wait_for_timeout(600)
-        p.screenshot(path=str(OUT / f"kumanda-{t}.png"))
+        p.mouse.move(1, 1); p.screenshot(path=str(OUT / f"kumanda-{t}.png"))
         d = p.evaluate(DENETIM, "kumanda")
         bak(f"kumanda: simge düğmeleri adlı ({t})", not d["adsiz"], str(d["adsiz"][:4]))
         bak(f"kumanda: dokunma alanı ≥26 px ({t})", not d["kucuk"], str(d["kucuk"][:4]))
@@ -164,7 +170,7 @@ with sync_playwright() as pw:
             bak("kumanda: güç düğmesi çağırır", cagrildi("kumanda", "calistir"))
             p.click(".km-izg .km-k[data-id=chrome]"); p.wait_for_timeout(400)
             bak("kumanda: uygulama düzenleyici açılır", p.evaluate("!document.querySelector('.km-ort').hidden"))
-            p.screenshot(path=str(OUT / f"kumanda-duzen-{t}.png"))
+            p.mouse.move(1, 1); p.screenshot(path=str(OUT / f"kumanda-duzen-{t}.png"))
             p.keyboard.press("Escape"); p.wait_for_timeout(300)
             bak("kumanda: Escape düzenleyiciyi kapatır", p.evaluate("document.querySelector('.km-ort').hidden"))
 
@@ -172,7 +178,7 @@ with sync_playwright() as pw:
         p.evaluate("Helm.git('ekran')")
         p.wait_for_function("document.querySelector('.ek')?.dataset.asama==='canli'", timeout=6000)
         p.wait_for_timeout(700)
-        p.screenshot(path=str(OUT / f"ekran-{t}.png"))
+        p.mouse.move(1, 1); p.screenshot(path=str(OUT / f"ekran-{t}.png"))
         d = p.evaluate(DENETIM, "ekran")
         bak(f"ekran: simge düğmeleri adlı ({t})", not d["adsiz"], str(d["adsiz"][:4]))
         bak(f"ekran: dokunma alanı ≥26 px ({t})", not d["kucuk"], str(d["kucuk"][:4]))
@@ -188,15 +194,16 @@ with sync_playwright() as pw:
             bak("ekran: çözünürlük ayar gönderir", any(c[1] == "ayar" and c[2][0].get("res") == 2 for c in CAGRI))
             p.click("[data-e=ac]"); p.wait_for_timeout(500)
             bak("ekran: Durdur köprüyü çağırır", cagrildi("ekran", "durdur"))
-            p.screenshot(path=str(OUT / f"ekran-kapali-{t}.png"))
+            p.mouse.move(1, 1); p.screenshot(path=str(OUT / f"ekran-kapali-{t}.png"))
             p.click("[data-e=ac]"); p.wait_for_timeout(500)
             bak("ekran: Başlat köprüyü çağırır", cagrildi("ekran", "ac"))
 
         # ---- Kamera ----
         p.evaluate("Helm.git('kamera')")
         p.wait_for_function("document.querySelector('.kam')?.dataset.a==='canli'", timeout=6000)
+        p.wait_for_function("document.querySelector('.vizor').classList.contains('kareli')", timeout=6000)
         p.wait_for_timeout(800)
-        p.screenshot(path=str(OUT / f"kamera-{t}.png"))
+        p.mouse.move(1, 1); p.screenshot(path=str(OUT / f"kamera-{t}.png"))
         d = p.evaluate(DENETIM, "kamera")
         bak(f"kamera: simge düğmeleri adlı ({t})", not d["adsiz"], str(d["adsiz"][:4]))
         bak(f"kamera: dokunma alanı ≥26 px ({t})", not d["kucuk"], str(d["kucuk"][:4]))
@@ -207,7 +214,7 @@ with sync_playwright() as pw:
             bak("kamera: ayna anahtarı komut gönderir", any(c[1] == "komut" and c[2][0].get("komut") == "ayna" for c in CAGRI))
             p.click(".acb"); p.wait_for_timeout(700)
             bak("kamera: Durdur köprüyü çağırır", cagrildi("kamera", "kapat"))
-            p.screenshot(path=str(OUT / f"kamera-kapali-{t}.png"))
+            p.mouse.move(1, 1); p.screenshot(path=str(OUT / f"kamera-kapali-{t}.png"))
             p.click(".acb"); p.wait_for_timeout(700)
             bak("kamera: Başlat köprüyü çağırır", cagrildi("kamera", "ac"))
 
