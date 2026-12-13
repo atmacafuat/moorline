@@ -2,33 +2,31 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Wake</title>
-<!-- Wake küçük pencere (Gönder: iki sütun, imlecin yanında; sağ tık ▸ cihaz: sağ altta hap; Al: sağ altta). Arka uç masaustu/src/wake.rs (window.pywebview.api, src/kopru.js).
+<title>Moorline</title>
+<!-- Aktarım küçük penceresi (modül wake) (Gönder: iki sütun, imlecin yanında; sağ tık ▸ cihaz: sağ altta hap; Al: sağ altta). Arka uç masaustu/src/wake.rs (window.pywebview.api, src/kopru.js).
      Taslak: tasarim/helm/wake-kucuk-pencere.html. Durum Python'da (D/CANLI, ana Helm'le aynı); burada yalnız çizim.
      Al: 10 sn dokunulmazsa sağ altta hap olur (fare üstündeyken sayaç durur, tıklama sayacı kapatır). -->
 <style>
-@font-face{font-family:Geist;src:url(../fontlar/Geist-Regular.ttf) format("truetype");font-weight:400}
-@font-face{font-family:Geist;src:url(../fontlar/Geist-Medium.ttf) format("truetype");font-weight:500}
-@font-face{font-family:'Geist Mono';src:url(../fontlar/GeistMono-Regular.ttf) format("truetype");font-weight:400}
-@font-face{font-family:'Geist Mono';src:url(../fontlar/GeistMono-Medium.ttf) format("truetype");font-weight:500}
-@font-face{font-family:'Instrument Serif';src:url(../fontlar/InstrumentSerif-Regular.ttf) format("truetype")}
 *{box-sizing:border-box;margin:0;padding:0}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:disabled{opacity:.4;cursor:default}
-:root{--yay:cubic-bezier(.2,.9,.2,1);--cik:cubic-bezier(.16,1,.3,1);--sicra:cubic-bezier(.34,1.56,.64,1)}
-html,html[data-tema=koyu]{color-scheme:dark;--zemin:#0B0C0E;--yuzey:#17181B;--yuzey2:#222428;--yuzey3:#2B2D32;
-  --murekkep:#F2F3F5;--gumus:#8E939B;--ikincil:#5C6169;--cizgi:#2C2F35;--kir:#F0553A;--cerceve:rgba(255,255,255,.09);--hata:#F0553A}
-html[data-tema=acik]{color-scheme:light;--zemin:#F6F7F9;--yuzey:#FFFFFF;--yuzey2:#ECEEF1;--yuzey3:#E2E5E9;
-  --murekkep:#0E0F12;--gumus:#6B7079;--ikincil:#9AA0A8;--cizgi:#DDE1E6;--kir:#E0452A;--cerceve:rgba(0,0,0,.12);--hata:#E0452A}
+button:focus-visible{outline:2px solid var(--vurgu);outline-offset:2px;border-radius:10px}
+:root{--yay:cubic-bezier(.25,1,.35,1);--cik:var(--yay);--sicra:cubic-bezier(.3,1.3,.5,1);
+  --f:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif;--fd:"Segoe UI Variable Display","Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+/* tasarım v3 belirteçleri (kabuk.css ile aynı değerler; bu pencere kabuk.css yüklemez) */
+html,html[data-tema=koyu]{color-scheme:dark;--zemin:#0a0a0b;--yuzey:#1c1c1e;--yuzey2:#2c2c2e;--yuzey3:#3a3a3c;
+  --murekkep:#f5f5f7;--gumus:#a4a4ab;--ikincil:#7c7c83;--cizgi:rgba(255,255,255,.08);--kir:#0b68d9;--vurgu:#5aaeff;--yesil:#30d158;--cerceve:rgba(255,255,255,.1);--hata:#ff9f0a}
+html[data-tema=acik]{color-scheme:light;--zemin:#fff;--yuzey:#f4f4f6;--yuzey2:#e8e8ed;--yuzey3:#dcdce1;
+  --murekkep:#1d1d1f;--gumus:#5c5c63;--ikincil:#8a8a90;--cizgi:rgba(60,60,67,.12);--kir:#0a66d8;--vurgu:#0a62cf;--yesil:#2fbf55;--cerceve:rgba(0,0,0,.1);--hata:#c76a00}
 html,body{height:100%;overflow:hidden;background:var(--zemin)}
-body{color:var(--murekkep);font:400 14px/1.35 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none}
-.mono{font-family:'Geist Mono',ui-monospace,monospace;font-feature-settings:'tnum';letter-spacing:-.01em}
+body{color:var(--murekkep);font:400 14px/1.35 var(--f);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;user-select:none}
+.mono{font-family:var(--f);font-variant-numeric:tabular-nums}
 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
 
 .pk{position:relative;height:100%;display:flex;flex-direction:column;box-shadow:inset 0 0 0 1px var(--cerceve)}
 .pk-bas{height:48px;flex:none;display:flex;align-items:center;gap:9px;padding:0 8px 0 16px}
-.pk-bas .ad{font:500 13px Geist;white-space:nowrap}
-.pk-bas .alt{font:400 11.5px 'Geist Mono';color:var(--gumus);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pk-bas .ad{font:500 13px var(--f);white-space:nowrap}
+.pk-bas .alt{font:400 11.5px var(--f);color:var(--gumus);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .kpt{margin-left:auto;position:relative;width:32px;height:32px;border-radius:16px;display:grid;place-items:center;color:var(--gumus);flex:none}
 .kpt:hover{background:var(--yuzey2);color:var(--murekkep)}
 .kpt svg.i{width:12px;height:12px;stroke-width:2}
@@ -52,22 +50,22 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .kk svg.i{width:17px;height:17px}
 .kk.v1{background:linear-gradient(160deg,#44506a,#161a24);color:#fff}
 .metin{flex:1;min-width:0}
-.m1{font:400 12.5px 'Geist Mono';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.m2{font:400 11px 'Geist Mono';color:var(--gumus);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m1{font:400 12.5px var(--f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m2{font:400 11px var(--f);color:var(--gumus);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sag{width:24px;height:24px;display:grid;place-items:center;flex:none;color:var(--gumus)}
-.sag.ok{color:var(--kir)}
+.sag.ok{color:var(--yesil)}
 .sag.ok svg.i{stroke-width:2.2}
 .sag.hata{color:var(--hata)}
 .halka{width:22px;height:22px;transform:rotate(-90deg)}
 .halka circle{fill:none;stroke-width:2.4}
 .halka .y{stroke:var(--yuzey3)}
-.halka .d{stroke:var(--murekkep);stroke-linecap:round;stroke-dasharray:57;transition:stroke-dashoffset .3s}
-.toplam{display:flex;justify-content:space-between;font:400 11.5px 'Geist Mono';color:var(--gumus);padding:0 2px}
-.tur{font:500 10.5px 'Geist Mono';padding:3px 7px;border-radius:6px;background:var(--yuzey2);color:var(--gumus);white-space:nowrap}
+.halka .d{stroke:var(--kir);stroke-linecap:round;stroke-dasharray:57;transition:stroke-dashoffset .3s}
+.toplam{display:flex;justify-content:space-between;font:400 11.5px var(--f);color:var(--gumus);padding:0 2px}
+.tur{font:500 10.5px var(--f);padding:3px 7px;border-radius:6px;background:var(--yuzey2);color:var(--gumus);white-space:nowrap}
 
-.nokta{width:7px;height:7px;border-radius:4px;background:var(--kir)}
+.nokta{width:8px;height:8px;border-radius:4px;background:var(--yesil)}
 
-.hapd{height:38px;padding:0 16px;border-radius:19px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font:500 13px Geist;background:var(--yuzey2);white-space:nowrap;transition:transform .15s,background-color .15s}
+.hapd{height:38px;padding:0 16px;border-radius:19px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font:600 13px var(--f);background:var(--yuzey2);white-space:nowrap;transition:transform .15s,background-color .15s}
 .hapd:hover{background:var(--yuzey3)}
 .hapd:active{transform:scale(.96)}
 .hapd.kir{background:var(--kir);color:#fff}
@@ -79,30 +77,30 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 
 .ilerle{display:flex;flex-direction:column;gap:8px;padding:6px 2px 0;flex:none}
 .ilerle .ys{display:flex;align-items:baseline;gap:10px}
-.ilerle .ys b{font:400 44px/1 'Instrument Serif';font-weight:400}
-.ilerle .ys span{font:400 11.5px 'Geist Mono';color:var(--gumus)}
+.ilerle .ys b{font:600 34px/1 var(--fd);letter-spacing:-.02em}
+.ilerle .ys span{font:400 11.5px var(--f);color:var(--gumus)}
 .ilerle .ys span:last-child{margin-left:auto}
-.al .ilerle .ys b{font-size:36px}
+.al .ilerle .ys b{font-size:30px}
 .cubuk{height:4px;border-radius:2px;background:var(--yuzey3);overflow:hidden}
-.cubuk i{display:block;height:100%;background:var(--murekkep);border-radius:2px;transition:width .3s}
+.cubuk i{display:block;height:100%;background:var(--kir);border-radius:2px;transition:width .3s}
 
 .sonuc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 2px;flex:none}
-.rozet{width:64px;height:64px;border-radius:32px;background:var(--yuzey);display:grid;place-items:center;color:var(--kir);position:relative;flex:none}
+.rozet{width:64px;height:64px;border-radius:32px;background:var(--yuzey);display:grid;place-items:center;color:var(--vurgu);position:relative;flex:none}
 .rozet svg.w{width:30px;height:30px}
-.rozet .tk{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:12px;background:var(--kir);color:#fff;display:grid;place-items:center;box-shadow:0 0 0 3px var(--zemin)}
+.rozet .tk{position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:12px;background:var(--yesil);color:#fff;display:grid;place-items:center;box-shadow:0 0 0 3px var(--zemin)}
 .rozet .tk svg.i{width:13px;height:13px;stroke-width:2.6}
 .rozet.hata{color:var(--hata)}
 .rozet.hata svg.i{width:28px;height:28px}
 .sonuc>div:last-child{text-align:center;min-width:0;max-width:100%}
 .sonuc.yan>div:last-child{text-align:left}
-.sonuc .s1{font:400 26px/1.1 'Instrument Serif';margin-top:4px}
-.sonuc .s2{font:400 11.5px 'Geist Mono';color:var(--gumus);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sonuc .s1{font:600 22px/1.15 var(--fd);letter-spacing:-.015em;margin-top:4px}
+.sonuc .s2{font:400 11.5px var(--f);color:var(--gumus);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Al bitti: yatay, klasör satırına yer kalsın */
 .sonuc.yan{flex-direction:row;justify-content:flex-start;gap:14px;padding:2px 2px 0}
 .sonuc.yan .rozet{width:48px;height:48px}
 .sonuc.yan .rozet svg.w{width:24px;height:24px}
 .sonuc.yan .rozet .tk{width:20px;height:20px}
-.sonuc.yan .s1{margin:0;font-size:24px}
+.sonuc.yan .s1{margin:0;font-size:20px}
 
 .s{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible;display:block}
 .w-iz{transform-box:view-box;transform-origin:13px 12px;stroke-dasharray:1;stroke-dashoffset:0}
@@ -116,24 +114,24 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .k-sat{display:flex;align-items:center;gap:8px;height:46px;padding:0 6px 0 10px;border-radius:12px}
 .k-sat .ki{width:30px;height:30px;border-radius:8px;background:var(--yuzey2);display:grid;place-items:center;color:var(--gumus);flex:none}
 .k-sat .ki svg.i{width:16px;height:16px}
-.k-sat .kyol{flex:1;min-width:0;font:400 12px 'Geist Mono';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.k-sat .kyol.yazi{font:400 12px/1.25 Geist;letter-spacing:-.01em;white-space:normal}
+.k-sat .kyol{flex:1;min-width:0;font:400 12px var(--f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.k-sat .kyol.yazi{font:400 12px/1.25 var(--f);letter-spacing:-.01em;white-space:normal}
 button.kyol{height:100%}
 .k-sat+.k-sat{border-top:.5px solid var(--cizgi);border-radius:0 0 12px 12px}
-.anh{width:40px;height:24px;border-radius:12px;background:var(--yuzey3);position:relative;flex:none;margin-left:6px}
-.anh::after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:9px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .34s var(--sicra)}
-.anh.on{background:var(--murekkep)}
-.anh.on::after{transform:translateX(16px);background:var(--zemin)}
+.anh{width:42px;height:26px;border-radius:13px;background:var(--yuzey3);position:relative;flex:none;margin-left:6px}
+.anh::after{content:'';position:absolute;left:2px;top:2px;width:22px;height:22px;border-radius:11px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .34s var(--sicra)}
+.anh.on{background:var(--yesil)}
+.anh.on::after{transform:translateX(16px)}
 
 .menu{position:absolute;left:16px;right:16px;border-radius:14px;background:var(--yuzey2);padding:5px;z-index:3;
   box-shadow:0 0 0 1px var(--cerceve),0 20px 40px -14px rgba(0,0,0,.6);animation:menu-ac .18s var(--cik)}
 @keyframes menu-ac{from{opacity:0;transform:translateY(6px) scale(.98)}}
-.mi{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;border-radius:9px;font:400 12px 'Geist Mono';width:100%;text-align:left}
+.mi{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;border-radius:9px;font:400 12px var(--f);width:100%;text-align:left}
 .mi span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mi:hover,.mi.on{background:var(--yuzey3)}
 .mi svg.i{width:16px;height:16px;color:var(--gumus)}
-.mi .tik{flex:none;color:var(--kir)}
-.mi.yeni{font:500 12.5px Geist}
+.mi .tik{flex:none;color:var(--vurgu)}
+.mi.yeni{font:500 12.5px var(--f)}
 .ay{height:.5px;background:var(--cizgi);margin:4px 6px}
 .perde{position:absolute;inset:48px 0 0;background:color-mix(in srgb,var(--zemin) 45%,transparent);z-index:2}
 
@@ -151,17 +149,17 @@ button.kyol{height:100%}
 .yigin .buyuk:nth-child(1){transform:rotate(-9deg) translate(-12px,6px)}
 .yigin .buyuk:nth-child(2){transform:rotate(7deg) translate(14px,4px)}
 .yigin .buyuk svg.i{width:40px;height:40px}
-.sad{font:500 15px/1.25 Geist;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
-.sboy{font:400 11.5px 'Geist Mono';color:var(--gumus)}
+.sad{font:500 15px/1.25 var(--f);max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.sboy{font:400 11.5px var(--f);color:var(--gumus)}
 .kliste{width:100%;margin-top:10px;display:flex;flex-direction:column;gap:3px}
-.kliste div{display:flex;gap:8px;font:400 11px 'Geist Mono';color:var(--gumus);min-width:0}
+.kliste div{display:flex;gap:8px;font:400 11px var(--f);color:var(--gumus);min-width:0}
 .kliste span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;color:var(--murekkep)}
 .sagk{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:0 16px 16px;background:var(--yuzey);border-radius:16px 0 0 0;padding-top:14px}
 .kime{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border-radius:12px;background:var(--zemin);flex:none;cursor:text;
   box-shadow:inset 0 0 0 1px var(--cizgi);transition:box-shadow .15s}
 .kime:focus-within{box-shadow:inset 0 0 0 1px var(--cizgi),inset 0 -2px 0 var(--kir)}
-.kime b{font:400 13px Geist;color:var(--gumus)}
-.kime input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;font:400 13.5px Geist;color:var(--murekkep);user-select:text}
+.kime b{font:400 13px var(--f);color:var(--gumus)}
+.kime input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;font:400 13.5px var(--f);color:var(--murekkep);user-select:text}
 .kime input::placeholder{color:var(--ikincil)}
 .alicilar{flex:1;min-height:0;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:2px;margin:0 -8px}
 .ali{display:flex;align-items:center;gap:12px;height:56px;padding:0 10px;border-radius:12px;text-align:left;flex:none;transition:background-color .12s}
@@ -170,15 +168,15 @@ button.kyol{height:100%}
 .daire{width:40px;height:40px;border-radius:20px;background:var(--kir);color:#fff;display:grid;place-items:center;flex:none}
 .daire svg.i{width:19px;height:19px}
 .ali.uzak .daire{background:var(--yuzey3);color:var(--murekkep)}
-.ali .ca{font:500 14px Geist}
-.ali .cb{font:400 11px 'Geist Mono';color:var(--gumus)}
+.ali .ca{font:500 14px var(--f)}
+.ali .cb{font:400 11px var(--f);color:var(--gumus)}
 .ali .nokta{margin-left:auto}
 .ali.uzak .nokta{background:var(--ikincil)}
-.yok{font:400 12px 'Geist Mono';color:var(--gumus);padding:14px 10px}
-.kime-sabit{display:flex;align-items:center;gap:10px;flex:none;font:400 12px 'Geist Mono';color:var(--gumus)}
+.yok{font:400 12px var(--f);color:var(--gumus);padding:14px 10px}
+.kime-sabit{display:flex;align-items:center;gap:10px;flex:none;font:400 12px var(--f);color:var(--gumus)}
 .kime-sabit .daire{width:28px;height:28px}
 .kime-sabit .daire svg.i{width:14px;height:14px}
-.kime-sabit b{font:500 13.5px Geist;color:var(--murekkep)}
+.kime-sabit b{font:500 13.5px var(--f);color:var(--murekkep)}
 .dugmeler{display:flex;gap:8px;margin-top:auto;flex:none}
 .dugmeler .hapd{flex:1}
 .sagk .liste{background:var(--zemin)}

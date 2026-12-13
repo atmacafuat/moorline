@@ -5,44 +5,43 @@
 <title>Moorline</title>
 <!-- Tepsi açılır paneli (Paket 8): iPhone durumu, son aktarım, 3 hızlı eylem. Arka uç masaustu/src/tepsi_panel.rs. Jetonlar wake-kucuk.html ile aynı. -->
 <style>
-@font-face{font-family:Geist;src:url(../fontlar/Geist-Regular.ttf) format("truetype");font-weight:400}
-@font-face{font-family:Geist;src:url(../fontlar/Geist-Medium.ttf) format("truetype");font-weight:500}
-@font-face{font-family:'Geist Mono';src:url(../fontlar/GeistMono-Regular.ttf) format("truetype");font-weight:400}
 *{box-sizing:border-box;margin:0;padding:0}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:disabled{opacity:.35;cursor:default}
-button:focus-visible{outline:2px solid var(--kir);outline-offset:2px}
-html,html[data-tema=koyu]{color-scheme:dark;--zemin:#0B0C0E;--yuzey:#17181B;--yuzey2:#222428;--yuzey3:#2B2D32;
-  --murekkep:#F2F3F5;--gumus:#8E939B;--cizgi:#2C2F35;--kir:#F0553A;--yesil:#3DD68C;--cerceve:rgba(255,255,255,.09)}
-html[data-tema=acik]{color-scheme:light;--zemin:#F6F7F9;--yuzey:#FFFFFF;--yuzey2:#ECEEF1;--yuzey3:#E2E5E9;
-  --murekkep:#0E0F12;--gumus:#6B7079;--cizgi:#DDE1E6;--kir:#E0452A;--yesil:#1FA968;--cerceve:rgba(0,0,0,.12)}
+button:focus-visible{outline:2px solid var(--vurgu);outline-offset:2px}
+:root{--f:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+/* tasarım v3 belirteçleri (kabuk.css ile aynı değerler) */
+html,html[data-tema=koyu]{color-scheme:dark;--zemin:#0a0a0b;--yuzey:#1c1c1e;--yuzey2:#2c2c2e;--yuzey3:#3a3a3c;
+  --murekkep:#f5f5f7;--gumus:#a4a4ab;--cizgi:rgba(255,255,255,.08);--kir:#0b68d9;--vurgu:#5aaeff;--yesil:#30d158;--hata:#ff9f0a;--cerceve:rgba(255,255,255,.1)}
+html[data-tema=acik]{color-scheme:light;--zemin:#fff;--yuzey:#f4f4f6;--yuzey2:#e8e8ed;--yuzey3:#dcdce1;
+  --murekkep:#1d1d1f;--gumus:#5c5c63;--cizgi:rgba(60,60,67,.12);--kir:#0a66d8;--vurgu:#0a62cf;--yesil:#2fbf55;--hata:#c76a00;--cerceve:rgba(0,0,0,.1)}
 html,body{height:100%;overflow:hidden;background:var(--zemin)}
-body{color:var(--murekkep);font:400 14px/1.35 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none}
+body{color:var(--murekkep);font:400 14px/1.35 var(--f);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;user-select:none}
 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
 .pk{height:100%;display:flex;flex-direction:column;gap:10px;padding:12px;box-shadow:inset 0 0 0 1px var(--cerceve);border-radius:12px}
 .bas{display:flex;align-items:center;gap:10px;height:44px}
-.kk{width:40px;height:40px;border-radius:10px;background:var(--yuzey2);display:grid;place-items:center;color:var(--murekkep);flex:none;position:relative}
+.kk{width:40px;height:40px;border-radius:10px;background:var(--yuzey);display:grid;place-items:center;color:var(--murekkep);flex:none;position:relative}
 .kk .nokta{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:6px;background:var(--gumus);box-shadow:0 0 0 2px var(--zemin)}
 .cevrim .kk .nokta{background:var(--yesil)}
 .metin{flex:1;min-width:0}
-.ad{font:500 14px Geist;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.alt{display:flex;align-items:center;gap:5px;font:400 11.5px 'Geist Mono';color:var(--gumus);margin-top:2px;height:14px}
+.ad{font:600 14px var(--f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alt{display:flex;align-items:center;gap:5px;font:400 11.5px var(--f);color:var(--gumus);margin-top:2px;height:14px}
 .pil{display:inline-flex;align-items:center;gap:4px}
 .pil svg.i{width:18px;height:14px}
 .dugme{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--gumus);flex:none}
-.dugme:hover{background:var(--yuzey2);color:var(--murekkep)}
-.son{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px;border-radius:12px;background:var(--yuzey)}
+.dugme:hover{background:var(--yuzey);color:var(--murekkep)}
+.son{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px;border-radius:14px;background:var(--yuzey)}
 .son .yon{color:var(--gumus)}
-.m1{font:400 12.5px 'Geist Mono';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.m2{font:400 11px 'Geist Mono';color:var(--gumus);margin-top:2px;white-space:nowrap}
+.m1{font:400 12.5px var(--f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m2{font:400 11px var(--f);color:var(--gumus);margin-top:2px;white-space:nowrap}
 .hal{color:var(--gumus)}
 .hal.tamam{color:var(--yesil)}
-.hal.hata{color:var(--kir)}
+.hal.hata{color:var(--hata)}
 .bos .m1{color:var(--gumus)}
 .eylem{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:1;min-height:0}
-.eylem button{border-radius:12px;background:var(--yuzey2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
-  font:500 11.5px Geist;min-height:44px;transition:transform .15s,background-color .15s}
-.eylem button:hover:not(:disabled){background:var(--yuzey3)}
+.eylem button{border-radius:14px;background:var(--yuzey);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  font:600 12px var(--f);min-height:44px;transition:transform .15s,background-color .15s}
+.eylem button:hover:not(:disabled){background:var(--yuzey2)}
 .eylem button:active:not(:disabled){transform:scale(.96)}
 .eylem button.ana{background:var(--kir);color:#fff}
 .eylem svg.i{width:20px;height:20px}
