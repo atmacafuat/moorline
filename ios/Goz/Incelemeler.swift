@@ -70,7 +70,8 @@ struct IncelemelerEkrani: View {
         .background { T.zemin.ignoresSafeArea() }
         .overlay {
             if liste.isEmpty {
-                if suzgecli { Bos(simge: "line.3.horizontal.decrease", ad: "Eşleşme yok") } else { Bos(simge: "square.grid.3x3", ad: "Henüz inceleme yok") }
+                // PC yokken üstte uyarı bloğu var; boş durum onu örtmesin.
+                if suzgecli { Bos(simge: "line.3.horizontal.decrease", ad: "Eşleşme yok") } else if depo.taban != nil { Bos(simge: "square.grid.3x3", ad: "Henüz inceleme yok") }
             }
         }
         .refreshable { await depo.yenile() }
@@ -110,7 +111,6 @@ struct IncelemelerEkrani: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(.isSearchField)
     }
 
     // Süzgeç: Keşfet, Tümü, Kayıtlı ve etiketler; seçili çip dolu.
