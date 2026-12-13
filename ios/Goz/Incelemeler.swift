@@ -5,6 +5,9 @@ import SwiftUI
 struct IncelemelerEkrani: View {
     @EnvironmentObject private var depo: Depo
     let ns: Namespace.ID
+    @ObservedObject var bulucu: Bulucu
+    @State private var araniyor = false
+    @State private var deniyor = false
     @State private var etiket: String?
     @State private var kayitli = false
     @State private var kesif = Demo.acik && Demo.ekran == "kesif"
@@ -45,13 +48,20 @@ struct IncelemelerEkrani: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 BuyukBaslik(ad: "İncelemeler", alt: altSatir)
-                    .padding(.horizontal, 20).padding(.bottom, 14)
-                if !depo.incelemeler.isEmpty { suzgec.padding(.bottom, 20) }
+                    .padding(.horizontal, 20).padding(.bottom, 12)
+                if depo.taban == nil {
+                    UyariBlogu(baslik: "PC yok", alt: depo.son.map { String(localized: "son \($0.formatted(.dateTime.hour().minute()))") },
+                               araniyor: araniyor) { ara() }
+                        .padding(.horizontal, 16).padding(.bottom, 14)
+                }
+                if !depo.incelemeler.isEmpty {
+                    aramaAlani.padding(.horizontal, 16).padding(.bottom, 12)
+                    suzgec.padding(.bottom, 20)
+                }
                 if !suzgecli { ust }
                 ForEach(gunler, id: \.0) { gun, ogeler in
-                    Text(gun).font(F.bolum).foregroundStyle(T.murekkep)
-                        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
-                        .accessibilityAddTraits(.isHeader)
+                    Etiket(metin: gun)
+                        .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 10)
                     izgara(ogeler).padding(.bottom, 20)
                 }
             }
@@ -71,6 +81,36 @@ struct IncelemelerEkrani: View {
         } message: { _ in
             Text("PC'den de silinir.")
         }
+    }
+
+    // Tekrar ara: Bonjour'u yeniden başlatır; blok en çok 4 sn "Aranıyor" der.
+    private func ara() {
+        guard !araniyor else { return }
+        araniyor = true
+        bulucu.yeniden()
+        Task {
+            _ = await bulucu.bekle(4)
+            araniyor = false
+        }
+    }
+
+    // Arama alanı (.srch): dokununca arama ekranı itilir (alanın kendisi yazılmaz).
+    private var aramaAlani: some View {
+        NavigationLink(value: Yol.ara) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                Text("Ara")
+                Spacer(minLength: 0)
+            }
+            .font(F.govde)
+            .foregroundStyle(T.gumus)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(T.dolgu2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isSearchField)
     }
 
     // Süzgeç: Keşfet, Tümü, Kayıtlı ve etiketler; seçili çip dolu.
@@ -101,21 +141,49 @@ struct IncelemelerEkrani: View {
         islerSeridi
         let uc = depo.enYarar
         if !uc.isEmpty { OneCikan(liste: uc).padding(.bottom, 20) }
-        if !depo.hatalar.isEmpty {
+        if !depo.hatalar.isEmpty { hataKarti.padding(.horizontal, 16).padding(.bottom, 20) }
+    }
+
+    // İndirilemeyenler (.fail): turuncu simge + başlık + ilk hata; satır listeyi açar, "Tekrar dene" hepsini sıraya koyar.
+    private var hataKarti: some View {
+        let ilk = depo.hatalar.first
+        let alt = [ilk?.alan, ilk?.sebep].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        return HStack(spacing: 12) {
             NavigationLink { HataListesi() } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "exclamationmark.circle").foregroundStyle(T.murekkep)
-                    Text("İndirilemedi").foregroundStyle(T.murekkep)
-                    Spacer()
-                    Text("\(depo.hatalar.count)").font(F.sayi).foregroundStyle(T.gumus)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(T.ikincil)
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.title3).foregroundStyle(T.turuncu)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text("İndirilemedi").font(F.levha).foregroundStyle(T.murekkep)
+                            Text("\(depo.hatalar.count)").font(F.sayiAlt).foregroundStyle(T.gumus)
+                        }
+                        if !alt.isEmpty { Text(alt).font(F.dip).foregroundStyle(T.gumus).lineLimit(1) }
+                    }
+                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 16).frame(minHeight: 48)
-                .background(T.yuzey, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .padding(.horizontal, 16).padding(.bottom, 20)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            if depo.taban != nil {
+                Button {
+                    deniyor = true
+                    Task {
+                        for h in depo.hatalar { _ = await depo.hataEylem(h.id, "tekrar") }
+                        deniyor = false
+                    }
+                } label: {
+                    if deniyor { ProgressView() } else { Text("Tekrar dene") }
+                }
+                .buttonStyle(.hapIkincil)
+                .disabled(deniyor)
+            }
         }
+        .padding(.vertical, 14).padding(.horizontal, 16)
+        .kagit(22)
     }
 
     // Açık işler (eskiden Profil'de): yatay kartlar; başlık tam listeyi açar. Salt okunur.
@@ -165,8 +233,8 @@ struct IncelemelerEkrani: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(i.proje).font(F.kod).textCase(.uppercase).foregroundStyle(T.gumus).lineLimit(1)
-                Text(i.metin).font(F.geist(14, .medium, .subheadline)).foregroundStyle(T.murekkep)
+                Text(i.proje).font(F.minik).textCase(.uppercase).foregroundStyle(T.gumus).lineLimit(1)
+                Text(i.metin).font(F.alt.weight(.medium)).foregroundStyle(T.murekkep)
                     .lineLimit(2).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 0)
@@ -174,7 +242,7 @@ struct IncelemelerEkrani: View {
         .padding(12)
         .frame(width: isEn, alignment: .leading)
         .frame(minHeight: 68)
-        .kagit(20)
+        .kagit(18)
         .accessibilityElement(children: .combine)
     }
 
@@ -222,7 +290,7 @@ struct IncelemelerEkrani: View {
     }
 }
 
-// Süzgeç çipi: seçiliyken dolu (mürekkep), değilse yüzey.
+// Süzgeç çipi: seçiliyken vurgu mavi, değilse yüzey.
 private struct Cip: View {
     let ad: String
     var simge: String? = nil
@@ -235,13 +303,13 @@ private struct Cip: View {
             HStack(spacing: 5) {
                 if let simge { Image(systemName: simge) }
                 Text(L(ad)).lineLimit(1)
-                if let sayi { Text("\(sayi)").font(F.mono(11, .caption)).opacity(0.6) }
+                if let sayi { Text("\(sayi)").font(F.minik.monospacedDigit()).opacity(0.7) }
             }
-            .font(F.geist(13, .medium, .subheadline))
-            .foregroundStyle(secili ? T.zemin : T.murekkep)
+            .font(F.dip.weight(.semibold))
+            .foregroundStyle(secili ? Color.white : T.murekkep)
             .padding(.horizontal, 12)
             .frame(minHeight: 34)
-            .background(secili ? T.murekkep : T.yuzey, in: Capsule())
+            .background(secili ? T.vurgu : T.yuzey, in: Capsule())
             .padding(.vertical, 5)   // görünür 34, dokunma 44
             .contentShape(Rectangle())
         }
@@ -285,8 +353,8 @@ struct Karo: View {
             }
             .overlay(alignment: .topTrailing) {
                 if inc.yeni == true {
-                    Circle().fill(.white).frame(width: 8, height: 8)
-                        .shadow(color: .black.opacity(0.4), radius: 2)
+                    Circle().fill(T.vurgu).frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(.white, lineWidth: 1.5))
                         .padding(7)
                 }
             }
@@ -305,7 +373,7 @@ private struct Onizleme: View {
             Kare(id: inc.id, n: 1).frame(width: 300, height: 300).clipped()
             VStack(alignment: .leading, spacing: 4) {
                 Text(inc.baslikMetni).font(F.levha).lineLimit(2)
-                Text([inc.ad, inc.saat].joined(separator: " · ")).font(F.alt).foregroundStyle(.secondary)
+                Text([inc.ad, inc.saat].joined(separator: " · ")).font(F.alt).foregroundStyle(T.gumus)
                 if let s = inc.altSatir { Text(s).font(F.alt).lineLimit(3).padding(.top, 2) }
             }
             .padding(14)
@@ -319,11 +387,10 @@ private struct OneCikan: View {
     let liste: [Inc]
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Öne çıkan").font(F.bolum).foregroundStyle(T.murekkep)
-                .padding(.horizontal, 16)
-                .accessibilityAddTraits(.isHeader)
+            Etiket(metin: "Öne çıkan")
+                .padding(.horizontal, 20).padding(.bottom, 2)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 10) {
+                LazyHStack(alignment: .top, spacing: 10) {
                     ForEach(liste) { i in
                         NavigationLink(value: DetayId(id: i.id)) { kart(i) }
                             .buttonStyle(Bas(olcek: 0.98))
@@ -338,23 +405,30 @@ private struct OneCikan: View {
         }
     }
 
+    // Göz kartı (.pcard + .pcover): kapak, tür çipi + kanal, büyük başlık, işe yarar satırı.
     private func kart(_ i: Inc) -> some View {
-        Color.clear
-            .frame(height: 230)
-            .overlay { Kare(id: i.id, n: 1) }
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(i.ad).font(F.geist(12, .medium, .footnote)).opacity(0.8)
-                    Text(i.baslikMetni).font(F.levha).lineLimit(2).multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+                .frame(height: 190)
+                .overlay { Kare(id: i.id, n: 1) }
+                .clipped()
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    if let t = i.rozet ?? i.tur, !t.isEmpty { FazRozeti(metin: t) }
+                    Text(i.ad).font(F.dip).foregroundStyle(T.gumus).lineLimit(1)
                 }
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .padding(.top, 40)
-                .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                Text(i.baslikMetni).font(F.baslik).foregroundStyle(T.murekkep)
+                    .lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+                if let s = i.altSatir {
+                    Text(s).font(F.alt).foregroundStyle(T.gumus).lineLimit(2).multilineTextAlignment(.leading)
+                }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .accessibilityElement(children: .combine)
+            .padding(18)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kagit(22)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -377,7 +451,7 @@ struct HataListesi: View {
                 }
                 .swipeActions(edge: .leading) {
                     Button { Task { _ = await depo.hataEylem(h.id, "tekrar") } } label: { Label("Yeniden dene", systemImage: "arrow.clockwise") }
-                        .tint(T.murekkep)
+                        .tint(T.vurgu)
                 }
                 .contextMenu {
                     Button { Task { _ = await depo.hataEylem(h.id, "tekrar") } } label: { Label("Yeniden dene", systemImage: "arrow.clockwise") }
@@ -397,7 +471,7 @@ struct HataListesi: View {
 }
 
 // Arama sekmesi (iOS 26 arama rolü): boşken konular öneri listesi, yazınca sonuç ızgarası.
-// Arama Göz'ün içeriğini arar: Göz sekmesinin büyütecinden itilir (yigin: false). Sekme çubuğundaki yer Wake'in.
+// Arama Göz'ün içeriğini arar: Göz sekmesinin büyütecinden itilir (yigin: false). Sekme çubuğundaki yer Aktarım'ın.
 struct AramaEkrani: View {
     var yigin = true
     @EnvironmentObject private var depo: Depo

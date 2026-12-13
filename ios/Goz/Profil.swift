@@ -22,18 +22,18 @@ struct ProfilEkrani: View {
             }
             if !bos {
                 Section { ust }
-                if !depo.incelemeler.isEmpty { Section("Bu hafta") { haftalik } }
+                if !depo.incelemeler.isEmpty { Section { haftalik } header: { BolumBasligi(metin: "Bu hafta") } }
                 if let o = depo.ozet, let m = o.metin, !m.isEmpty {
                     Section { Text(md(m)).fixedSize(horizontal: false, vertical: true) } header: {
-                        HStack { Text("Haftalık özet"); Spacer(); if let t = o.tarih { Text(t) } }
+                        BolumBasligi(metin: "Haftalık özet", sag: o.tarih)
                     }
                 }
                 if let orn = depo.profil?.oruntuler, !orn.isEmpty {
-                    Section("Örüntüler") { ForEach(Array(orn.enumerated()), id: \.offset) { i, o in oruntu(o, i) } }
+                    Section { ForEach(Array(orn.enumerated()), id: \.offset) { i, o in oruntu(o, i) } } header: { BolumBasligi(metin: "Örüntüler") }
                 }
-                if let k = depo.profil?.kanallar, !k.isEmpty { Section("Kanallar") { cubuklar(k) } }
+                if let k = depo.profil?.kanallar, !k.isEmpty { Section { cubuklar(k) } header: { BolumBasligi(metin: "Kanallar") } }
                 let konu = konular
-                if !konu.isEmpty { Section("Konular") { cubuklar(konu) } }
+                if !konu.isEmpty { Section { cubuklar(konu) } header: { BolumBasligi(metin: "Konular") } }
             }
         }
         .listStyle(.insetGrouped)
@@ -63,9 +63,9 @@ struct ProfilEkrani: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .foregroundStyle(T.murekkep)
-            Text("gönderi").font(F.serif(22, .title3, italik: true)).foregroundStyle(T.gumus)
+            Text("gönderi").font(F.baslik.weight(.medium)).foregroundStyle(T.gumus)
             Spacer()
-            if orn > 0 { Text("\(orn) örüntü").font(F.alt).foregroundStyle(T.gumus) }
+            if orn > 0 { FazRozeti(metin: String(localized: "\(orn) örüntü"), tur: .gidiyor) }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -86,10 +86,10 @@ struct ProfilEkrani: View {
     private var haftalik: some View {
         let l = gunler
         return VStack(alignment: .leading, spacing: 8) {
-            Text("\(l.reduce(0) { $0 + $1.sayi }) inceleme").font(F.alt).foregroundStyle(T.gumus)
+            Text("\(l.reduce(0) { $0 + $1.sayi }) inceleme").font(F.sayiAlt).foregroundStyle(T.gumus)
             Chart(Array(l.enumerated()), id: \.offset) { _, gun in
                 BarMark(x: .value("Gün", gun.ad), y: .value("Sayı", dolu ? gun.sayi : 0))
-                    .foregroundStyle(gun.bugun ? T.murekkep : T.gumus.opacity(0.5))
+                    .foregroundStyle(gun.bugun ? T.vurgu : T.dolgu)
                     .cornerRadius(4)
             }
             .chartYAxis { AxisMarks(position: .trailing) { _ in
@@ -113,9 +113,9 @@ struct ProfilEkrani: View {
             }
             HStack(spacing: 3) {
                 ForEach(0..<5, id: \.self) { k in
-                    Capsule().fill(T.cizgi).frame(height: 4)
+                    Capsule().fill(T.dolgu).frame(height: 6)
                         .overlay {
-                            Capsule().fill(T.murekkep)
+                            Capsule().fill(T.vurgu)
                                 .scaleEffect(x: dolu && k < o.sayi ? 1 : 0, y: 1, anchor: .leading)
                                 .animation(az ? nil : .easeOut(duration: 0.4).delay(0.08 * Double(i) + 0.05 * Double(k)), value: dolu)
                         }
@@ -144,10 +144,10 @@ struct ProfilEkrani: View {
                     Spacer()
                     Text("\(o.sayi)").font(F.sayiAlt).foregroundStyle(T.gumus)
                 }
-                Capsule().fill(T.cizgi).frame(height: 4)
+                Capsule().fill(T.dolgu).frame(height: 6)
                     .overlay(alignment: .leading) {
                         GeometryReader { g in
-                            Capsule().fill(T.murekkep)
+                            Capsule().fill(T.vurgu)
                                 .frame(width: g.size.width * CGFloat(o.sayi) / CGFloat(enCok))
                                 .scaleEffect(x: dolu ? 1 : 0, y: 1, anchor: .leading)
                                 .animation(az ? nil : H.yay, value: dolu)
@@ -187,16 +187,18 @@ struct DepolamaEkrani: View {
                             VStack(alignment: .leading, spacing: 2) { buyuk(o); sinir }
                         }
                         ProgressView(value: min(Double(o.toplam) / Double(Yer.tavan), 1))
-                            .tint(T.murekkep)
+                            .tint(T.vurgu)
                     }
                     .padding(.vertical, 6)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Depolama.oran(o.toplam))
                 }
-                Section("Kırılım") {
-                    satir("İncelemeler", "square.grid.3x3", o.inceleme)
-                    satir("Gönderilenler", "tray.full", o.giden)
-                    if o.sira > 0 { satir("Sırada", "clock", o.sira) }
+                Section {
+                    satir("İncelemeler", "square.grid.3x3", T.vurgu, o.inceleme)
+                    satir("Gönderilenler", "tray.full", T.yesil, o.giden)
+                    if o.sira > 0 { satir("Sırada", "clock", T.turuncu, o.sira) }
+                } header: {
+                    BolumBasligi(metin: "Kırılım")
                 }
             }
         }
@@ -214,7 +216,6 @@ struct DepolamaEkrani: View {
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .foregroundStyle(T.murekkep)
-            .lineLimit(1).minimumScaleFactor(0.5)
     }
 
     private var sinir: some View {
@@ -224,8 +225,11 @@ struct DepolamaEkrani: View {
             .lineLimit(1)
     }
 
-    private func satir(_ ad: String, _ simge: String, _ b: Int) -> some View {
-        LabeledContent { Text(Depolama.mb(b)).font(F.sayi) } label: { Label(L(ad), systemImage: simge) }
+    // .cell: renkli karo + ad + sağda boyut.
+    private func satir(_ ad: String, _ simge: String, _ renk: Color, _ b: Int) -> some View {
+        ListeSatiri(simge: simge, renk: renk, baslik: ad) { Text(Depolama.mb(b)).font(F.sayi) }
+            .listRowInsets(EdgeInsets())
+            .accessibilityElement(children: .combine)
     }
 }
 
@@ -243,7 +247,7 @@ struct IslerEkrani: View {
                         Label {
                             Text(i.metin).strikethrough(bitti).foregroundStyle(bitti ? T.gumus : T.murekkep)
                         } icon: {
-                            Image(systemName: bitti ? "checkmark.circle.fill" : "circle").foregroundStyle(T.gumus)
+                            Image(systemName: bitti ? "checkmark.circle.fill" : "circle").foregroundStyle(bitti ? T.yesil : T.ikincil)
                         }
                         .accessibilityValue(bitti ? L("Yapıldı") : "")
                     }
@@ -275,5 +279,17 @@ struct GonderilenlerEkrani: View {
         .background { T.zemin.ignoresSafeArea() }
         .navigationTitle("Gönderilenler")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// Liste bölüm başlığı (.sec 20/700): sistem başlığının büyük harfini kapatır, Etiket'i liste içine taşır.
+struct BolumBasligi: View {
+    let metin: String
+    var sag: String? = nil
+    var body: some View {
+        Etiket(metin: metin, sag: sag)
+            .textCase(nil)
+            .padding(.top, 10)
+            .padding(.leading, -4)
     }
 }
