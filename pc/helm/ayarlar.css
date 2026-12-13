@@ -36,6 +36,7 @@
 @keyframes a-nabiz{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.4);opacity:0}}
 /* modül simgesi kapalıyken sönük, açıkken etiket rengi */
 .a-m .ikon .s{width:18px;height:18px}
+.a-m .ikon .s.on{color:inherit}                /* kabuk .s.on mavisi burada yok: satırda durum noktası anlatır */
 .a-m:has(.dur[data-d=var]) .ikon{color:var(--etiket)}
 .a-m:has(.dur:not([data-d=var])) .ikon{color:var(--etiket3)}
 
