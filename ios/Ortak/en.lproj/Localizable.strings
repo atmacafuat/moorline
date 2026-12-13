@@ -304,7 +304,6 @@
 "Dokun" = "Tap";
 "Uyandır" = "Wake";
 "Uyandırma paketi gönderildi" = "Wake packet sent";
-"Gönderilemedi" = "Could not send";
 "PC'yi çaldır" = "Ring PC";
 "PC çaldırılamadı" = "Couldn't ring PC";
 "Çaldır izni kapalı · PC › Cihazlar" = "Ring permission off · PC › Devices";
@@ -320,3 +319,31 @@
 "Yukarı ok" = "Up arrow";
 "Aşağı ok" = "Down arrow";
 "Sağ ok" = "Right arrow";
+
+/* Tasarım v3 sözlüğü: Wake → Aktarım, Conch → Ses, Masaüstü → PC, iPhone "Ekran > Ekran" → Yayın */
+"Aktarım" = "Transfer";
+"Yayın" = "Stream";
+"Ekran" = "Display";
+"Kamera" = "Camera";
+"Aranıyor" = "Searching";
+"PC'ye gidiyor" = "Sending to PC";
+"PC'den geliyor" = "Receiving from PC";
+
+/* PC sekmesi (tasarım v3) */
+"Uygulamalar" = "Apps";
+"Diğer" = "More";
+/* Tasarım v3: Aktarım + Yayın ekranları */
+"PC'ye gönder" = "Send to PC";
+"PC sesini telefona al" = "Play PC audio on phone";
+"Durdur" = "Stop";
+"Webcam olarak aç" = "Use as webcam";
+"Geliyor" = "Receiving";
+
+/* Tasarım v3: Ayarlar + Eşleştir */
+"Genel" = "General";
+"Unut" = "Forget";
+"İzinler" = "Permissions";
+"İzinli" = "Allowed";
+"İzin ver" = "Allow";
+"Kodlar aynı mı?" = "Do the codes match?";
+"Telefona kopyala" = "Copy to phone";

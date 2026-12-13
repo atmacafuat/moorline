@@ -12,7 +12,6 @@ struct GozApp: App {
 // Arka plan yüklemesi (video) bitince iOS uygulamayı uyandırır; oturum yeniden kurulur, delege öğeyi "gitti" yapar.
 final class Temsilci: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        F.gorunumKur()
         Goc.v2()
         if Arka.acik, !Demo.acik { Arka.ortak.askiya(false) }   // önceki süreçten kalan görevlerin olayları gelsin; akışta kapanmışsa sürsün
         return true
@@ -93,8 +92,8 @@ final class Model: ObservableObject {
     }
 }
 
-// Sekmeler araçlara göre: Göz (Bugün / İncelemeler / Profil), PC (kumanda), Ekran, Kamera, Wake. Arama Göz'ün içinde (büyüteç):
-// beşinci sekme + arama sekmesi iPhone'da "Daha Fazla"ya düşürüyordu.
+// Sekmeler (tasarım v3 sözlüğü): Göz (Bugün / İncelemeler / Profil), Aktarım (Wake), PC (kumanda), Yayın (ikinci ekran + ses),
+// Kamera. Arama Göz'ün içinde (büyüteç): altıncı sekme iPhone'da "Daha Fazla"ya düşürüyordu.
 // Ayarlar sekme değil: her sekmenin dişlisinden itilir.
 struct Ana: View {
     @StateObject private var bulucu = Bulucu()
@@ -218,29 +217,89 @@ struct Ana: View {
             // PC bulununca hafif titreşim (yalnız bağlanma anında); sekme değişiminde seçim titreşimi.
             .sensoryFeedback(.impact(weight: .light), trigger: bulucu.taban != nil) { _, yeni in yeni }
             .sensoryFeedback(.selection, trigger: sekme)
-            .tint(T.murekkep)
+            .tint(T.vurgu)
             .font(F.govde)
     }
 
+    // Sıra maketteki gibi (Bugün sekmesi henüz Göz'ün içinde). Değerler sabit: Demo kapısı, pcEtkin ve Aktarım yoklaması bunlara bağlı.
     private var sekmeler: some View {
         TabView(selection: $sekme) {
             Tab("Göz", systemImage: "eye", value: 0) {
-                GozEkrani(model: model, bulucu: bulucu, bolum: $bolum)
+                GozEkrani(model: model, bulucu: bulucu, bolum: $bolum).durumSeridi(aktarimaGit)
             }
             .badge(depo.yeniSayi)
-            Tab("PC", systemImage: "desktopcomputer", value: 1) {
-                KumandaEkrani(bulucu: bulucu, k: kumanda, araniyor: pcAraniyor)
-            }
-            Tab("Ekran", systemImage: "rectangle.on.rectangle", value: 2) {
-                EkranSekmesi { kapak = .ikinciEkran }
-            }
-            Tab("Kamera", systemImage: "camera", value: 3) {
-                KameraSekmesi { kapak = .kamera }
-            }
-            Tab("Wake", systemImage: "water.waves", value: 5) {
+            Tab("Aktarım", systemImage: "arrow.up.arrow.down", value: 5) {
                 WakeEkrani(goz: bulucu.taban)
             }
             .badge(wake.sirada.count)
+            Tab("PC", systemImage: "av.remote", value: 1) {
+                KumandaEkrani(bulucu: bulucu, k: kumanda, araniyor: pcAraniyor).durumSeridi(aktarimaGit)
+            }
+            Tab("Yayın", systemImage: "display", value: 2) {
+                EkranSekmesi { kapak = .ikinciEkran }.durumSeridi(aktarimaGit)
+            }
+            Tab("Kamera", systemImage: "camera", value: 3) {
+                KameraSekmesi { kapak = .kamera }.durumSeridi(aktarimaGit)
+            }
         }
+    }
+
+    private func aktarimaGit() { sekme = 5 }
+}
+
+// Uygulama öndeyken süren aktarım: sayfanın üstünde ince cam şerit (iOS öndeki uygulamanın etkinliğini
+// adacıkta göstermez). Aktarım sekmesinde yok (kart orada). Dokununca Aktarım'a geçer.
+private struct DurumSeridi: View {
+    let ac: () -> Void
+    @ObservedObject private var wake = WakeGunluk.ortak
+    @Environment(\.accessibilityReduceMotion) private var az
+
+    var body: some View {
+        let c: WakeCanli? = wake.canli.first
+        let gecis: AnyTransition = az ? .opacity : .move(edge: .top).combined(with: .opacity)
+        let hareket: Animation? = az ? nil : H.yay
+        Group {
+            if let c { seritIcerik(c).transition(gecis) }
+        }
+        .animation(hareket, value: c?.id)
+    }
+
+    private func seritIcerik(_ c: WakeCanli) -> some View {
+        let yuzde: String = c.oran.formatted(.percent.precision(.fractionLength(0)))
+        let simge: String = c.yon == .giden ? "arrow.up" : "arrow.down"
+        let yon: String = c.yon == .giden ? L("PC'ye gidiyor") : L("PC'den geliyor")
+        return Button(action: ac) {
+            HStack(spacing: 8) {
+                Image(systemName: simge).font(.footnote.weight(.semibold)).foregroundStyle(T.vurguYazi)
+                Text(c.ad).font(F.dip.weight(.medium)).foregroundStyle(T.murekkep)
+                    .lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 8)
+                Text(yuzde).font(F.dip.weight(.semibold)).monospacedDigit().foregroundStyle(T.murekkep)
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(alignment: .bottomLeading) {
+            GeometryReader { g in
+                T.vurgu.frame(width: g.size.width * c.oran, height: 2)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
+        }
+        .background(.regularMaterial, ignoresSafeAreaEdges: .top)
+        .overlay(alignment: .bottom) { Rectangle().fill(T.cizgi).frame(height: 0.5) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(yon): \(c.ad)"))
+        .accessibilityValue(Text(verbatim: yuzde))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { ac() }
+    }
+}
+
+extension View {
+    // Sekme içeriğinin üstüne şerit payı ekler; içerik ve gezinme çubuğu aşağı iner.
+    func durumSeridi(_ ac: @escaping () -> Void) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) { DurumSeridi(ac: ac) }
     }
 }

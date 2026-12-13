@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// PC sekmesi araç çubuğu: PC pano geçmişi (GET /telefon/pano/gecmis; PC'de cihaz başına "pano" izni).
+// PC sekmesi "Diğer" menüsü: PC pano geçmişi (GET /telefon/pano/gecmis; PC'de cihaz başına "pano" izni).
 // PC son 20 metin kopyasını yalnız bellekte tutar; parola yöneticisi kopyaları listeye girmez. Dokun = telefona kopyala.
 struct PanoOgesi: Decodable, Identifiable {
     let id: Int
@@ -12,30 +12,9 @@ struct PanoOgesi: Decodable, Identifiable {
 private struct PanoListesi: Decodable { let ogeler: [PanoOgesi] }
 
 /// Sheet açılışındaki adres: k.taban sonradan nil olsa da açık sayfa boşalmaz.
-private struct PanoAdresi: Identifiable {
+struct PanoAdresi: Identifiable {
     let url: URL
     var id: URL { url }
-}
-
-@MainActor
-struct PanoDugmesi: ToolbarContent {
-    @ObservedObject var k: Kumanda
-    @State private var acik: PanoAdresi?
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                acik = k.taban.map(PanoAdresi.init)
-            } label: {
-                Label("Pano", systemImage: "list.clipboard")
-            }
-            .frame(minWidth: 44, minHeight: 44)
-            .disabled(k.taban == nil || Demo.acik)
-            .sheet(item: $acik) { a in
-                PanoGecmisi(taban: a.url)
-            }
-        }
-    }
 }
 
 @MainActor
@@ -66,13 +45,16 @@ struct PanoGecmisi: View {
     @ViewBuilder private var icerik: some View {
         if izinYok {
             ContentUnavailableView("Pano izni kapalı", systemImage: "lock", description: Text("PC › Cihazlar"))
+                .foregroundStyle(T.gumus)
         } else if let ogeler, !ogeler.isEmpty {
-            List(ogeler) { o in satir(o) }
+            List(ogeler) { o in satir(o).listRowBackground(T.yuzey) }
+                .zeminli()
         } else if ogeler == nil, !hata {
             ProgressView()
         } else {
             ContentUnavailableView(hata ? "PC'ye ulaşılamadı" : "Pano boş",
                                    systemImage: hata ? "wifi.exclamationmark" : "clipboard")
+                .foregroundStyle(T.gumus)
         }
     }
 
@@ -83,7 +65,8 @@ struct PanoGecmisi: View {
         } label: {
             HStack(spacing: 12) {
                 etiket(o)
-                Image(systemName: simge).foregroundStyle(.secondary)
+                Image(systemName: simge).foregroundStyle(kopyalanan == o.id ? T.yesil : T.vurguYazi)
+                    .frame(width: 44, height: 44)
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -96,8 +79,8 @@ struct PanoGecmisi: View {
     private func etiket(_ o: PanoOgesi) -> some View {
         let zaman: Date = Date(timeIntervalSince1970: o.zaman)
         return VStack(alignment: .leading, spacing: 2) {
-            Text(o.metin).lineLimit(3)
-            Text(zaman, style: .relative).font(.caption).foregroundStyle(.secondary)
+            Text(o.metin).font(F.govde).foregroundStyle(T.murekkep).lineLimit(3)
+            Text(zaman, style: .relative).font(F.dip).foregroundStyle(T.gumus)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

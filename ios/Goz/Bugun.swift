@@ -7,6 +7,7 @@ struct BugunEkrani: View {
     @ObservedObject var bulucu: Bulucu
     @EnvironmentObject private var depo: Depo
     @Environment(\.accessibilityReduceMotion) private var az
+    @State private var araniyor = false
 
     private var bekleyenler: [Oge] { model.ogeler.filter { $0.durum == "bekliyor" } }
     private var gidenler: [Oge] { model.ogeler.filter { $0.durum == "gitti" } }
@@ -28,13 +29,22 @@ struct BugunEkrani: View {
     var body: some View {
         List {
             Section {
-                BuyukBaslik(ad: "Bugün", alt: depo.altBaslik, canli: depo.taban != nil)
+                // PC yokken "PC yok · son" uyarı bloğunda; başlıkta tekrar etmez.
+                BuyukBaslik(ad: "Bugün", alt: depo.taban != nil ? depo.altBaslik : nil, canli: depo.taban != nil)
                     .baslikSatiri()
+            }
+            if depo.taban == nil {
+                Section {
+                    UyariBlogu(baslik: "PC yok", alt: sonGorulme, araniyor: araniyor) { ara() }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
             }
             if let k = imzaKalan {
                 Section {
-                    Label(k > 0 ? String(localized: "İmzayı yenile · \(k) gün") : String(localized: "İmza süresi doldu"), systemImage: "arrow.triangle.2.circlepath")
-                        .foregroundStyle(k <= 1 ? T.kirmizi : T.murekkep)   // kırmızı yalnız son gün
+                    ListeSatiri(simge: "arrow.triangle.2.circlepath", renk: k <= 1 ? T.tehlike : T.turuncu,
+                                baslik: k > 0 ? String(localized: "İmzayı yenile · \(k) gün") : String(localized: "İmza süresi doldu"))
+                        .listRowInsets(EdgeInsets())   // kırmızı yalnız son gün
                 }
             }
             if let p = depo.canli?.parti {
@@ -72,7 +82,7 @@ struct BugunEkrani: View {
         }
         .listStyle(.insetGrouped)
         .zeminli()
-        .overlay { if bos { Bos(simge: "tray", ad: "Sıra boş") } }
+        .overlay { if bos && depo.taban != nil { Bos(simge: "tray", ad: "Sıra boş") } }
         .animation(az ? nil : H.yay, value: model.ogeler)
         .animation(az ? nil : .smooth, value: model.tasarruf)
         .refreshable {
@@ -83,6 +93,21 @@ struct BugunEkrani: View {
             await model.gonder(bulucu.taban)
             await depo.yenile()
             await depo.canliYenile()
+        }
+    }
+
+    private var sonGorulme: String? {
+        depo.son.map { String(localized: "son \($0.formatted(.dateTime.hour().minute()))") }
+    }
+
+    // Tekrar ara: Bonjour'u yeniden başlatır; blok en çok 4 sn "Aranıyor" der.
+    private func ara() {
+        guard !araniyor else { return }
+        araniyor = true
+        bulucu.yeniden()
+        Task {
+            _ = await bulucu.bekle(4)
+            araniyor = false
         }
     }
 
@@ -103,33 +128,33 @@ struct BugunEkrani: View {
 
     // Veri tasarrufu açıkken (Ayarlar) otomatik gönderim yok: Gönder sıranın başlığında.
     private var siraBasligi: some View {
-        HStack(spacing: 6) {
-            Text("Sırada").font(F.alt)
-            Text("\(bekleyenler.count)").font(F.sayiAlt)
+        HStack(alignment: .center, spacing: 8) {
+            Text("Sırada").font(F.bolum).foregroundStyle(T.murekkep)
+            Text("\(bekleyenler.count)").font(F.sayiAlt).foregroundStyle(T.gumus)
             Spacer(minLength: 8)
             if model.tasarruf {
                 Button { Task { await model.gonder(bulucu.taban) } } label: {
                     Label("Gönder", systemImage: "arrow.up")
-                        .font(F.altKalin)
-                        .lineLimit(1)
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .tint(T.kirmizi)
-                .controlSize(.small)
+                .buttonStyle(.hap)
                 .disabled(bulucu.taban == nil)
-                .textCase(nil)
                 .transition(.opacity)
             }
         }
+        .textCase(nil)
+        .padding(.top, 10)
     }
 
     private func baslik(_ ad: String, _ sayi: Int?) -> some View {
-        HStack(spacing: 6) {
-            Text(L(ad)).font(F.alt)
-            if let sayi { Text("\(sayi)").font(F.sayiAlt) }
+        // .sec: 20/700 bölüm başlığı, sayı yanında gümüş.
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(L(ad)).font(F.bolum).foregroundStyle(T.murekkep)
+            if let sayi { Text("\(sayi)").font(F.sayiAlt).foregroundStyle(T.gumus) }
             Spacer()
         }
+        .textCase(nil)
+        .padding(.top, 10)
+        .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder private func silDugmesi(_ o: Oge) -> some View {
@@ -141,7 +166,7 @@ struct BugunEkrani: View {
         if bulucu.taban != nil, a.adim == 2 || a.adim == 3 {
             if depo.canli?.bekleyenler?.contains(where: { $0.oid == o.id }) == true {
                 Button { Task { _ = await depo.siraEylem(o.id, "one_al") } } label: { Label("Öne al", systemImage: "arrow.up.to.line") }
-                    .tint(T.murekkep)
+                    .tint(T.vurgu)
             }
             Button { Task { _ = await depo.siraEylem(o.id, "iptal") } } label: { Label("İptal", systemImage: "xmark") }
                 .tint(T.gumus)
@@ -151,14 +176,15 @@ struct BugunEkrani: View {
 
 // MARK: Parti film şeridi
 
-// Son parti: sayaç + her öğe bir film karesi. Hazır kendi karesini gösterir, işlenen kırmızı çerçeve, hata kesik çerçeve.
+// Son parti (Flighty kartı): faz rozeti + sayaç + her öğe bir film karesi. Hazır kendi karesini gösterir,
+// işlenen mavi çerçeve, hata kesik çerçeve.
 struct PartiSeridi: View {
     @EnvironmentObject private var depo: Depo
     let parti: Parti
     @ScaledMetric(relativeTo: .body) private var en: CGFloat = 44
 
     private var bitti: Bool { parti.bitti == true }
-    // PC yokken son bilinen hal: canlı sayılmaz (kırmızı yok).
+    // PC yokken son bilinen hal: canlı sayılmaz (vurgu yok).
     private var canli: Bool { !bitti && depo.taban != nil }
     // Görünür olması gereken kare: ilk işlenen, yoksa ilk bitmemiş.
     private var odak: String? {
@@ -170,15 +196,14 @@ struct PartiSeridi: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 6) {
+                    FazRozeti(metin: faz.metin, tur: faz.tur, simge: faz.simge)
                     Text(parti.sayac)
-                        .font(F.buyuk)
+                        .font(.system(size: 34, weight: .semibold).monospacedDigit())
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .contentTransition(.numericText())
                         .foregroundStyle(T.murekkep)
-                    Text(bitti ? L("Parti bitti") : !canli ? L("Son durum") : (depo.canli?.duraklatildi == true ? L("Duraklatıldı") : L("İnceleniyor")))
-                        .font(F.alt).foregroundStyle(T.gumus)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
@@ -211,6 +236,14 @@ struct PartiSeridi: View {
         .animation(H.yay, value: parti)
     }
 
+    // Faz: Bitti / Son durum / Duraklatıldı / İnceleniyor.
+    private var faz: (metin: String, tur: FazRozeti.Tur, simge: String?) {
+        if bitti { return ("Parti bitti", .tamam, "checkmark") }
+        if !canli { return ("Son durum", .duz, nil) }
+        if depo.canli?.duraklatildi == true { return ("Duraklatıldı", .uyari, "pause.fill") }
+        return ("İnceleniyor", .gidiyor, nil)
+    }
+
     @ViewBuilder private func kare(_ o: PartiOge) -> some View {
         let sekil = RoundedRectangle(cornerRadius: 5, style: .continuous)
         let suruyor = canli && Self.suren.contains(o.durum ?? "")
@@ -232,7 +265,7 @@ struct PartiSeridi: View {
         .frame(width: en, height: en * 1.6)
         .clipShape(sekil)
         .overlay {
-            if suruyor { sekil.strokeBorder(T.kirmizi, lineWidth: 2) }
+            if suruyor { sekil.strokeBorder(T.vurgu, lineWidth: 2) }
             else if bozuk { sekil.strokeBorder(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3])) }
         }
         .accessibilityElement()
@@ -333,10 +366,10 @@ struct Satir: View {
     @ViewBuilder private var durum: some View {
         Group {
             if hata != nil || (gitti && asama.adim < 0) {
-                Image(systemName: "exclamationmark.circle").foregroundStyle(T.murekkep)
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(T.turuncu)
                     .accessibilityLabel("Hata")
             } else if gitti {
-                if asama.adim == 4 { Image(systemName: "checkmark.circle").foregroundStyle(T.ikincil) }
+                if asama.adim == 4 { Image(systemName: "checkmark.circle.fill").foregroundStyle(T.yesil) }
             } else if gidiyor {
                 Halka()
             } else {
@@ -386,7 +419,7 @@ struct Satir: View {
             Image(uiImage: im).resizable().scaledToFill()
         } else {
             ZStack {
-                T.yuzey2
+                T.dolgu2
                 Image(systemName: oge.tur == "link" ? "link" : (oge.tur == "video" ? "video" : "photo"))
                     .font(.subheadline).foregroundStyle(T.gumus)
             }
@@ -438,7 +471,7 @@ struct FotoEkrani: View {
     }
 }
 
-// Dönen yükleme halkası (kırmızı: süren yükleme canlı durumdur). Reduce Motion'da sistem göstergesi.
+// Dönen yükleme halkası (vurgu mavi: süren yükleme canlı durumdur). Reduce Motion'da sistem göstergesi.
 struct Halka: View {
     @Environment(\.accessibilityReduceMotion) private var az
     var body: some View {
@@ -448,7 +481,7 @@ struct Halka: View {
             TimelineView(.animation) { c in
                 let a = c.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360
                 Circle().trim(from: 0, to: 0.72)
-                    .stroke(T.kirmizi, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .stroke(T.vurgu, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(a))
                     .frame(width: 18, height: 18)
             }

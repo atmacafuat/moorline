@@ -74,7 +74,7 @@ struct KesifEkrani: View {
             Spacer()
             if !deste.isEmpty {
                 Text("\(min(giden.count + ucan.count + 1, deste.count))/\(deste.count)")
-                    .font(F.mono(13, .subheadline, orta: true)).foregroundStyle(T.gumus)
+                    .font(F.sayiAlt.weight(.medium)).foregroundStyle(T.gumus)
             }
         }
         .foregroundStyle(T.murekkep)
@@ -83,20 +83,22 @@ struct KesifEkrani: View {
 
     private var dugmeler: some View {
         HStack(spacing: 14) {
-            dugme("xmark", "Geç", .gec)
-            dugme("arrow.up", "İşe ekle", .isEkle)
-            dugme("checkmark.seal", "İşe yarar", .yarar)
+            dugme("xmark", "Geç", .gec, T.murekkep)
+            dugme("arrow.up", "İşe ekle", .isEkle, T.vurguYazi)
+            dugme("checkmark.seal", "İşe yarar", .yarar, T.yesilYazi)
         }
         .padding(.horizontal, 24).padding(.bottom, 8)
         .disabled(ust == nil)
     }
 
-    private func dugme(_ simge: String, _ ad: String, _ y: Yon) -> some View {
+    // Cam düğme; simge rengi kararın anlamı (yeşil yarar, mavi işe ekle).
+    private func dugme(_ simge: String, _ ad: String, _ y: Yon, _ renk: Color) -> some View {
         Button { if let u = ust { karar(u, y) } } label: {
             Image(systemName: simge).font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(renk)
                 .frame(maxWidth: .infinity, minHeight: 52)
         }
-        .buttonStyle(.glass).tint(T.murekkep)
+        .buttonStyle(.glass)
         .disabled(y != .gec && depo.taban == nil)
         .accessibilityLabel(L(ad))
     }
@@ -171,13 +173,13 @@ private struct KesifKart: View {
     let kayma: CGSize
 
     var body: some View {
-        let sekil = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        let sekil = RoundedRectangle(cornerRadius: 22, style: .continuous)
         Color.black
             .overlay { Kare(id: inc.id, n: 1) }
             .overlay(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text([inc.ad, inc.tur].compactMap { $0 }.joined(separator: " · "))
-                        .font(F.geist(12, .medium, .footnote)).opacity(0.8)
+                        .font(F.dip.weight(.medium)).opacity(0.8)
                     Text(inc.baslikMetni).font(F.baslik).lineLimit(3).minimumScaleFactor(0.8)
                     if let s = inc.altSatir {
                         Text(s).font(F.govde).opacity(0.9).lineLimit(5)
