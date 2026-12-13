@@ -1,24 +1,26 @@
-/* Helm kabuğu (arayüz): yüzen ray, sayfa kaydı, yönlü geçiş, görünürlük, kapanış kutusu, tema, köprü sayacı, telefon rozeti.
+/* Moorline kabuğu (arayüz): ince ray, sayfa kaydı, sayfa geçişi, görünürlük, kapanış kutusu, tema, köprü sayacı, telefon satırı, canlı adacık.
    Sayfa dosyası kendini kaydeder:  Helm.sayfa('ekran', {baslat(kok){...}, gorunur(acik){...}})
    - baslat(kok): sayfa ilk kez açılınca bir kez; kok = <main class="main sayfa" data-sayfa="ekran"> (.ust .sbas/.sarac, .govde)
    - gorunur(acik): pencere görünür VE bu sayfa seçili olunca true; tepsi/küçültme/başka sayfa → false.
      false gelince yoklama, zamanlayıcı, önizleme durur (Helm.gorunur(ad) ile de sorulabilir).
    Köprü: Helm.api('ekran').durum() === window.pywebview.api.ekran.durum(); kabuk: Helm.api('helm').
    Ortak: Helm.seg(el, cb) bölmeli seçici, Helm.sim(ad) ray simgesi, Helm.rz(ad, n) ray rozeti,
-   Helm.telefon({d:'bagli'|'uzak'|'bekliyor'|'yok', t:'iPhone · 2 dk'}) başlık rozeti (helm/cihaz.js yazar; tıklayınca Cihazlar), Helm.temaYenile() tema seçicisini işaretler. */
+   Helm.telefon({d:'bagli'|'uzak'|'bekliyor'|'yok', t:'iPhone · 2 dk'}) başlık altındaki telefon satırı (helm/cihaz.js yazar; tıklayınca Cihazlar), Helm.temaYenile() tema seçicisini işaretler.
+   Canlı adacık: Helm.ada('wake', {sayfa:'wake', ikon:'wake', deger:'%42', p:.42, baslik, alt, ton, dugme:{ad, f}}) ekler/günceller, Helm.ada('wake', null) kaldırır;
+   Helm.adaFlas({ikon, baslik, alt, ton:'g'}) en çok 2 sn açık gösterir. Ayrıntı: helm/TASARIM.md. */
 (() => {
   // hata defteri (denemeler window.__hata'yı okur): yakalanmamış hata, söz reddi, console.error; iptal edilen animasyon hata değil
   const H = window.__hata = [], ce = console.error.bind(console);
   console.error = (...a) => { H.push(a.map(String).join(' ').slice(0, 300)); ce(...a); };
   addEventListener('error', e => H.push(`${e.message} @${(e.filename || '').split('/').pop()}:${e.lineno}`));
   addEventListener('unhandledrejection', e => { if (e.reason?.name === 'AbortError') e.preventDefault(); else H.push('söz: ' + String(e.reason).slice(0, 300)); });
-  const SAYFALAR =['goz', 'kumanda', 'ekran', 'kamera', 'wake', 'ses', 'ayarlar'];  // ray sırası
+  const SAYFALAR = ['goz', 'wake', 'kumanda', 'ekran', 'kamera', 'ses', 'ayarlar'];  // ray sırası (tasarım v3)
   const AD = { goz: t('kabuk.goz'), kumanda: t('kabuk.pc'), ekran: t('kabuk.ekran'), kamera: t('kabuk.kamera'), wake: t('kabuk.wake'), ses: t('kabuk.ses'), ayarlar: t('kabuk.ayarlar') };
   const KABUK_ACAR = ['kumanda', 'ekran', 'kamera', 'wake', 'ses'];  // iskeletini kabuğun kurduğu sayfalar (Göz, Ayarlar arayuz.html'de)
   const V = new URLSearchParams(location.search).get('v') || '';
   const AZ = matchMedia('(prefers-reduced-motion: reduce)');
   const tanim = {}, kurulu = new Set(), gorunen = {}, dinleyen = [];
-  let etkin = null, pencere = true, acik = SAYFALAR.slice(), TEMA = '', ZORLA = '', cagri = 0, tur = 0, hapY = null;
+  let etkin = null, pencere = true, acik = SAYFALAR.slice(), TEMA = '', ZORLA = '', cagri = 0;
   let TEL = { d: 'yok', t: t('kabuk.telefon_yok') };
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,21 +36,24 @@
     wake: `<path d="M13 9.6L3.4 5"/><path d="M13 14.4L3.4 19"/><path class="w-govde oz tam" d="M21 12C19.3 14.2 16.6 14.8 12.8 14.7V9.3C16.6 9.2 19.3 9.8 21 12Z"/><path class="ozd" d="M21 12C19.3 14.2 16.6 14.8 12.8 14.7V9.3C16.6 9.2 19.3 9.8 21 12Z"/>`,
     ses: `<path class="c-kab" d="M14.79 13.96A1.37 1.37 0 0 0 12.05 13.96A2.28 2.28 0 0 0 16.61 13.96A3.76 3.76 0 0 0 9.09 13.96A6.16 6.16 0 0 0 21.4 13.96A10.07 10.07 0 0 0 2.6 8.92L8.08 11.19"/><circle class="ozd" cx="13.42" cy="13.96" r="1.05"/>`,
     ayarlar: `<path d="M4 7h16M4 12h16M4 17h16"/><circle class="a-d a-1" cx="8.5" cy="7" r="2.1"/><circle class="a-d a-2" cx="15.5" cy="12" r="2.1"/><circle class="a-d a-3" cx="10" cy="17" r="2.1"/>`,
-    dumen: `<circle cx="12" cy="12" r="7.9"/><circle cx="12" cy="12" r="2.7"/><path d="M12 9.3V.7M13.9 10.1l6.08-6.08M14.7 12h8.6M13.9 13.9l6.08 6.08M12 14.7v8.6M10.1 13.9l-6.08 6.08M9.3 12H.7M10.1 10.1L4.02 4.02"/><circle cx="12" cy="12" r="1.4" fill="var(--kir)" stroke="none"/>`,
   };
   const sim = (ad, c = '') => `<svg class="s s-${ad} ${c}" viewBox="0 0 24 24" aria-hidden="true">${S[ad] || ''}</svg>`;
   document.body.insertAdjacentHTML('afterbegin', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="h-mercek"><circle cx="12" cy="12" r="5.6"/></clipPath></defs></svg>');
-  function kip(svg) {
-    if (!svg || AZ.matches) return;
-    svg.classList.remove('kip'); void svg.getBoundingClientRect(); svg.classList.add('kip');
-    clearTimeout(svg._t); svg._t = setTimeout(() => svg.classList.remove('kip'), 420);
+  // yaylar: SwiftUI response/damping -> CSS linear() (maketteki tek yay motoru); --yay yumuşak, --sicra sıçramalı
+  function yay(t, d) {
+    const w = 2 * Math.PI / t, wd = w * Math.sqrt(1 - d * d), T = Math.log(1000) / (d * w), n = 56, p = [];
+    for (let i = 0; i <= n; i++) { const x = T * i / n; p.push((1 - Math.exp(-d * w * x) * (Math.cos(wd * x) + (d * w / wd) * Math.sin(wd * x))).toFixed(4)); }
+    p[n] = '1'; return [`linear(${p.join(',')})`, T.toFixed(3) + 's'];
+  }
+  if (CSS.supports('transition-timing-function', 'linear(0, 1)')) {
+    const R = document.documentElement.style, [ye, ys] = yay(.42, .88), [se, ss] = yay(.5, .72);
+    R.setProperty('--yay', ye); R.setProperty('--yay-s', ys); R.setProperty('--sicra', se); R.setProperty('--sicra-s', ss);
   }
 
-  // ---- ray ----
+  // ---- ray: simge + ad; Ayarlar en altta, güncelleme onun üstünde ----
   const ray = $('.ray');
-  ray.innerHTML = `<div class="dumen" aria-hidden="true">${sim('dumen')}</div><div class="kapsul" role="list"><i class="ray-hap"></i></div>`;
-  const kapsul = $('.kapsul'), hap = $('.ray-hap');
-  // güncelleme düğmesi (rayın altı): Rust Helm.guncel({d: var|iniyor|hazir|hata, s, p}) ile yazar; null → gizli
+  ray.innerHTML = '<i class="ray-bos"></i>';
+  // güncelleme düğmesi: Rust Helm.guncel({d: var|iniyor|hazir|hata, s, p}) ile yazar; null -> gizli
   ray.insertAdjacentHTML('beforeend', '<button class="gun" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="g-iz" cx="12" cy="12" r="10.5"/><circle class="g-yay" cx="12" cy="12" r="10.5" pathLength="100"/><path class="g-ok" d="M12 16.5v-9M8 11l4-4 4 4"/><path class="g-tekrar" d="M16.6 9.2A5.2 5.2 0 1 0 17.2 13M17 6.4v3.2h-3.2"/></svg><span class="g-s"></span></button>');
   const gun = $('.gun');
   let GUN = null;
@@ -72,36 +77,22 @@
   }
   gun.onclick = () => { if (GUN?.d === 'hazir') guncelSor(); else if (GUN?.d === 'var' || GUN?.d === 'hata') api('helm')?.guncel_indir?.(); };
   for (const ad of SAYFALAR) {
-    if (ad === 'ayarlar') kapsul.insertAdjacentHTML('beforeend', '<i class="ray-ay"></i>');
     const b = document.createElement('button');
     b.className = 'rd'; b.dataset.s = ad; b.setAttribute('aria-label', AD[ad]);
-    b.innerHTML = sim(ad) + `<span class="re">${AD[ad]}</span>` + (ad === 'ayarlar' ? '' : '<span class="rz"></span>');
-    b.onpointerenter = () => { kip(b.querySelector('svg.s')); clearTimeout(b._t); b._t = setTimeout(() => b.classList.add('adli'), 300); };
-    b.onpointerleave = () => { clearTimeout(b._t); b.classList.remove('adli'); };
-    b.onclick = () => { clearTimeout(b._t); b.classList.remove('adli'); git(ad); };
-    kapsul.appendChild(b);
-  }
-  function hapGit(an) {
-    const b = $(`.rd[data-s="${etkin}"]`);
-    if (!b || !b.offsetHeight) return;
-    const y = b.offsetTop, y0 = hapY; hapY = y;
-    hap.classList.add('hazir');
-    hap.style.transform = `translateY(${y}px)`;
-    if (!an || AZ.matches || y0 === null || y === y0) return;
-    const d = y - y0, yon = Math.sign(d), s = 1 + Math.min(Math.abs(d) / 44, 4) * .16;
-    hap.animate([{ transform: `translateY(${y0}px)` }, { transform: `translateY(${y0 + d * .5}px) scaleY(${s}) scaleX(.9)`, offset: .42 },
-      { transform: `translateY(${y + yon * 3}px) scaleY(.92) scaleX(1.05)`, offset: .76 }, { transform: `translateY(${y}px)` }], { duration: 460, easing: 'cubic-bezier(.3,.7,.25,1)' });
+    b.innerHTML = sim(ad) + `<span class="re" aria-hidden="true">${AD[ad]}</span>` + (ad === 'ayarlar' ? '' : '<span class="rz"></span>');
+    b.onclick = () => git(ad);
+    if (ad === 'ayarlar') ray.appendChild(b); else ray.insertBefore(b, $('.ray-bos'));
   }
 
-  // ---- sayfa iskeletleri: başlık (serif ad + alt satır + eylemler + rozet) ve gövde ----
+  // ---- sayfa iskeletleri: başlık (ad + alt satır + telefon satırı + eylemler) ve gövde ----
   for (const ad of KABUK_ACAR) {
     const m = document.createElement('main');
     m.className = 'main sayfa'; m.dataset.sayfa = ad; m.hidden = true;
     m.innerHTML = `<header class="ust"><div class="sbas"><b>${AD[ad]}</b><small></small></div><div class="sarac"></div></header><div class="govde"></div>`;
     $('#sahne').appendChild(m);
   }
-  const ROZET = '<span class="rozet" data-d="yok"><svg class="rs" viewBox="0 0 16 16"><circle class="hl" cx="8" cy="8" r="6"/><path class="cz" d="M3.8 12.2l8.4-8.4"/><circle class="ny" cx="8" cy="8" r="3.4"/></svg><span class="rt"></span></span>';
-  $$('.sayfa>.ust').forEach(u => { if (!u.querySelector('.rozet')) u.insertAdjacentHTML('beforeend', ROZET); });
+  const ROZET = '<span class="rozet" data-d="yok"><i class="rn"></i><span class="rt"></span></span>';
+  $$('.sayfa>.ust').forEach(u => { if (!u.querySelector('.rozet')) (u.querySelector('.sbas') || u).insertAdjacentHTML('beforeend', ROZET); });
   function rozetCiz() { $$('.rozet').forEach(r => { r.dataset.d = TEL.d; r.dataset.pil = TEL.p || ''; r.querySelector('.rt').textContent = TEL.t; }); }
   rozetCiz();
 
@@ -134,48 +125,80 @@
     dinleyen.forEach(f => { try { f(); } catch (e) { console.error(e); } });
   }
 
-  // ---- yönlü geçiş: yeni sayfa raydaki yönden perdeyle gelir, eski geri çekilip söner ----
-  const an = (el, kf, o) => el.animate(kf, o);
-  function harfle(b) {
-    if (!b || b.querySelector('.hf') || b.children.length) return [];
-    const t = b.textContent; b.innerHTML = [...t].map(c => `<span class="hf">${c === ' ' ? '&nbsp;' : c.replace(/[&<>]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]))}</span>`).join('');
-    const hf = [...b.querySelectorAll('.hf')];
-    setTimeout(() => { if (b.querySelector('.hf')) b.textContent = t; }, 1400);  // sayfa başlığı sonradan yazarsa bozulmasın
-    return hf;
+  // ---- sayfa geçişi: eski sayfa hemen gizlenir, yeni sayfa yayla 8 px yukarı süzülür (yalnız sayfa değişince) ----
+  function gecis(eski, yeni) {
+    if (eski) eski.hidden = true;
+    yeni.classList.remove('gir');
+    if (!eski || AZ.matches) return;
+    void yeni.offsetWidth; yeni.classList.add('gir');
+    clearTimeout(yeni._gt); yeni._gt = setTimeout(() => yeni.classList.remove('gir'), 1200);
   }
-  function gecis(eski, yeni, yon) {
-    $$('.sayfa.gidiyor').forEach(s => { s.getAnimations().forEach(a => a.cancel()); s.classList.remove('gidiyor'); if (s !== yeni) s.hidden = true; });
-    if (!eski || AZ.matches) { if (eski) eski.hidden = true; return; }
-    eski.classList.add('gidiyor');
-    an(eski, [{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: `translateY(${-yon * 80}px) scale(.94)`, filter: 'blur(4px) brightness(.5)', offset: .62 },
-      { opacity: 0, transform: `translateY(${-yon * 90}px) scale(.93)`, filter: 'blur(4px) brightness(.5)' }], { duration: 560, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' })
-      .finished.then(() => { eski.classList.remove('gidiyor'); eski.getAnimations().forEach(a => a.cancel()); if (eski.dataset.sayfa !== etkin) eski.hidden = true; }).catch(() => {});
-    an(yeni, [{ clipPath: yon > 0 ? 'inset(100% 0 0 0 round 36px 36px 0 0)' : 'inset(0 0 100% 0 round 0 0 36px 36px)', transform: `translateY(${yon * 90}px)` },
-      { clipPath: 'inset(0 0 0 0 round 0px)', transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.22,1,.3,1)' });
-    const g = yeni.querySelector('.govde');
-    const parca = g ? [...(g.querySelectorAll('[data-g]').length ? g.querySelectorAll('[data-g]') : g.children)].filter(e => e.offsetParent).slice(0, 12) : [];
-    parca.forEach((e, i) => an(e, [{ opacity: 0, transform: `translateY(${yon * 34}px) scale(.98)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 110 + i * 38, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'backwards' }));
-    harfle(yeni.querySelector('.sbas b')).forEach((s, i) => an(s, [{ transform: `translateY(${yon > 0 ? 105 : -105}%) rotate(${yon * 6}deg)` }, { transform: 'none' }], { duration: 640, delay: 90 + i * 34, easing: 'cubic-bezier(.2,.95,.2,1)', fill: 'backwards' }));
+
+  // ---- canlı adacık: tek kapsül; ilgili sayfa açıkken görünmez, birden çok iş varsa 4 sn'de bir döner, içerik boşsa kapanır ----
+  const ADA = new Map();
+  document.querySelector('.app').insertAdjacentHTML('beforeend', `<div class="ada gone" role="group" aria-label="${t('kabuk.ada')}"><button class="lay ada-c" aria-expanded="false"></button><div class="lay ada-x"></div></div>`);
+  const adaEl = $('.ada'), adaC = $('.ada-c'), adaX = $('.ada-x');
+  let adaAcik = false, adaK = null, adaTur = 0, adaDon = 0, adaFl = 0, adaV = null;
+  const adaIk = i => !i ? '' : i[0] === '<' ? i : S[i] ? sim(i) : `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#${esc(i)}"/></svg>`;
+  const halka = p => { const r = 6.5, C = 2 * Math.PI * r; return `<svg class="halka" viewBox="0 0 18 18" aria-hidden="true"><circle class="ab" cx="9" cy="9" r="${r}"/><circle class="on" cx="9" cy="9" r="${r}" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - Math.min(1, Math.max(0, p)))).toFixed(2)}"/></svg>`; };
+  const adaAc = v => `<button class="ada-sat" data-a="git"><span class="ada-ik ${esc(v.ton || '')}">${adaIk(v.ikon)}</span><span class="t"><b>${esc(v.baslik || '')}</b><span class="s2">${esc(v.alt || '')}</span></span>${v.deger != null ? `<span class="buyuk">${esc(v.deger)}</span>` : ''}</button>`
+    + (v.p != null ? `<div class="ada-cz" style="--p:${+v.p || 0}"><i></i></div>${v.alt2 ? `<div class="ada-alt s2"><span>${esc(v.alt2)}</span><span>${esc(v.hiz || '')}</span></div>` : ''}` : '')
+    + (v.dugme ? `<button class="ada-d" data-a="dugme">${esc(v.dugme.ad)}</button>` : '');
+  function adaOlc() {
+    let w, h, r;
+    if (adaAcik) { w = 440; h = adaX.offsetHeight; r = 28; } else { w = Math.max(96, adaC.offsetWidth); h = 34; r = 17; }
+    Object.assign(adaEl.style, { width: w + 'px', height: h + 'px', borderRadius: r + 'px' });
+    adaEl.classList.toggle('acik', adaAcik); adaC.setAttribute('aria-expanded', adaAcik);
   }
+  function adaCiz() {
+    if (adaFl) return;
+    const L = [...ADA.entries()].filter(([, v]) => v.sayfa !== etkin);
+    const cur = L.length ? L[adaTur % L.length] : null;
+    if ((cur && cur[0]) !== adaK) { adaK = cur && cur[0]; adaAcik = false; }
+    adaV = cur && cur[1];
+    const c = adaV ? `<span class="it">${adaV.p != null ? halka(adaV.p) : adaIk(adaV.ikon)}</span>${adaV.deger != null ? `<span class="it num">${esc(adaV.deger)}</span>` : ''}` : '';
+    const x = adaV && adaV.baslik ? adaAc(adaV) : '';
+    if (adaC.innerHTML !== c) adaC.innerHTML = c;
+    if (adaX.innerHTML !== x) adaX.innerHTML = x;
+    if (!x) adaAcik = false;  // takılmama: açık içerik boşaldıysa kapan
+    adaC.setAttribute('aria-label', adaV ? [adaV.baslik, adaV.deger].filter(v => v != null).join(' ') : '');
+    adaEl.classList.toggle('gone', !adaV || !pencere);
+    adaOlc();
+    const don = L.length > 1 && pencere && !adaAcik;  // dönüş yalnız gerekince; tepside zamanlayıcı yok
+    if (don && !adaDon) adaDon = setInterval(() => { adaTur++; adaCiz(); }, 4000);
+    else if (!don && adaDon) { clearInterval(adaDon); adaDon = 0; }
+  }
+  function adaFlas(v, ms = 1800) {
+    if (!v) return;
+    clearTimeout(adaFl); adaX.innerHTML = adaAc(v); adaAcik = true;
+    adaEl.classList.toggle('gone', !pencere); adaOlc();
+    adaFl = setTimeout(() => { adaFl = 0; adaAcik = false; adaCiz(); }, Math.min(ms, 2000));
+  }
+  adaC.onclick = () => { if (!adaV) return; if (adaX.innerHTML.trim()) { adaAcik = !adaAcik; adaCiz(); if (adaAcik) adaX.querySelector('button')?.focus(); } else git(adaV.sayfa); };
+  adaX.onclick = e => {
+    const b = e.target.closest('[data-a]'); if (!b || !adaV || adaFl) return;
+    const v = adaV; adaAcik = false;
+    if (b.dataset.a === 'dugme') { try { v.dugme?.f?.(); } catch (er) { console.error(er); } adaCiz(); }
+    else if (v.sayfa) git(v.sayfa); else adaCiz();
+  };
+  adaEl.addEventListener('keydown', e => { if (e.key === 'Escape' && adaAcik) { adaAcik = false; adaCiz(); adaC.focus(); } });
+  document.addEventListener('pointerdown', e => { if (adaAcik && !adaFl && !adaEl.contains(e.target)) { adaAcik = false; adaCiz(); } });
   function git(ad, yaz = true) {
     if (!acik.includes(ad)) ad = 'goz';
     if (ad === etkin) return;
     const onceki = etkin, eski = onceki && kok(onceki), yeni = kok(ad);
-    const yon = onceki ? Math.sign(SAYFALAR.indexOf(ad) - SAYFALAR.indexOf(onceki)) || 1 : 1;
     etkin = ad;
     $('#app').dataset.sayfa = ad;
-    // seçili simge önce dolar (geçişte boş kalmaz), sonra hap kayar
     $$('.rd').forEach(b => { const s = b.dataset.s === ad; b.classList.toggle('on', s); b.querySelector('svg.s').classList.toggle('on', s); s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
-    if (onceki) { tur += 45 * yon; $('.dumen svg').style.transform = `rotate(${tur}deg)`; }
-    hapGit(!!onceki);
-    $$('.sayfa').forEach(s => { if (s !== yeni && s !== eski && !s.classList.contains('gidiyor')) s.hidden = true; });
+    $$('.sayfa').forEach(s => { if (s !== yeni && s !== eski) s.hidden = true; });
     yeni.hidden = false;
     const g = yeni.querySelector('.govde'); if (g) g.scrollTop = 0;
     kur(ad);
-    gecis(eski, yeni, yon);
+    gecis(eski, yeni);
     yeni.querySelectorAll('.seg').forEach(s => s._yer?.());
     tasarla(g);
     bildir();
+    adaCiz();
     if (yaz) api('helm')?.sayfa(ad);
   }
 
@@ -187,7 +210,7 @@
     const yer = (b, anli = true) => {
       if (!b || !b.offsetWidth) return;
       if (!anli) sh.style.transition = 'none';
-      sh.style.width = b.offsetWidth + 'px'; sh.style.transform = `translateX(${b.offsetLeft - 3}px)`;
+      sh.style.width = b.offsetWidth + 'px'; sh.style.transform = `translateX(${b.offsetLeft - 2}px)`;
       if (!anli) { void sh.offsetWidth; sh.style.transition = ''; }
     };
     el.addEventListener('click', e => {
@@ -249,8 +272,8 @@
     else if (e.key === ',' && acik.includes('ayarlar')) { e.preventDefault(); git('ayarlar'); }
   });
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', tema);
-  addEventListener('resize', () => { hapGit(false); $$('.sayfa:not([hidden]) .seg').forEach(s => s._yer?.()); });
-  document.fonts?.ready.then(() => { hapGit(false); $$('.seg').forEach(s => s._yer?.()); });
+  addEventListener('resize', () => { $$('.sayfa:not([hidden]) .seg').forEach(s => s._yer?.()); });
+  document.fonts?.ready.then(() => { $$('.seg').forEach(s => s._yer?.()); });
   tema();
   govdeIzle(kok('goz')?.querySelector('.govde'));
 
@@ -261,7 +284,6 @@
     if (s) { acik = SAYFALAR.filter(a => s.sayfalar.includes(a)); TEMA = s.tema || ''; ZORLA = s.tema_zorla || ''; document.title = s.ad; }
     const ds = $('#dilsec'); if (ds) { Helm.seg(ds); ds._sec(s?.dil_secim || 'sistem', false); }
     $$('.rd').forEach(b => { b.hidden = !acik.includes(b.dataset.s); });
-    $('.ray-ay').hidden = !acik.some(a => a !== 'goz' && a !== 'ayarlar');
     tema();
     acik.filter(a => a !== 'goz').forEach(yukle);
     git(s?.sayfa || 'goz', false);
@@ -273,7 +295,9 @@
     git,
     gorunur: ad => pencere && etkin === ad,
     degisti: f => dinleyen.push(f),       // her görünürlük değişiminde (sayfa, tepsi) çağrılır
-    pencere(b) { pencere = !!b; bildir(); dinlen(); },  // kabuk (Moorline.exe) çağırır
+    pencere(b) { pencere = !!b; bildir(); dinlen(); adaCiz(); },  // kabuk (Moorline.exe) çağırır
+    ada(k, v) { if (v) ADA.set(k, v); else ADA.delete(k); adaCiz(); },
+    adaFlas,
     api,
     kapanisSor,
     guncel,
