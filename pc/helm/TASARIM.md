@@ -39,7 +39,7 @@ Eski adlar (`--zemin`, `--yuzey*`, `--murekkep`, `--gumus`, `--cizgi`, `--kir`, 
 
 - `Helm.sayfa(ad, {baslat, gorunur})`, `Helm.git(ad)`, `Helm.api(ad)`. Bunlarda değişiklik yok.
 - Sayfa iskeleti: `.sayfa > .ust > .sbas > b` (başlık) + `small` (alt satır, nokta + metin) + `.rozet` (telefon satırı, kabuk ekler) ve `.sarac` (sağdaki eylemler), `.govde`.
-- Ray sırası: Göz, Aktarım, Kumanda, Ekran, Kamera, Ses … Ayarlar (en altta). Kısayollar Ctrl+1..6 ve Ctrl+,.
+- Ray sırası: Bugün, Göz, Aktarım, Pano, Kumanda, Ekran, Kamera, Ses … Ayarlar (en altta). Kısayollar Ctrl+1..8 ve Ctrl+,.
 - `Helm.rz(ad, n)`: ray rozeti (mavi sayı).
 - Canlı adacık:
   - `Helm.ada(kimlik, v)` ekler, `Helm.ada(kimlik, null)` kaldırır. `v` alanları:

@@ -1,0 +1,22 @@
+/* Bugün sayfası: 720 px tek sütun; şimdi çalan kartı (varsa) → Son işler → Telefon. Belirteç ve ortak sınıflar kabuk.css'te (helm/TASARIM.md). */
+.sayfa[data-sayfa="bugun"] .bg-sutun{max-width:720px;display:flex;flex-direction:column;gap:30px}
+.sayfa[data-sayfa="bugun"] .grup-bas{margin:0}
+.sayfa[data-sayfa="bugun"] .bg-liste .satir{min-height:56px;padding:10px;margin:0 -10px;width:calc(100% + 20px);border-radius:12px;--girinti:58px}
+.sayfa[data-sayfa="bugun"] .bg-liste .satir+.satir::before{right:10px}
+.sayfa[data-sayfa="bugun"] .ikon{width:36px;height:36px}
+.sayfa[data-sayfa="bugun"] .ikon .s{width:18px;height:18px}
+.sayfa[data-sayfa="bugun"] .metin>span{display:block}
+.sayfa[data-sayfa="bugun"] .bg-bos .ikon{background:none;box-shadow:inset 0 0 0 1px var(--ayrac)}
+.sayfa[data-sayfa="bugun"] .bg-pil{display:inline-flex;align-items:center;gap:6px}
+.sayfa[data-sayfa="bugun"] .bg-pil .ic{width:20px;height:20px}
+.sayfa[data-sayfa="bugun"] .bg-pil.dusuk{color:var(--kirmizi)}
+/* şimdi çalan: kart içinde tek satır; çalıyorsa üç çubuk */
+.sayfa[data-sayfa="bugun"] .bg-calan{padding:8px 14px}
+.sayfa[data-sayfa="bugun"] .bg-calan .satir{min-height:64px;border-radius:12px}
+.sayfa[data-sayfa="bugun"] .bg-calan .ikon{width:44px;height:44px;border-radius:11px;background:var(--vurgu-z);color:#fff}
+.sayfa[data-sayfa="bugun"] .bg-calan .m1{font:600 16px var(--f)}
+.sayfa[data-sayfa="bugun"] .bg-dalga{display:flex;align-items:flex-end;gap:3px;height:16px;color:var(--vurgu)}
+.sayfa[data-sayfa="bugun"] .bg-dalga i{width:3px;height:100%;border-radius:2px;background:currentColor;transform-origin:bottom;animation:bgDalga 1.1s var(--yay) infinite alternate}
+.sayfa[data-sayfa="bugun"] .bg-dalga i:nth-child(2){animation-delay:-.4s}
+.sayfa[data-sayfa="bugun"] .bg-dalga i:nth-child(3){animation-delay:-.8s}
+@keyframes bgDalga{from{transform:scaleY(.3)}}

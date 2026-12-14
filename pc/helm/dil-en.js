@@ -1,5 +1,17 @@
 /* English strings. Same keys as helm/dil-tr.js (pc/tests/dil_anahtar_dene.py checks). */
 (window.DIL ||= {}).en = {
+  'kabuk.bugun': "Today",
+  'kabuk.pano': "Clipboard",
+  'bugun.son': "Recent",
+  'bugun.bos': "Nothing yet",
+  'bugun.telefon': "Phone",
+  'bugun.gelen': "Received",
+  'bugun.giden': "Sent",
+  'pano.alt': "Last 20 copies · {n}",
+  'pano.ara': "Search clipboard",
+  'pano.kopyala': "Copy",
+  'pano.bos': "Clipboard is empty",
+  'pano.sonuc_yok': "No results",
   'ayar.arayuz': "Interface",
   'ayar.dil_sistem': "System",
 

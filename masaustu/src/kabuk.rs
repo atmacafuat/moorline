@@ -183,12 +183,12 @@ pub struct Kabuk {
 
 pub static K: Mutex<Kabuk> = Mutex::new(Kabuk { sayfalar: Vec::new(), sayfa: String::new() });
 
-/// Yerel sayfalar hazır; kayıtlı sayfa geçerliyse o, değilse goz (helm.main ile aynı).
+/// Yerel sayfalar hazır; kayıtlı sayfa geçerliyse o, değilse ilk sayfa (Bugün).
 pub fn hazir(arka: &[String]) {
     let mut k = K.lock().unwrap();
     k.sayfalar = arka.iter().cloned().chain(["ayarlar".to_string()]).collect();
     let kayitli = ayar_oku().get("sayfa").and_then(Value::as_str).unwrap_or("").to_string();
-    k.sayfa = if k.sayfalar.contains(&kayitli) { kayitli } else { "goz".into() };
+    k.sayfa = if k.sayfalar.contains(&kayitli) { kayitli } else { k.sayfalar[0].clone() };
 }
 
 pub fn sayfalar() -> Value {

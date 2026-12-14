@@ -16,7 +16,7 @@ PC = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else PC / "tests" / "kabuk_ekran" / DIL
 PORT = 8833
 SONUC = []
-SAYFALAR = ["goz", "kumanda", "ekran", "kamera", "wake", "ses", "ayarlar"]
+SAYFALAR = ["bugun", "goz", "wake", "pano", "kumanda", "ekran", "kamera", "ses", "ayarlar"]
 
 
 def kopru(ad, metod, args):
@@ -66,7 +66,7 @@ with sync_playwright() as pw:
         p.wait_for_timeout(700)
 
         sira = p.evaluate("[...document.querySelectorAll('.ray .rd')].map(b=>b.dataset.s)")
-        bak(f"ray sırası ({t})", sira == ["goz", "wake", "kumanda", "ekran", "kamera", "ses", "ayarlar"], str(sira))
+        bak(f"ray sırası ({t})", sira == SAYFALAR, str(sira))
         adlar = p.evaluate("[...document.querySelectorAll('.ray .rd .re')].map(e=>e.offsetHeight>0 && e.textContent.trim())")
         bak(f"ray adları görünür ({t})", all(adlar), str(adlar))
         bak(f"Ayarlar rayın dibinde ({t})", p.evaluate("(()=>{const b=document.querySelector('.rd[data-s=ayarlar]');return b.getBoundingClientRect().bottom>innerHeight-40})()"))

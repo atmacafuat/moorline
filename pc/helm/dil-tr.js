@@ -1,5 +1,17 @@
 /* Türkçe metinler (varsayılan; eksik anahtar buraya düşer). Anahtar: sayfa.kisa_ad. Kullanım: helm/dil.js başı. */
 (window.DIL ||= {}).tr = {
+  'kabuk.bugun': "Bugün",
+  'kabuk.pano': "Pano",
+  'bugun.son': "Son işler",
+  'bugun.bos': "Henüz iş yok",
+  'bugun.telefon': "Telefon",
+  'bugun.gelen': "Gelen",
+  'bugun.giden': "Giden",
+  'pano.alt': "Son 20 kopya · {n}",
+  'pano.ara': "Panoda ara",
+  'pano.kopyala': "Kopyala",
+  'pano.bos': "Pano boş",
+  'pano.sonuc_yok': "Sonuç yok",
   'ayar.arayuz': "Arayüz",
   'ayar.dil_sistem': "Sistem",
 

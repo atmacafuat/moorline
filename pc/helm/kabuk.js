@@ -14,9 +14,9 @@
   console.error = (...a) => { H.push(a.map(String).join(' ').slice(0, 300)); ce(...a); };
   addEventListener('error', e => H.push(`${e.message} @${(e.filename || '').split('/').pop()}:${e.lineno}`));
   addEventListener('unhandledrejection', e => { if (e.reason?.name === 'AbortError') e.preventDefault(); else H.push('söz: ' + String(e.reason).slice(0, 300)); });
-  const SAYFALAR = ['goz', 'wake', 'kumanda', 'ekran', 'kamera', 'ses', 'ayarlar'];  // ray sırası (tasarım v3)
-  const AD = { goz: t('kabuk.goz'), kumanda: t('kabuk.pc'), ekran: t('kabuk.ekran'), kamera: t('kabuk.kamera'), wake: t('kabuk.wake'), ses: t('kabuk.ses'), ayarlar: t('kabuk.ayarlar') };
-  const KABUK_ACAR = ['kumanda', 'ekran', 'kamera', 'wake', 'ses'];  // iskeletini kabuğun kurduğu sayfalar (Göz, Ayarlar arayuz.html'de)
+  const SAYFALAR = ['bugun', 'goz', 'wake', 'pano', 'kumanda', 'ekran', 'kamera', 'ses', 'ayarlar'];  // ray sırası (tasarım v3)
+  const AD = { bugun: t('kabuk.bugun'), pano: t('kabuk.pano'), goz: t('kabuk.goz'), kumanda: t('kabuk.pc'), ekran: t('kabuk.ekran'), kamera: t('kabuk.kamera'), wake: t('kabuk.wake'), ses: t('kabuk.ses'), ayarlar: t('kabuk.ayarlar') };
+  const KABUK_ACAR = ['bugun', 'pano', 'kumanda', 'ekran', 'kamera', 'wake', 'ses'];  // iskeletini kabuğun kurduğu sayfalar (Göz, Ayarlar arayuz.html'de)
   const V = new URLSearchParams(location.search).get('v') || '';
   const AZ = matchMedia('(prefers-reduced-motion: reduce)');
   const tanim = {}, kurulu = new Set(), gorunen = {}, dinleyen = [];
@@ -29,6 +29,8 @@
 
   // ---- simgeler (taslak "geometrik + denizci" seti; .oz seçilince kırmızı, .ozd kırmızı öz) ----
   const S = {
+    bugun: `<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/><circle class="ozd" cx="12" cy="12" r="1.4"/>`,
+    pano: `<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h4"/>`,
     goz: `<path d="M2.2 12C5.6 5.4 18.4 5.4 21.8 12C18.4 18.6 5.6 18.6 2.2 12Z"/><g class="g-bebek"><circle class="oz" cx="12" cy="12" r="3.9"/><rect x="11.1" y="10.2" width="1.8" height="3.6" rx=".9" fill="currentColor" stroke="none"/><circle class="ozd" cx="12" cy="12" r="1.9" stroke="none"/></g>`,
     kumanda: `<path class="p-d1 oz" d="M9.6 3.6a3.4 3.4 0 0 1 4.8 0"/><path class="p-d2 oz" d="M7.6 1.8a6.2 6.2 0 0 1 8.8 0"/><rect x="7.5" y="6.4" width="9" height="15.6" rx="3"/><circle cx="12" cy="11" r="2.5"/><path d="M10.4 17.4h.01M13.6 17.4h.01" stroke-width="2.1"/><circle class="oz tam" cx="12" cy="11" r=".9" stroke="none"/><circle class="ozd" cx="12" cy="11" r="1.1"/>`,
     ekran: `<rect x="2.5" y="5" width="12.5" height="10" rx="2"/><path d="M8.75 15v3.2M6.3 18.4h4.9"/><rect class="e-tel" x="17" y="7.5" width="4.5" height="9.5" rx="1.5"/><rect class="e-pen oz" x="4.8" y="7.4" width="4.6" height="3.8" rx=".9"/><rect class="ozd" x="4.8" y="7.4" width="4.6" height="3.8" rx=".9"/>`,
@@ -184,7 +186,7 @@
   adaEl.addEventListener('keydown', e => { if (e.key === 'Escape' && adaAcik) { adaAcik = false; adaCiz(); adaC.focus(); } });
   document.addEventListener('pointerdown', e => { if (adaAcik && !adaFl && !adaEl.contains(e.target)) { adaAcik = false; adaCiz(); } });
   function git(ad, yaz = true) {
-    if (!acik.includes(ad)) ad = 'goz';
+    if (!acik.includes(ad)) ad = acik[0];
     if (ad === etkin) return;
     const onceki = etkin, eski = onceki && kok(onceki), yeni = kok(ad);
     etkin = ad;
@@ -265,7 +267,7 @@
     if (d !== window.dil) { const u = new URL(location.href); u.searchParams.set('dil', d); location.replace(u); }
   });
   document.addEventListener('click', e => { const b = e.target.closest('#temasec [data-t]'); if (!b) return; TEMA = b.dataset.t; api('helm')?.tema(TEMA); tema(); });
-  document.addEventListener('keydown', e => {  // Ctrl+1..6 sayfa, Ctrl+, Ayarlar
+  document.addEventListener('keydown', e => {  // Ctrl+1..8 sayfa, Ctrl+, Ayarlar
     if (!e.ctrlKey || e.altKey || e.shiftKey) return;
     const n = +e.key, liste = SAYFALAR.filter(a => acik.includes(a));
     if (n >= 1 && n <= liste.length) { e.preventDefault(); git(liste[n - 1]); }
@@ -286,7 +288,7 @@
     $$('.rd').forEach(b => { b.hidden = !acik.includes(b.dataset.s); });
     tema();
     acik.filter(a => a !== 'goz').forEach(yukle);
-    git(s?.sayfa || 'goz', false);
+    git(s?.sayfa || acik[0], false);
     try { guncel(await api('helm')?.guncel?.()); } catch { /* eski arka uç: düğme yok */ }
   });
 

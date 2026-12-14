@@ -56,7 +56,7 @@ pub fn harita() -> Value {
                 .collect::<Map<_, _>>()
         );
     }
-    for k in ["mesgul", "mesgul_ayrinti", "bagimliliklar", "surum", "bildirim", "guncel", "guncel_indir", "guncel_kur", "smb_adres", "smb_ayar", "kilit_ayar", "telefon_caldir"] {
+    for k in ["mesgul", "mesgul_ayrinti", "bagimliliklar", "surum", "bildirim", "guncel", "guncel_indir", "guncel_kur", "smb_adres", "smb_ayar", "kilit_ayar", "telefon_caldir", "pano_gecmis", "pano_kopyala"] {
         h["helm"][k] = json!(0);
     }
     h

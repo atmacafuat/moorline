@@ -1,0 +1,18 @@
+/* Pano sayfası: 720 px sütun; arama → çerçevesiz satırlar (tür simgesi, metin, kaynak · zaman, kopyala düğmesi). Ortak sınıflar kabuk.css'te. */
+.sayfa[data-sayfa="pano"] .pn-sutun{max-width:720px;min-height:100%;display:flex;flex-direction:column}
+.sayfa[data-sayfa="pano"] .pn-ara{position:relative;display:block;margin-bottom:10px}
+.sayfa[data-sayfa="pano"] .pn-ara>.ic{position:absolute;left:12px;top:9px;color:var(--etiket2);pointer-events:none}
+.sayfa[data-sayfa="pano"] .pn-ara input{width:100%;height:36px;padding:0 12px 0 38px;border-radius:10px;outline:0}
+.sayfa[data-sayfa="pano"] .pn-liste{flex:1;display:flex;flex-direction:column}
+.sayfa[data-sayfa="pano"] .pn-liste>.bos{flex:1;padding-bottom:56px}
+.sayfa[data-sayfa="pano"] .pn-liste>.bos svg.ciz{stroke-width:1.2}
+.sayfa[data-sayfa="pano"] .satir{min-height:60px;padding:10px;margin:0 -10px;width:calc(100% + 20px);border-radius:12px;cursor:pointer;--girinti:58px}
+.sayfa[data-sayfa="pano"] .satir:hover{background:var(--dolgu2)}
+.sayfa[data-sayfa="pano"] .satir+.satir::before{right:10px}
+.sayfa[data-sayfa="pano"] .satir.pn-yok{cursor:default}
+.sayfa[data-sayfa="pano"] .satir.pn-yok:hover{background:none}
+.sayfa[data-sayfa="pano"] .ikon{width:36px;height:36px}
+.sayfa[data-sayfa="pano"] .metin>span{display:block}
+.sayfa[data-sayfa="pano"] .yd{width:40px;height:40px;border-radius:20px;background:none;color:var(--etiket2);transition:transform .3s var(--yay),background-color .2s,color .2s}
+.sayfa[data-sayfa="pano"] .yd:hover{background:var(--dolgu)}
+.sayfa[data-sayfa="pano"] .yd.tamam{color:var(--yesil)}

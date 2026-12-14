@@ -343,6 +343,9 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
         "helm.bagimliliklar" => Ok(kabuk::ayarlar()["bagimlilik"].clone()),
         "helm.surum" => Ok(json!(kabuk::surum())),
         "helm.guncel" => Ok(guncel_durum()),
+        // Pano sayfası: PC'nin son 20 metin kopyası (yalnız bellek) ve geri kopyalama; yerel köprü, ağ ucu yok
+        "helm.pano_gecmis" => Ok(pano_gecmis::liste()),
+        "helm.pano_kopyala" => Ok(json!(goz_pano(Some(&s(0))) == "ok")),
         #[cfg(feature = "guncelleme")]
         "helm.guncel_indir" => Ok(json!(guncel_indir(app))),
         #[cfg(feature = "guncelleme")]
@@ -998,7 +1001,7 @@ fn main() {
             goz_ag_ac();
             wake::baslat(&app);
             sayfalar::baslat();
-            kabuk::hazir(&["goz", "kumanda", "ekran", "kamera", "wake", "ses"].map(String::from));
+            kabuk::hazir(&["bugun", "goz", "wake", "pano", "kumanda", "ekran", "kamera", "ses"].map(String::from));
             tepsi(&app);
             #[cfg(feature = "guncelleme")]
             guncelleme_denetle(&app);
