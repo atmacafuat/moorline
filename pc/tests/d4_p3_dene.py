@@ -19,7 +19,7 @@ def fixture(x):
 
 
 with Exe(fixture=fixture) as x:
-    assert x.call('helm.sayfalar')['sayfalar'] == ['goz', 'kumanda', 'ekran', 'kamera', 'wake', 'ses', 'ayarlar']
+    assert x.call('helm.sayfalar')['sayfalar'] == ['bugun', 'goz', 'wake', 'pano', 'kumanda', 'ekran', 'kamera', 'ses', 'ayarlar']
     assert x.call('ekran.durum')['ayar']['mbps'] == 37
     for _ in range(2):
         e, k = x.call('ekran.ac'), x.call('kamera.ac')
