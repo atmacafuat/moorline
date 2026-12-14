@@ -14,7 +14,7 @@
   const satir = (git, ikon, m1, m2, sag) => `<button class="satir" data-git="${git}"><span class="ikon">${ikon}</span><span class="metin"><span class="m1">${esc(m1)}</span><span class="m2">${esc(m2)}</span></span><span class="deger num">${sag}</span></button>`;
 
   function ciz(w, c, s) {
-    const m = s?.s?.medya || {}, cal = m.destek && m.baslik;
+    const m = s?.s?.medya || {}, cal = s?.surec && s.ayar?.yol === 'bt' && s.s?.bt?.asama === 'bagli' && m.destek && m.baslik;  // ses.js ile aynı koşul: eski şarkı kalmaz
     const isler = [
       ...(w?.gelen || []).map(o => ({ z: o.zaman, h: satir('wake', ik(turIk(o.ad)), o.ad, `${boyut(o.boy)} · ${t('bugun.gelen')}`, once(o.zaman)) })),
       ...(w?.giden || []).filter(o => o.durum === 'gitti').map(o => ({ z: o.zaman, h: satir('wake', ik('up'), o.ad, `${boyut(o.boy)} · ${t('bugun.giden')}`, once(o.zaman)) })),

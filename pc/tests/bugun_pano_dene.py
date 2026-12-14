@@ -33,7 +33,7 @@ PANO = [{"id": 5, "metin": "Kancayı soru olarak yaz", "zaman": SIMDI - 35 * 60}
         {"id": 3, "metin": "192.168.1.23", "zaman": SIMDI - 2 * 3600},
         {"id": 2, "metin": "ffmpeg -i in.mov -crf 20 out.mp4\nikinci satır", "zaman": SIMDI - 26 * 3600},
         {"id": 1, "metin": "Perşembe 14:00 toplantı", "zaman": SIMDI - 50 * 3600}]
-S = {"medya": None, "pano": PANO, "sayfa": ""}
+S = {"medya": None, "bt": False, "pano": PANO, "sayfa": ""}
 CAGRI, KOPYA = [], []
 
 
@@ -57,7 +57,8 @@ def kopru(ad, metod, args):
     if ad == "goz" and metod == "hatalar":
         return []
     if ad == "ses" and metod == "durum":
-        return {"surec": bool(S["medya"]), "ayar": {"yol": "bt" if S["medya"] else "kapali"}, "s": {"medya": S["medya"]} if S["medya"] else {}}
+        bt = S["bt"] and S["medya"]
+        return {"surec": True, "ayar": {"yol": "bt" if bt else "kapali"}, "s": {"medya": S["medya"], "bt": {"asama": "bagli" if bt else "yok"}} if S["medya"] else {}}
     return None
 
 
@@ -96,7 +97,7 @@ with sync_playwright() as pw:
     tar = pw.chromium.launch(headless=True)
     for tema in ("dark", "light"):
         t = "koyu" if tema == "dark" else "acik"
-        S.update(medya=None, pano=PANO)
+        S.update(medya=None, bt=False, pano=PANO)
         ctx = tar.new_context(viewport={"width": 1200, "height": 760}, device_scale_factor=1, color_scheme=tema)
         ctx.expose_function("__kopru", kopru)
         ctx.add_init_script(KOPRU_JS)
@@ -115,6 +116,9 @@ with sync_playwright() as pw:
         bak(f"telefon: ad + pil ({t})", p.evaluate(f"(()=>{{const c={B}.querySelector('[data-cihaz]');return !!c&&c.textContent.includes(\"Ada'nın iPhone'u\")&&c.textContent.includes('64')}})()"))
         bak(f"medya yokken şimdi çalan yok ({t})", p.evaluate(f"!{B}.querySelector('.bg-calan')"))
         S["medya"] = MEDYA
+        p.wait_for_timeout(4500)
+        bak(f"medya var ama BT bağlı değil: şimdi çalan yok ({t})", p.evaluate(f"!{B}.querySelector('.bg-calan')"))
+        S["bt"] = True
         bak(f"Ses medya bilgisi gelince şimdi çalan ({t})", bekle(p, f"{B}.querySelector('.bg-calan')?.textContent.includes('Midnight City')", 7000))
         p.wait_for_timeout(400)
         p.screenshot(path=str(OUT / f"bugun-{t}.png"))
