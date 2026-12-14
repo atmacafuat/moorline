@@ -129,8 +129,19 @@
     return pk.a;
   }
 
+  // canlı adacık: bağlıyken (başka sayfadayken) simge + "Canlı"; açınca şimdi çalan ya da bağlantı satırı, tek düğme Durdur
+  function adaYaz(x) {
+    if (!x?.ayar) return;
+    const [dd, mt] = cip(x), m = x.s?.medya || {};
+    if (x.ayar.yol === 'kapali' || dd !== 'bagli') return Helm.ada(AD, null);
+    const cal = m.destek && m.baslik;
+    Helm.ada(AD, { sayfa: AD, ikon: 'ses', deger: t('ses.canli'), baslik: cal ? m.baslik : t('kabuk.ses'), alt: cal ? m.sanatci || mt : mt,
+      dugme: { ad: t('ekran.durdur'), f: async () => { const r = await api()?.yol('kapali'); d = r || d; if (r && kok) ciz(r); else adaYaz(r); } } });
+  }
+
   function ciz(x) {
     d = x;
+    adaYaz(x);
     const a = x.ayar, s = x.s || {}, cn = $('.cn'), y = s.yayin || {}, b = s.bt || {};
     cn.dataset.yol = a.yol;
     if (a.yol !== 'kapali') sakla('conch-son', a.yol);
@@ -266,6 +277,14 @@
     try { ciz(await api().durum()); } catch (e) { console.error(e); }
     sonraki();
   }
+
+  // adacık için arka plan yoklaması: sayfa görünmezken 4 sn'de bir; yalnız ilk yanıt gelene dek ve yol açıkken (oto bağlanma sayfa açılmadan da çalabilir)
+  let arka = false;
+  setInterval(async () => {
+    if (gor || arka || document.hidden || !api() || d?.ayar?.yol === 'kapali') return;
+    arka = true;
+    try { const x = await api().durum(); if (x && !gor) { d = x; adaYaz(x); } } catch (e) { console.error(e); } finally { arka = false; }
+  }, 4000);
 
   Helm.sayfa(AD, {
     baslat: kur,

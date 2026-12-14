@@ -133,9 +133,18 @@
   // ---------- çizim ----------
   const LENS = c => c.position === 'front' ? t('kamera.on') : /UltraWide/.test(c.device_type) ? '0.5×' : /Telephoto/.test(c.device_type) ? 'Tele' : '1×';
   const SIRA = c => c.position === 'front' ? 9 : /UltraWide/.test(c.device_type) ? 0 : /Telephoto/.test(c.device_type) ? 2 : 1;
+  // canlı adacık: Odak açıkken (başka sayfadayken) simge + Canlı/Bekliyor; açınca tek düğme Durdur. Kapanınca kalkar.
+  function adaYaz(d) {
+    if (!d?.asama) return;
+    if (d.asama !== 'acik') return Helm.ada('kamera', null);
+    Helm.ada('kamera', { sayfa: 'kamera', ikon: 'kamera', deger: t(d.bagli ? 'kamera.canli' : 'kamera.bekliyor'), baslik: t('kabuk.kamera'),
+      alt: d.ayar?.mode === 'wifi' ? `Wi-Fi · ${d.ayar?.ip || '—'}` : 'USB',
+      dugme: { ad: t('kamera.durdur'), f: async () => { const r = await api()?.kapat(); if (r) { if (K) ciz(r); else { D = r; adaYaz(r); } } } } });
+  }
   function ciz(d) {
     if (!d) return;
     D = d;
+    adaYaz(d);
     const $ = s => K.querySelector(s), kam = $('.kam'), s = d.state || {};
     const a = d.eksik && d.asama !== 'acik' ? 'eksik' : d.asama === 'acik' ? (d.bagli ? 'canli' : 'bekliyor') : d.asama;
     kam.dataset.a = a;
@@ -439,6 +448,14 @@
     i.onkeydown = e => { if (e.key === 'Enter') bit(true); if (e.key === 'Escape') bit(false); };
     i.onblur = () => bit(true);
   }
+
+  // adacık için arka plan yoklaması: sayfa görünmezken 4 sn'de bir, yalnız ilk yanıt gelene dek ve Odak açıkken
+  let arka = false;
+  setInterval(async () => {
+    if (acik || arka || document.hidden || !api() || (D.asama && D.asama !== 'acik')) return;
+    arka = true;
+    try { const x = await api().durum(); if (x && !acik) { D = x; adaYaz(x); } } catch (e) { console.error(e); } finally { arka = false; }
+  }, 4000);
 
   Helm.sayfa('kamera', {
     baslat,

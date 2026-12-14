@@ -124,6 +124,7 @@ body{background:var(--pencere);color:var(--etiket);font:14px/1.4 var(--f);font-v
 :root:not([data-tema="acik"]) .ada{box-shadow:0 0 0 .5px rgba(255,255,255,.22),0 6px 18px rgba(0,0,0,.4)}
 .ada.gone{opacity:0;transform:translateX(-50%) translateY(-8px) scale(.9);pointer-events:none;visibility:hidden;transition:opacity .3s,transform .4s var(--yay),visibility 0s .4s}
 .ada.acik{box-shadow:0 18px 50px rgba(0,0,0,.32)}
+:root:not([data-tema="acik"]) .ada.acik{box-shadow:0 0 0 .5px rgba(255,255,255,.22),0 18px 50px rgba(0,0,0,.5)}  /* koyu: siyah başlıkta kaybolmasın diye ince açık çizgi açıkken de kalır */
 .ada>.lay{position:absolute;top:0;left:50%;transform:translateX(-50%);transition:opacity .22s,filter .3s,transform var(--sicra-s) var(--sicra)}
 .ada-c{height:34px;padding:0 14px;border:0;background:none;color:inherit;display:flex;align-items:center;gap:10px;white-space:nowrap;font:500 12.5px var(--f);border-radius:17px}
 .ada-c:focus-visible{outline:2px solid #fff;outline-offset:-3px}

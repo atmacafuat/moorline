@@ -589,6 +589,7 @@
   'ses.bosalma': "boşalma",
   'ses.exe_yok': "ses.exe yok",
   'ses.kapali': "Kapalı",
+  'ses.canli': "Canlı",
   'ses.bagli': "Bağlı",
   'ses.hata': "Hata",
   'ses.bekliyor': "Bekliyor",

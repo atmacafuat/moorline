@@ -129,8 +129,17 @@
   }
   const an = (el, kf, o) => { if (!AZ.matches && el) el.animate(kf, o); };
 
+  // canlı adacık: Flux süreci açıkken (başka sayfadayken) simge + aşama; açınca tek düğme Durdur. Süreç kapanınca kalkar.
+  function adaYaz(x) {
+    if (!x) return;
+    if (!kosuyor(x)) return Helm.ada(AD, null);
+    const as = ASAMA[x.asama] || x.asama, alt = x.asama === 'canli' && x.cozunurluk ? x.cozunurluk.replace('x', '×') + (x.fps ? ` · ${Math.round(x.fps)} fps` : '') : as;
+    Helm.ada(AD, { sayfa: AD, ikon: 'ekran', deger: as, baslik: t('kabuk.ekran'), alt,
+      dugme: { ad: t('ekran.durdur'), f: async () => { const r = await api()?.durdur(); if (r && typeof r === 'object') { if (kok) ciz(r); else { d = r; adaYaz(r); } } } } });
+  }
   function ciz(yeni) {
     d = yeni;
+    adaYaz(yeni);
     const a = { ...d.ayar, ...bekle }, ek = $('.ek'), as = d.asama, canli = as === 'canli', acik = kosuyor(d);
     ek.dataset.asama = as; ek.dataset.mode = a.mode; ek.dataset.surec = acik ? 1 : 0;
     // turuncu blok yalnız dikkat isteyen durumda (bekliyor / hata / zaten / araç eksik)
@@ -280,6 +289,14 @@
     });
     [ip, kod].forEach(x => x.addEventListener('keydown', e => { if (e.key === 'Enter') x.blur(); }));
   }
+
+  // adacık için arka plan yoklaması: sayfa görünmezken 4 sn'de bir, yalnız ilk yanıt gelene dek ve Flux açıkken
+  let arka = false;
+  setInterval(async () => {
+    if (gor || arka || document.hidden || !api() || (d && !kosuyor(d))) return;
+    arka = true;
+    try { const x = await api().durum(); if (x && !gor) { d = x; adaYaz(x); } } catch (e) { console.error(e); } finally { arka = false; }
+  }, 4000);
 
   Helm.sayfa(AD, {
     baslat: kur,

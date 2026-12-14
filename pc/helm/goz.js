@@ -280,8 +280,17 @@ function haftaCiz(){const {v,g}=haftaSay(), m=Math.max(1,...v);
 
 /* ---------- durum ---------- */
 function durumBos(){return !durum.acik||!!durum.api}
+// canlı adacık: inceleme sürerken (başka sayfadayken) halka + n/toplam (parti) ya da iş sayısı; açınca adım + sıra. Bitince kalkar.
+function gozAda(d){
+  const l=d?.islenenler||[], b=d?.bekleyenler||[];
+  if(!d?.acik||!l.length){Helm.ada('goz',null);return}
+  const p=d.parti, ps=p&&!p.bitti?partiSay(p):null, pt=p?Math.max(p.toplam||0,(p.ogeler||[]).length):0, sayac=ps&&pt>1, bit=sayac?ps.hazir+ps.tekrar+ps.hata+ps.iptal:0;
+  Helm.ada('goz',{sayfa:'goz',ikon:'goz',deger:sayac?`${bit}/${pt}`:String(l.length+b.length),...(sayac?{p:bit/pt}:{}),
+    baslik:d.duraklatildi?t('goz.duraklatildi'):DURUM_AD[ADIM_DURUM[l[0].adim]]||t('goz.inceliyor'),alt:b.length?t('goz.n_sirada',{n:b.length}):''});
+}
 function durumCiz(d){
   durum=d;
+  gozAda(d);
   if(d.kurulum&&!KUR_SORDU)kurulumAc();
   if(ilk){ilk=false;sekme(SEKME_ES[d.ayar?.sekme]||'bugun',false,false);if(d.kaldigi_yer)tost(t(d.kaldigi_yer===1?'goz.kaldigi_yer_1':'goz.kaldigi_yer',{n:d.kaldigi_yer}),{tur:'canli'})}
   const l=d.islenenler||[], b=d.bekleyenler||[], isliyor=!!l.length;
@@ -653,6 +662,13 @@ async function dongu(){
   if(goruluyor())DZ=setTimeout(dongu,1000);
 }
 Helm.sayfa('goz',{});
+// adacık için arka plan yoklaması: sayfa görünmezken 4 sn'de bir, Göz açıkken (iş telefondan her an gelebilir); yalnız adacığı besler
+let ARKA=false;
+setInterval(async()=>{
+  if(goruluyor()||ARKA||DSUR||document.hidden||!window.pywebview?.api?.goz||durum.acik===false)return;
+  ARKA=true;
+  try{const d=await api().durum();if(d&&!goruluyor()){durum=d;gozAda(d)}}catch(e){console.error(e)}finally{ARKA=false}
+},4000);
 Helm.degisti(dongu);
 window.addEventListener('pywebviewready',()=>isSay());
 document.addEventListener('scroll',e=>{const el=e.target.nodeType===1?e.target:null;if(!el)return;

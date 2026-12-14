@@ -589,6 +589,7 @@
   'ses.bosalma': "underruns",
   'ses.exe_yok': "ses.exe missing",
   'ses.kapali': "Off",
+  'ses.canli': "Live",
   'ses.bagli': "Connected",
   'ses.hata': "Error",
   'ses.bekliyor': "Waiting",
