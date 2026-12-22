@@ -24,7 +24,7 @@
     const ad = (e.kimlik || 'iPhone').split(', ')[0];
     const tel = !e.var
       ? `<div class="satir"><span class="ikon">${ik('phone')}</span><span class="metin"><span class="m1">${t('cihaz.bagli_degil')}</span></span><button class="btn" data-esles>${t('cihaz.eslestir')}</button></div>`
-      : `<button class="satir" data-cihaz><span class="ikon">${ik('phone')}</span><span class="metin"><span class="m1">${esc(ad)}</span><span class="m2">${e.zaman ? once(e.zaman) : ''}</span></span>${p ? `<span class="deger num bg-pil${p.seviye <= 20 && !p.sarj ? ' dusuk' : ''}">${ik('pil')}%${p.seviye}</span>` : ''}</button>`;
+      : `<button class="satir" data-cihaz><span class="ikon">${ik('phone')}</span><span class="metin"><span class="m1">${esc(ad)}</span><span class="m2">${e.zaman ? once(e.zaman) : ''}</span></span>${p ? `<span class="deger num bg-pil${p.seviye <= 20 && !p.sarj ? ' dusuk' : ''}">${ik('pil')}${window.dil === 'en' ? p.seviye + '%' : '%' + p.seviye}</span>` : ''}</button>`;
     const h = (cal ? `<section class="kutu bg-calan"><button class="satir" data-git="ses"><span class="ikon">${Helm.sim('ses')}</span><span class="metin"><span class="m1">${esc(m.baslik)}</span><span class="m2">${esc(m.sanatci || '')}</span></span>${m.caliyor ? `<span class="bg-dalga" aria-hidden="true"><i></i><i></i><i></i></span>` : ''}</button></section>` : '')
       + `<section><h2 class="grup-bas">${t('bugun.son')}</h2><div class="bg-liste">${isler.length ? isler.map(x => x.h).join('') : `<div class="satir bg-bos"><span class="ikon">${ik('queue')}</span><span class="metin m2">${t('bugun.bos')}</span></div>`}</div></section>`
       + `<section><h2 class="grup-bas">${t('bugun.telefon')}</h2><div class="bg-liste">${tel}</div></section>`;

@@ -3,7 +3,7 @@
    Sağda Kalite (çözünürlük + bit hızı) ve Yerleşim (1 = PC, 2 = iPhone; telefon sürüklenir/tıklanır = konum, Döndür/R = yön).
    Görünmezken hiçbir çağrı yok; görünürken Flux açıksa saniyede 1 yoklama. */
 (() => {
-  const AD = 'ekran';
+  const AD = 'ekran', MBSN = window.dil === 'en' ? 'Mb/s' : 'Mb/sn';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MON = { x: 100, y: 76, w: 200, h: 112 }, BOSLUK = 14, TW = 58, TH = 27;  // SVG birimleri (monitör 16:9, telefon boyu ≈ monitörün yarısı)
   const ASAMA = { kapali: t('ekran.kapali'), basliyor: t('ekran.basliyor'), bekliyor: t('ekran.bekleniyor'), canli: t('ekran.canli'), hata: t('ekran.hata'), eksik: t('ekran.eksik'), zaten: t('ekran.zaten') };
@@ -85,7 +85,7 @@
             <li>${I.usb}<span>${t('ekran.baglanti')}</span><div class="seg kucuk segm" data-a="mode"><button data-v="usb">USB</button><button data-v="wifi">Wi-Fi</button></div></li>
             <li class="wifi">${I.wifi}<input class="alan ip" placeholder="${t('ekran.otomatik')}" spellcheck="false" aria-label="${t('ekran.telefon_ip')}"><input class="alan kod" inputmode="numeric" maxlength="6" placeholder="${t('ekran.kod')}" spellcheck="false" aria-label="${t('ekran.esleme_kodu')}"></li>
           </ul></section>
-          <div class="stats ek-ol">${stat('ms', t('ekran.gecikme'), 'ms')}${stat('fps', t('ekran.kare'), 'fps')}${stat('mbps', t('ekran.bit_hizi'), 'Mb/sn')}</div>
+          <div class="stats ek-ol">${stat('ms', t('ekran.gecikme'), 'ms')}${stat('fps', t('ekran.kare'), 'fps')}${stat('mbps', t('ekran.bit_hizi'), MBSN)}</div>
         </div>
       </div></div>`;
     $$('.segm').forEach(s => Helm.seg(s, v => {
@@ -182,7 +182,7 @@
   function mbYaz() {
     const r = $('.hiz input');
     r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100).toFixed(1));
-    $(".mbv").textContent = `${r.value} Mb/sn`;
+    $(".mbv").textContent = `${r.value} ${MBSN}`;
   }
 
   // ---------- köprü ----------

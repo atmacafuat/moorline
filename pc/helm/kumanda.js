@@ -278,7 +278,7 @@
     }
     kap.hidden = true; kap.dataset.imza = '';
     if (ana.hidden) { ana.hidden = false; ana.classList.remove('gir'); void ana.offsetWidth; ana.classList.add('gir'); }
-    ustYaz(`canli|${S.ad}|${S.ip}`, `<i class="nokta"></i><span class="km-ad">${esc(S.ad || 'PC')}</span><span>·</span><span class="km-ip">${esc(S.ip || '—')}:8790</span>`);
+    ustYaz(`canli|${S.ad}|${S.ip}`, `<i class="nokta"></i><span class="km-ad">${esc(S.ad || 'PC')}</span><span>·</span><span class="km-ip">${esc(S.ip || '—')}</span>`);
     kodCiz();
     cihazCiz();
   }

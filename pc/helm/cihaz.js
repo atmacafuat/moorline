@@ -100,7 +100,7 @@
     const ad = (e.kimlik || 'iPhone').split(', ')[0];
     const k = ad.length > 18 ? ad.slice(0, 17) + '…' : ad;
     const p = e.pil && Date.now() / 1000 - e.pil.zaman < 600 ? e.pil : null;  // 10 dk'dan eski pil: gösterilmez
-    const pt = p ? ` · %${p.seviye}` : '', pd = p ? (p.seviye <= 20 && !p.sarj ? 'dusuk' : 'var') : '';
+    const pt = p ? ` · ${window.dil === 'en' ? p.seviye + '%' : '%' + p.seviye}` : '', pd = p ? (p.seviye <= 20 && !p.sarj ? 'dusuk' : 'var') : '';
     Helm.telefon(bek.length ? { d: 'bekliyor', t: t('cihaz.onay_bekliyor') } : !e.var ? { d: 'yok', t: t('cihaz.bagli_degil') }
       : e.zaman && Date.now() / 1000 - e.zaman < 600 ? { d: 'bagli', t: `${k} · ${once(e.zaman)}${pt}`, p: pd } : { d: 'uzak', t: k + pt, p: pd });
   }
