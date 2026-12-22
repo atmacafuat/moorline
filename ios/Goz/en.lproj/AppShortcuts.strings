@@ -1,0 +1,6 @@
+/* Siri cümleleri: anahtar = Niyetler.swift phrases, \(.applicationName) yerine ${applicationName}; her çeviride bulunmalı. */
+"${applicationName} ekle" = "Add to ${applicationName}";
+"${applicationName} notla ekle" = "Add to ${applicationName} with a note";
+"${applicationName} Conch'u aç" = "Open Sound with ${applicationName}";
+"${applicationName} PC'yi kilitle" = "Lock PC with ${applicationName}";
+"${applicationName} son fotoğrafı gönder" = "Send last photo with ${applicationName}";
