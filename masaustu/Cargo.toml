@@ -33,7 +33,7 @@ qrcodegen = "1.8"
 socket2 = "0.6" # ağaçta zaten var: SO_EXCLUSIVEADDRUSE bağlamadan önce
 # zaten wry'nin bağımlılıkları (aynı sürüm): bırakılan dosyanın tam yolu WebView2 ek nesnelerinden
 webview2-com = "0.39.1"
-windows-core = "0.62"
+windows-core = "0.101"
 # ağaçta zaten var (aynı sürüm, yeni crate yok): Kumanda çekirdeği (kumanda/pc'den), DNS-SD duyurusu, kayıt defteri
 windows = { version = "0.62", features = [
   "Foundation", "Media_Control", "Win32_Foundation", "Win32_Devices_Display", "Win32_Security", "Win32_Security_Authorization",
