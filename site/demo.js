@@ -213,6 +213,9 @@ const play = {
     s('sel pop'); await wait(700);
     s('sel pop tap'); await wait(220);
     s('go'); await send(el, rope, 1300);
+    s(''); await wait(450);
+    s('key'); await wait(200);
+    s('key got'); await wait(180);
     s('got'); await wait(2600);
   },
   async sound(el, rope, s) {

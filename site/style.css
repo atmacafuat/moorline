@@ -202,6 +202,14 @@ h1{font-size:var(--big);line-height:.98;letter-spacing:-.05em}
 [data-s~=tap] .copy{transform:scale(.9);background:var(--btn)}
 .slip{background:var(--card);color:var(--ink);border-radius:9px;padding:8px 12px;font-size:12px;font-weight:500;white-space:nowrap;outline:2px solid var(--accent)}
 
+.paper{background:var(--cell);border-radius:9px;padding:14px 16px;min-height:132px;display:grid;gap:9px;align-content:start;font-size:14px}
+.paste{border-radius:3px;display:none}
+[data-s~=got] .paste{display:inline;background:light-dark(#b9d4fb,#24508f)}
+.caret{display:inline-block;width:1.5px;height:1.1em;background:var(--accent);vertical-align:-.2em;animation:blink 1s steps(1) infinite}
+.combo{display:flex;gap:6px;justify-content:flex-end;margin-top:12px}
+kbd{font:500 12px Geist,system-ui,sans-serif;background:var(--cell);border-radius:7px;padding:6px 11px;transition:background-color .15s,color .15s,transform .15s}
+[data-s~=key] kbd{background:var(--btn);color:#fff;transform:translateY(2px)}
+
 /* sound */
 .ctl{display:flex;justify-content:center;gap:20px;padding-block:3px}
 .art{border-radius:12px;height:126px;overflow:hidden;background:#0d1b33}
@@ -272,6 +280,7 @@ details p{padding-bottom:18px;max-width:62ch}
 .foot-links{display:flex;flex-wrap:wrap;gap:10px 26px;font-size:var(--small)}
 .foot-links span{margin-left:auto}
 
+@keyframes blink{50%{opacity:0}}
 @keyframes page{from{opacity:.35}}
 @keyframes eq{to{transform:scaleY(1)}}
 @keyframes rise{from{opacity:0;transform:translateY(24px)}}
