@@ -45,6 +45,10 @@ jobs:
           test -d Payload/Goz.app/PlugIns/GozPaylas.appex
           test -d Payload/Goz.app/PlugIns/WakePaylas.appex
           test -d Payload/Goz.app/PlugIns/HelmSes.appex
+          V=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
+          for p in Payload/Goz.app/Info.plist Payload/Goz.app/PlugIns/*/Info.plist; do
+            test "$(plutil -extract CFBundleShortVersionString raw "$p")" = "$V" || { echo "wrong version: $p"; exit 1; }
+          done
           zip -qry Moorline.ipa Payload
           ls -l Moorline.ipa
 

@@ -32,6 +32,8 @@ targets:
       path: Goz/Info.plist
       properties:
         CFBundleDisplayName: "Moorline"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
         LSRequiresIPhoneOS: true
         CFBundleDevelopmentRegion: en
@@ -75,6 +77,8 @@ targets:
       path: GozPaylas/Info.plist
       properties:
         CFBundleDisplayName: "Göz"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
           - tr
           - en
@@ -108,6 +112,8 @@ targets:
       path: WakePaylas/Info.plist
       properties:
         CFBundleDisplayName: "Aktarım"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
           - tr
           - en
@@ -138,6 +144,8 @@ targets:
       path: HelmSes/Info.plist
       properties:
         CFBundleDisplayName: "Moorline Ses"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
           - tr
           - en
