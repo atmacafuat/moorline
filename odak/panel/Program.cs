@@ -36,6 +36,14 @@ static class Program
             Console.WriteLine(JsonSerializer.Serialize(Cfg.I, new JsonSerializerOptions { WriteIndented = true }));
             return 0;
         }
+        if (Array.IndexOf(a, "--test") >= 0)   // pc/tests/kamera_arac_dene.py: motor, kilit, ayar yazimi yok
+        {
+            AttachConsole(-1);
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
+            var t = new Cfg { Sharp = 30, Contrast = 40, Bright = -20, Sat = 60, Warm = 25 };
+            Console.WriteLine(JsonSerializer.Serialize(new { suzgec = t.Filters(), renk = new Cfg { Contrast = 40, Bright = -20, Sat = 60 }.Filters(), bos = new Cfg().Filters(), host = Engine.HostYolu(a.ElementAtOrDefault(i = Array.IndexOf(a, "--test") + 1), a.ElementAtOrDefault(i + 1) ?? AppContext.BaseDirectory) }));
+            return 0;
+        }
         i = Array.IndexOf(a, "--probe");   // diagnostics: odak --probe <phone port>
         if (i >= 0)
         {

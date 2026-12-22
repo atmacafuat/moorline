@@ -13,7 +13,7 @@ def fixture(x):
     (actions / 'eylemler.txt').write_text('# yorum korunmalı\n', encoding='utf-8')
     flux = x.tmp / 'appdata/Flux'
     flux.mkdir()
-    (flux / 'settings.json').write_text('\ufeff' + json.dumps({'Mode': 'wifi', 'WifiMbps': 37, 'Res': 'dengeli'}), encoding='utf-8')
+    (flux / 'settings.json').write_text('\ufeff' + json.dumps({'Mode': 'wifi', 'WifiMbps': 25, 'UsbMbps': 37, 'Res': 'dengeli'}), encoding='utf-8')
     for key in ('FLUX_EXE', 'ODAK_EXE', 'SES_EXE'):
         x.env[key] = str(x.tmp / (key + '-yok.exe'))
 

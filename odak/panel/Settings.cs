@@ -56,7 +56,12 @@ public sealed class Cfg
         var f = new List<string>();
         if (Sharp >= 1) f.Add($"unsharp=5:5:{N(Sharp / 100 * 1.5)}:5:5:0");
         if (Contrast != 0 || Bright != 0 || Sat != 0)
-            f.Add($"eq=contrast={N(1 + Contrast / 200)}:brightness={N(Bright / 100 * 0.25)}:saturation={N(1 + Sat / 100)}");
+        {
+            // "eq" yalniz GPL ffmpeg'de var, Moorline LGPL paketi indirir. lutyuv ayni tabloyu kurar (vf_eq.c create_lut, 8 bit):
+            // Y = 256*(k*(y/255-0.5)+0.5+p), U/V = 256*(d*(u/255-0.5)+0.5). Sinir disi degeri lutyuv kirpar.
+            string k = N(1 + Contrast / 200), uv = $"256*({N(1 + Sat / 100)}*(val/255-0.5)+0.5)";
+            f.Add($"format=yuv420p,lutyuv=y=256*({k}*(val/255-0.5)+0.5+{N(Bright / 100 * 0.25)}):u={uv}:v={uv}");
+        }
         if (Warm != 0) f.Add($"colorchannelmixer=rr={N(1 + Warm / 100 * 0.2)}:bb={N(1 - Warm / 100 * 0.2)}");
         var s = string.Join(",", f);
         if (Lut != "" && System.IO.File.Exists(Lut) && !Lut.Contains('\'') && LutStrength >= 1)

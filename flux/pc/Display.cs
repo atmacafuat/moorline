@@ -71,12 +71,13 @@ public static unsafe class Display
         return res;
     }
 
-    /// <summary>VDD varsa o, yoksa tercih edilen aygit, yoksa birincil monitor.</summary>
-    public static Target Pick(string pref)
-    {
-        var l = List();
-        return l.FirstOrDefault(t => t.Vdd) ?? l.FirstOrDefault(t => t.Device == pref) ?? l.FirstOrDefault(t => t.X == 0 && t.Y == 0) ?? l.FirstOrDefault();
-    }
+    /// <summary>Ayarda acikca secilen monitor (Cfg.Monitor); secilmediyse ya da takili degilse null.</summary>
+    public static Target Bul(string aygit) => string.IsNullOrEmpty(aygit) ? null : List().FirstOrDefault(t => t.Device == aygit);
+
+    [DllImport("user32")] static extern IntPtr OpenInputDesktop(uint f, bool miras, uint erisim);
+    [DllImport("user32")] static extern bool CloseDesktop(IntPtr h);
+    /// <summary>false: kilit ekrani ya da UAC onde, masaustu yakalanamaz.</summary>
+    public static bool MasaustuAcik() { var h = OpenInputDesktop(0, false, 1); if (h == IntPtr.Zero) return false; CloseDesktop(h); return true; }
 
     /// <summary>VDD aygit adi (masaustunden ayrilmis olsa bile adapter listesinden).</summary>
     public static string VddDevice()

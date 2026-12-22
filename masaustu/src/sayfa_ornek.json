@@ -104,7 +104,7 @@
   "SAHTE": {
     "canli": {
       "asama": "canli",
-      "metin": "Canlı",
+      "metin": "canli",
       "telefon": "iPhone 15 Pro",
       "ms": 7,
       "fps": 60,
@@ -115,13 +115,13 @@
     },
     "usb": {
       "asama": "bekliyor",
-      "metin": "iPhone bekleniyor",
+      "metin": "iphone_yok",
       "link": "usb",
       "surec": true
     },
     "wifi": {
       "asama": "bekliyor",
-      "metin": "Wi-Fi: telefon aranıyor",
+      "metin": "telefon_araniyor",
       "link": "wifi",
       "surec": true
     },
@@ -132,7 +132,7 @@
     },
     "hata": {
       "asama": "hata",
-      "metin": "Bağlantı hatası: Uzak ana bilgisayar bağlantıyı kapattı",
+      "metin": "hata_baglanti",
       "surec": true
     },
     "zaten": {
@@ -142,8 +142,7 @@
     "eksik": {
       "asama": "eksik",
       "eksik": [
-        ".NET 10",
-        "ffmpeg"
+        ".NET 10"
       ]
     }
   }

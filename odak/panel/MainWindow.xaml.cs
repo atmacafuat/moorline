@@ -503,7 +503,7 @@ public partial class MainWindow : Window
 
         StRing.SetResourceReference(Shp.Shape.StrokeProperty, E.Connected ? "Accent" : "Text3");
         StDot.SetResourceReference(Shp.Shape.FillProperty, E.Connected ? "Accent" : "Text3");
-        StConn.Text = E.Connected ? $"Bağlı, iPhone ({(E.Wifi ? "Wi-Fi" : "USB")})" : E.Status;
+        StConn.Text = E.Connected ? $"Bağlı, iPhone ({(E.Wifi ? "Wi-Fi" : "USB")})" : Engine.Metin(E.Status);
         SetNum(StFmt, hasFmt ? $"{w}×{h}" : "-", null);
         SetNum(StFps, D(E.Fps, "0.0"), "fps");
         SetNum(StMbps, D(E.Mbps, "0.0"), "Mbps");

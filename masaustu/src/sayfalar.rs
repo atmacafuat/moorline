@@ -114,8 +114,19 @@ fn exe(ad: &str) -> PathBuf {
         .or_else(|| kok().map(|k| k.join(rel)))
         .unwrap_or_default()
 }
+/// Üç C# aracı da .NET 10 Desktop Runtime ister; yoksa Windows kendi hata penceresini açar, o yüzden önceden bakılır.
+fn net_var() -> bool {
+    let pf = std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into());
+    [std::env::var_os("DOTNET_ROOT").map(PathBuf::from), Some(PathBuf::from(pf).join("dotnet"))].into_iter().flatten().any(|k| {
+        std::fs::read_dir(k.join(r"shared\Microsoft.WindowsDesktop.App"))
+            .is_ok_and(|d| d.flatten().any(|d| d.file_name().to_string_lossy().starts_with("10.")))
+    })
+}
+fn eksik(ad: &str) -> bool {
+    !exe(ad).exists() || !net_var()
+}
 fn kamera_bos(asama: &str) -> Value {
-    json!({"asama":asama,"durum":"","bagli":false,"fps":0,"mbps":0,"onizleme":"","ayar":{},"caps":null,"state":null,"setler":[],"hata":"","olay":[],"no":0})
+    json!({"asama":asama,"durum":"","bagli":false,"sanal":false,"fps":0,"mbps":0,"onizleme":"","ayar":{},"caps":null,"state":null,"setler":[],"hata":"","olay":[],"no":0})
 }
 struct Alt {
     p: Child,
@@ -176,6 +187,7 @@ fn baslat_alt(ad: &str, arg: &str) -> Result<(Alt, std::io::PipeReader), String>
     if let Some(f) = crate::ffmpeg::yol("ffmpeg") {
         c.env("MOORLINE_FFMPEG", f); // Flux/Odak önce buna bakar
     }
+    c.env("MOORLINE_DIL", kabuk::dil()); // ses.exe bildirimi
     let mut p = c
         .arg(arg)
         .current_dir(e.parent().ok_or("eksik")?)
@@ -224,6 +236,8 @@ struct D {
     cikis: String,
     olay: u64,
     kesildi: bool,
+    /// ffmpeg iniyor; bitince araç kendiliğinden başlar (kapat() vazgeçirir)
+    iniyor: bool,
     kapak: Value,
     sahte: Value,
 }
@@ -253,6 +267,7 @@ impl Sayfa {
                 cikis: String::new(),
                 olay: 0,
                 kesildi: false,
+                iniyor: false,
                 kapak: json!({"no":0,"url":""}),
                 sahte: Value::Null,
             }),
@@ -276,11 +291,12 @@ impl Sayfa {
         let acik = Self::acik(&mut d);
         match self.ad {
             "ses" => {
-                json!({"surec":acik,"eksik":!exe("ses").exists(),"ayar":ses_ayar(),"s":d.s,"hata":d.hata})
+                json!({"surec":acik,"eksik":eksik("ses"),"net_yok":!net_var(),"ayar":ses_ayar(),"s":d.s,"hata":d.hata})
             }
             "kamera" => {
                 let mut s = d.s.clone();
-                s["eksik"] = json!(!exe("kamera").exists());
+                s["eksik"] = json!(eksik("kamera"));
+                s["net_yok"] = json!(!net_var());
                 s
             }
             _ => {
@@ -292,8 +308,11 @@ impl Sayfa {
                 if !acik {
                     a.as_object_mut().unwrap().extend(d.bekleyen.clone());
                 }
-                let mut s = json!({"asama":"kapali","metin":"","telefon":"","ms":0,"fps":0,"mbps":0,"guvenli":false,"link":a["mode"],"cozunurluk":"","ayar":a,"eksik":[],"olay":d.olay,"deneme":kabuk::deneme(),"surec":acik});
-                if acik {
+                let mut s = json!({"asama":"kapali","metin":"","telefon":"","ms":0,"fps":0,"mbps":0,"guvenli":false,"link":a["mode"],"cozunurluk":"","ayar":a,"eksik":[],"olay":d.olay,"deneme":kabuk::deneme(),"surec":acik||d.iniyor});
+                if d.iniyor {
+                    s["asama"] = json!("basliyor");
+                    s["metin"] = json!("indiriliyor");
+                } else if acik {
                     let m = d.s["durum"].as_str().unwrap_or("");
                     for k in [
                         "telefon",
@@ -311,15 +330,12 @@ impl Sayfa {
                     s["metin"] = json!(m);
                     s["asama"] = json!(if !d.merhaba
                         || d.s.as_object().is_none_or(|o| o.is_empty())
-                        || m == "Kapalı"
+                        || m == "kapali"
                     {
                         "basliyor"
                     } else if d.s["canli"] == true {
                         "canli"
-                    } else if ["Bağlantı hatası", "Kod yanlış", "usbmuxd yok"]
-                        .iter()
-                        .any(|p| m.starts_with(p))
-                    {
+                    } else if m.starts_with("hata_") {
                         "hata"
                     } else {
                         "bekliyor"
@@ -346,14 +362,10 @@ impl Sayfa {
     }
     fn ac(self: &Arc<Self>) {
         let mut d = self.d.lock().unwrap();
-        if Self::acik(&mut d) {
+        if Self::acik(&mut d) || d.iniyor {
             return;
         }
-        // Flux/Odak ffmpeg ister: yoksa arka planda bir kez indirilir; o sırada "eksik: ffmpeg (indiriliyor)".
-        if matches!(self.ad, "ekran" | "kamera") && crate::ffmpeg::yol("ffmpeg").is_none() && !crate::ffmpeg::indiriliyor() {
-            std::thread::spawn(|| crate::ffmpeg::hazir("ffmpeg"));
-        }
-        if !exe(self.ad).exists() || self.ad == "ekran" && !ekran_eksik().is_empty() {
+        if eksik(self.ad) {
             if self.ad == "kamera" {
                 d.s = kamera_bos("eksik");
             } else {
@@ -366,6 +378,33 @@ impl Sayfa {
         d.ham.clear();
         d.cikis.clear();
         d.zaten = false;
+        // Flux/Odak ffmpeg yolunu açılışta bir kez alır: yoksa önce indirilir, bitince burası yeniden çağrılır.
+        if self.ad != "ses" && crate::ffmpeg::yol("ffmpeg").is_none() {
+            d.iniyor = true;
+            if self.ad == "kamera" {
+                d.s = kamera_bos("basliyor");
+                d.s["durum"] = json!("indiriliyor");
+            }
+            let a = self.clone();
+            std::thread::spawn(move || {
+                let _ = crate::ffmpeg::hazir("ffmpeg");
+                let _islem = a.islem.lock().unwrap();
+                let mut d = a.d.lock().unwrap();
+                if !std::mem::take(&mut d.iniyor) {
+                    return; // bu arada durduruldu
+                }
+                if crate::ffmpeg::yol("ffmpeg").is_some() {
+                    drop(d);
+                    a.ac();
+                } else if a.ad == "kamera" {
+                    d.s = kamera_bos("hata");
+                    d.s["hata"] = json!("indirilemedi");
+                } else {
+                    d.cikis = "indirilemedi".into();
+                }
+            });
+            return;
+        }
         d.merhaba = false;
         d.ayar = Value::Null;
         d.s = if self.ad == "kamera" {
@@ -454,21 +493,21 @@ impl Sayfa {
                     let _ = alt.p.kill();
                 }
                 let kod = alt.p.wait().ok().and_then(|s| s.code()).unwrap_or(-1);
+                let kod = format!("{} {kod}", kabuk::m("kod", "code"));
                 if a.ad == "ses" {
-                    d.hata = format!("kod {kod}");
+                    d.hata = kod;
                     d.s = json!({});
                 } else if a.ad == "kamera" {
                     if d.s["asama"] != "zaten" {
                         d.s = kamera_bos("hata");
-                        d.s["hata"] = json!(format!("kod {kod}"));
+                        d.s["hata"] = json!(kod);
                     }
                 } else if !d.zaten {
-                    d.cikis = if !d.ham.is_empty() {
-                        d.ham.clone()
-                    } else if !d.hata.is_empty() {
+                    // kalıcı hata kodu (Flux Link.Olum) → sayfa çevirir; değilse beklenmedik çıkış, varsa son ham satırıyla
+                    d.cikis = if d.hata.starts_with("hata_") {
                         d.hata.clone()
                     } else {
-                        if crate::kabuk::dil() == "en" { format!("Flux closed (code {kod})") } else { format!("Flux kapandı (kod {kod})") }
+                        format!("{kod} {}", d.ham).trim().into()
                     };
                     d.s = json!({});
                 }
@@ -549,10 +588,10 @@ impl Sayfa {
                     Self::yaz(d, json!({"komut":"baglan"}));
                 }
                 "durum" => {
-                    for k in ["durum", "bagli", "fps", "mbps"] {
+                    for k in ["durum", "bagli", "sanal", "fps", "mbps"] {
                         d.s[k] = m.get(k).cloned().unwrap_or(match k {
                             "durum" => json!(""),
-                            "bagli" => json!(false),
+                            "bagli" | "sanal" => json!(false),
                             _ => json!(0),
                         });
                     }
@@ -603,6 +642,7 @@ impl Sayfa {
                 json!({})
             };
             d.zaten = false;
+            d.iniyor = false;
             d.cikis.clear();
             p
         };
@@ -691,7 +731,7 @@ pub fn conch(kuru: bool) -> Value {
     if ses_ayar()["yol"] == "bt" && (acik || kuru) {
         return json!({"durum":"zaten"});
     }
-    if !kuru && !exe("ses").exists() {
+    if !kuru && eksik("ses") {
         return json!({"durum":"hata","neden":"bulunamadi"});
     }
     ses_kaydet(json!({"yol":"bt"}));
@@ -736,20 +776,8 @@ fn ekran_eksik() -> Vec<String> {
     if !exe("ekran").exists() {
         e.push("Flux.exe".into());
     }
-    let dn = PathBuf::from(
-        std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into()),
-    )
-    .join(r"dotnet\shared\Microsoft.WindowsDesktop.App");
-    if !std::fs::read_dir(dn).is_ok_and(|d| {
-        d.flatten()
-            .any(|d| d.file_name().to_string_lossy().starts_with("10."))
-    }) {
+    if !net_var() {
         e.push(".NET 10".into());
-    }
-    if crate::ffmpeg::indiriliyor() {
-        e.push(kabuk::m("ffmpeg (indiriliyor)", "ffmpeg (downloading)").into());
-    } else if crate::ffmpeg::yol("ffmpeg").is_none() {
-        e.push("ffmpeg".into());
     }
     e
 }
@@ -758,8 +786,8 @@ fn ekran_ayar() -> Value {
         PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"Flux\settings.json");
     let t = std::fs::read_to_string(p).unwrap_or_default();
     let c: Value = serde_json::from_str(t.trim_start_matches('\u{feff}')).unwrap_or_default();
-    let mode = if c["Mode"] == "wifi" { "wifi" } else { "usb" };
-    json!({"mode":mode,"ip":c["Ip"].as_str().unwrap_or(""),"code":c["Code"].as_str().unwrap_or(""),"res":(["retina","dengeli","buyuk"].iter().position(|v|c["Res"]==*v).unwrap_or(0)),"mbps":c[if mode=="wifi"{"WifiMbps"}else{"UsbMbps"}].as_i64().filter(|v|*v!=0).unwrap_or(if mode=="wifi"{25}else{60}),"rot":i32::from(c["Rot"]==1),"pos":c["Pos"].as_u64().filter(|p|*p<=2).unwrap_or(2)})
+    // Wi-Fi v1'de kapalı (Flux Link.WifiEnabled): eski kayıttaki "wifi" araç gibi usb sayılır
+    json!({"mode":"usb","ip":c["Ip"].as_str().unwrap_or(""),"code":c["Code"].as_str().unwrap_or(""),"res":(["retina","dengeli","buyuk"].iter().position(|v|c["Res"]==*v).unwrap_or(0)),"mbps":c["UsbMbps"].as_i64().filter(|v|*v!=0).unwrap_or(60),"rot":i32::from(c["Rot"]==1),"pos":c["Pos"].as_u64().filter(|p|*p<=2).unwrap_or(2)})
 }
 fn ekran_temiz(v: &Value) -> Map<String, Value> {
     let mut o = Map::new();
@@ -1226,7 +1254,7 @@ mod dene {
         let s = Sayfa::yeni("ekran");
         let mut d = s.d.lock().unwrap();
         s.isle(&mut d, json!({"tur":"merhaba","ayar":{"mbps":60}}));
-        s.isle(&mut d, json!({"tur":"durum","durum":"Canlı","canli":true}));
+        s.isle(&mut d, json!({"tur":"durum","durum":"canli","canli":true}));
         s.isle(&mut d, json!({"tur":"olay","ad":"ayar","ayar":{"mbps":40}}));
         assert!(d.merhaba);
         assert_eq!(d.s["canli"], true);
@@ -1250,7 +1278,10 @@ mod dene {
             json!({"tur":"olay","ad":"caps","veri":{"iso_min":32}}),
         );
         assert_eq!(d.s["caps"]["iso_min"], 32);
+        s.isle(&mut d, json!({"tur":"durum","bagli":true,"sanal":true}));
+        assert_eq!(d.s["sanal"], true);
         s.isle(&mut d, json!({"tur":"durum","bagli":false}));
+        assert_eq!(d.s["sanal"], false);
         assert!(d.s["caps"].is_null() && d.s["state"].is_null());
         s.isle(&mut d, json!({"tur":"hata","mesaj":"zaten acik"}));
         assert_eq!(d.s["asama"], "zaten");

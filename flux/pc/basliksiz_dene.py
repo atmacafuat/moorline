@@ -119,9 +119,9 @@ def ana():
         o = f.bekle(lambda j: j.get("tur") == "olay" and j.get("ad") == "ayar")
         kontrol(o is not None and o["ayar"]["res"] == 1 and o["ayar"]["pos"] == 0 and o["ayar"]["mbps"] == 40, f"ayar olayi: {o}")
         f.gonder(komut="ayar", mode="wifi", ip="")
-        o = f.bekle(lambda j: j.get("tur") == "olay" and j.get("ad") == "ayar")
-        kontrol(o is not None and o["ayar"]["mode"] == "wifi", f"ayar olayi (wifi): {o}")
-        d = f.bekle(lambda j: durum(j) and j["link"] == "wifi" and j["cozunurluk"] == "1688x780", 3)
+        h = f.bekle(lambda j: j.get("tur") == "hata")
+        kontrol(h is not None and h["mesaj"] == "wifi disabled", f"wifi v1'de kapali: {h}")
+        d = f.bekle(lambda j: durum(j) and j["link"] == "usb" and j["cozunurluk"] == "1688x780", 3)
         kontrol(d is not None, f"ayar durumda gorunuyor: {d}")
 
         time.sleep(1.5)
@@ -130,18 +130,15 @@ def ana():
         kontrol(n == "", f"baglan oncesi ag ucu yok: '{n}'")
 
         f.gonder(komut="baglan")
-        d = f.bekle(lambda j: durum(j) and "aran" in j["durum"], 4)
-        kontrol(d is not None, f"baglan sonrasi wifi durumu: {d}")
-        f.gonder(komut="ayar", mode="usb")
-        usb = ("iPhone bekleniyor", "Flux iPhone'da açık değil", "usbmuxd yok")   # Link.cs USB dali
+        usb = ("iphone_yok", "uygulama_kapali", "hata_usbmuxd")   # Link.cs USB dali
         d = f.bekle(lambda j: durum(j) and j["link"] == "usb" and j["durum"].startswith(usb), 8)
         kontrol(d is not None, f"baglan sonrasi usb durumu: {d}")
         kontrol(cocuklar(f.p.pid) == "", "telefonsuz baglanti denemesinde ffmpeg yok")
         f.gonder(komut="kes")
-        d = f.bekle(lambda j: durum(j) and j["durum"] == "Kapalı", 3)
+        d = f.bekle(lambda j: durum(j) and j["durum"] == "kapali", 3)
         kontrol(d is not None, f"kes: {d}")
         f.gonder(komut="ayir")
-        d = f.bekle(lambda j: durum(j) and j["durum"] == "Ayrıldı", 3)
+        d = f.bekle(lambda j: durum(j) and j["durum"] == "ayrildi", 3)
         kontrol(d is not None, f"ayir: {d}")
 
         araliklar = [b[0] - a[0] for a, b in zip(f.durumlar, f.durumlar[1:])]

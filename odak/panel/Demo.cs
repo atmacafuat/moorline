@@ -27,7 +27,7 @@ public partial class MainWindow
         E.Caps = JsonDocument.Parse(DemoCaps).RootElement.Clone();
         E.State = JsonDocument.Parse(DemoState).RootElement.Clone();
         E.HasCaps = E.HasState = true;
-        E.Connected = true; E.Status = "Bağlı"; E.Fps = 59.8; E.Mbps = 10.1; E.ShmOpened = true; E.Written = 1000;
+        E.Connected = true; E.Status = "bagli"; E.Fps = 59.8; E.Mbps = 10.1; E.ShmOpened = true; E.Written = 1000;
         var g = Cfg.I;   // yalniz bellekte: demo hicbir sey kaydetmez
         g.Mode = "usb"; g.Ip = "192.168.1.42"; g.Code = "482913";
         g.Sharp = 35; g.Contrast = 12; g.Bright = 0; g.Sat = 18; g.Warm = 10; g.Lut = @"C:\Luts\Sicak-film.cube"; g.LutStrength = 70;
