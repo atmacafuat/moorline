@@ -18,7 +18,7 @@ use std::{
     collections::{HashMap, HashSet},
     io::{self, BufRead, BufReader, Read, Write},
     net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket},
-    os::windows::{io::AsRawSocket, process::CommandExt},
+    os::windows::io::AsRawSocket,
     path::PathBuf,
     sync::{
         Arc, LazyLock, Mutex, OnceLock,
@@ -104,29 +104,83 @@ static KILIT: Mutex<()> = Mutex::new(()); // guven.KILIT: kayıt dosyası ve ser
 
 static ACL_TAMAM: AtomicBool = AtomicBool::new(false);
 
-fn icacls(args: &[&std::ffi::OsStr]) -> io::Result<String> {
-    let o = std::process::Command::new("icacls").args(args).creation_flags(0x0800_0000).output()?;
-    if !o.status.success() {
-        return Err(io::Error::other(format!("icacls {}", o.status)));
-    }
-    Ok(String::from_utf8_lossy(&o.stdout).into_owned())
-}
-
 /// Klasör yalnız bu kullanıcının mı: miras kesilir, tek izin bu kullanıcıya; sonra ACL okunup yabancı girdi aranır.
 /// Var olan klasöre de (sürecin ilk kullanımında bir kez) uygulanır.
 fn acl(k: &std::path::Path) -> io::Result<()> {
-    let kim = format!("{}\\{}", std::env::var("USERDOMAIN").unwrap_or_default(), std::env::var("USERNAME").unwrap_or_default());
-    let kim = kim.trim_start_matches('\\');
     // DACL tek seferde yeniden yazılır: yalnız bu kullanıcı (SID), korumalı (miras yok), alt öğelere geçer.
     // icacls /grant:r açık yabancı girdileri (ör. CI'da NT AUTHORITY\SYSTEM, yetim SID) silmiyordu.
     dacl_yalniz_ben(k)?;
-    let liste = icacls(&[k.as_os_str()])?.to_lowercase();
-    let kim = format!("{}:", kim.to_lowercase());
-    // her ACE satırı "<hesap>:(...)": hepsi bu kullanıcının olmalı (ilk satırda önce klasör yolu gelir)
-    match liste.lines().filter(|s| s.contains(":(")).find(|s| !s.contains(&kim)) {
-        Some(s) => Err(io::Error::other(format!("ACL'de yabancı girdi: {}", s.trim()))),
-        None if liste.contains(&kim) => Ok(()),
-        None => Err(io::Error::other("ACL okunamadı")),
+    dacl_denetle(k)
+}
+
+fn dacl_hata(e: impl std::fmt::Display) -> io::Error {
+    io::Error::other(format!("DACL: {e}"))
+}
+
+/// Bu sürecin kullanıcısı: TOKEN_USER arabelleği (SID onun içini gösterir; hizası için u64).
+fn kullanici() -> io::Result<Vec<u64>> {
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY};
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    unsafe {
+        let mut tok = HANDLE::default();
+        OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut tok).map_err(dacl_hata)?;
+        let mut n = 0u32;
+        let _ = GetTokenInformation(tok, TokenUser, None, 0, &mut n);
+        let mut buf = vec![0u64; (n as usize).div_ceil(8).max(1)];
+        let r = GetTokenInformation(tok, TokenUser, Some(buf.as_mut_ptr().cast()), n, &mut n);
+        let _ = CloseHandle(tok);
+        r.map_err(dacl_hata)?;
+        Ok(buf)
+    }
+}
+
+fn kullanici_sid(buf: &[u64]) -> windows::Win32::Security::PSID {
+    unsafe { (*(buf.as_ptr() as *const windows::Win32::Security::TOKEN_USER)).User.Sid }
+}
+
+/// Yalnız okur: DACL korumalı, dolu ve her girdisi bu kullanıcının izin girdisi olmalı. SID ile karşılaştırılır; hesap adı metni
+/// (icacls çıktısı OEM kod sayfasında) ASCII dışı adlarda hiç eşleşmiyordu.
+fn dacl_denetle(k: &std::path::Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::{LocalFree, HLOCAL};
+    use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
+    use windows::Win32::Security::{
+        EqualSid, GetAce, GetSecurityDescriptorControl, ACCESS_ALLOWED_ACE, ACL, DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
+        SE_DACL_PROTECTED,
+    };
+    let ben = kullanici()?;
+    let yol: Vec<u16> = k.as_os_str().encode_wide().chain(Some(0)).collect();
+    unsafe {
+        let (mut acl, mut sd) = (std::ptr::null_mut::<ACL>(), PSECURITY_DESCRIPTOR::default());
+        let e = GetNamedSecurityInfoW(PCWSTR(yol.as_ptr()), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, None, None, Some(&mut acl), None, &mut sd);
+        if e.0 != 0 {
+            return Err(dacl_hata(format!("GetNamedSecurityInfoW {}", e.0)));
+        }
+        let denetle = || -> io::Result<()> {
+            let (mut kontrol, mut surum) = (0u16, 0u32);
+            GetSecurityDescriptorControl(sd, &mut kontrol, &mut surum).map_err(dacl_hata)?;
+            if acl.is_null() || (*acl).AceCount == 0 {
+                return Err(dacl_hata("izin listesi yok")); // boş işaretçi = herkese açık
+            }
+            if kontrol & SE_DACL_PROTECTED.0 == 0 {
+                return Err(dacl_hata("miras açık"));
+            }
+            for i in 0..u32::from((*acl).AceCount) {
+                let mut ace = std::ptr::null_mut();
+                GetAce(acl, i, &mut ace).map_err(dacl_hata)?;
+                let ace = ace as *const ACCESS_ALLOWED_ACE;
+                // AceType 0 = ACCESS_ALLOWED; başka tür (ret, nesne) bizim yazdığımız liste değil
+                if (*ace).Header.AceType != 0 || EqualSid(PSID((&raw const (*ace).SidStart).cast_mut().cast()), kullanici_sid(&ben)).is_err() {
+                    return Err(dacl_hata("yabancı girdi"));
+                }
+            }
+            Ok(())
+        };
+        let r = denetle();
+        let _ = LocalFree(Some(HLOCAL(sd.0)));
+        r
     }
 }
 
@@ -134,37 +188,26 @@ fn acl(k: &std::path::Path) -> io::Result<()> {
 fn dacl_yalniz_ben(k: &std::path::Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows::core::{PCWSTR, PWSTR};
-    use windows::Win32::Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL};
+    use windows::Win32::Foundation::{LocalFree, HLOCAL};
     use windows::Win32::Security::Authorization::{
         SetEntriesInAclW, SetNamedSecurityInfoW, EXPLICIT_ACCESS_W, SET_ACCESS, SE_FILE_OBJECT, TRUSTEE_IS_SID, TRUSTEE_IS_USER, TRUSTEE_W,
     };
     use windows::Win32::Security::{
-        GetTokenInformation, TokenUser, ACL, DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, SUB_CONTAINERS_AND_OBJECTS_INHERIT,
-        TOKEN_QUERY, TOKEN_USER,
+        ACL, DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, SUB_CONTAINERS_AND_OBJECTS_INHERIT,
     };
-    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     const FILE_ALL_ACCESS: u32 = 0x001F_01FF;
-    let hata = |e: &str| io::Error::other(format!("DACL: {e}"));
+    let ben = kullanici()?;
     unsafe {
-        let mut tok = HANDLE::default();
-        OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut tok).map_err(|e| hata(&e.to_string()))?;
-        let mut n = 0u32;
-        let _ = GetTokenInformation(tok, TokenUser, None, 0, &mut n);
-        let mut buf = vec![0u64; (n as usize).div_ceil(8).max(1)]; // TOKEN_USER hizası için u64
-        let r = GetTokenInformation(tok, TokenUser, Some(buf.as_mut_ptr().cast()), n, &mut n);
-        let _ = CloseHandle(tok);
-        r.map_err(|e| hata(&e.to_string()))?;
-        let sid = (*(buf.as_ptr() as *const TOKEN_USER)).User.Sid;
         let ea = EXPLICIT_ACCESS_W {
             grfAccessPermissions: FILE_ALL_ACCESS,
             grfAccessMode: SET_ACCESS,
             grfInheritance: SUB_CONTAINERS_AND_OBJECTS_INHERIT,
-            Trustee: TRUSTEE_W { TrusteeForm: TRUSTEE_IS_SID, TrusteeType: TRUSTEE_IS_USER, ptstrName: PWSTR(sid.0 as *mut u16), ..Default::default() },
+            Trustee: TRUSTEE_W { TrusteeForm: TRUSTEE_IS_SID, TrusteeType: TRUSTEE_IS_USER, ptstrName: PWSTR(kullanici_sid(&ben).0 as *mut u16), ..Default::default() },
         };
         let mut acl: *mut ACL = std::ptr::null_mut();
         let e = SetEntriesInAclW(Some(&[ea]), None, &mut acl);
         if e.0 != 0 {
-            return Err(hata(&format!("SetEntriesInAclW {}", e.0)));
+            return Err(dacl_hata(format!("SetEntriesInAclW {}", e.0)));
         }
         let yol: Vec<u16> = k.as_os_str().encode_wide().chain(Some(0)).collect();
         let e = SetNamedSecurityInfoW(
@@ -178,7 +221,7 @@ fn dacl_yalniz_ben(k: &std::path::Path) -> io::Result<()> {
         );
         let _ = LocalFree(Some(HLOCAL(acl.cast())));
         if e.0 != 0 {
-            return Err(hata(&format!("SetNamedSecurityInfoW {}", e.0)));
+            return Err(dacl_hata(format!("SetNamedSecurityInfoW {}", e.0)));
         }
     }
     Ok(())
@@ -1065,6 +1108,9 @@ fn isle<S: Read + Write>(s: &mut S, tls: Option<String>, ham: Option<TcpStream>)
         kumanda(&mut r, &i, &c, &yol);
     } else if yol.starts_with("/telefon/") {
         crate::telefon::http(&mut r, &i, &yol, &c);
+    } else if (i.yontem.as_str(), yol.as_str()) == ("GET", "/durum") {
+        // uygulama_surum: telefon kendi sürümüyle karşılaştırır (alan yoksa PC uygulaması eski)
+        yanit(r.get_mut(), 200, &json!({"ad": ad(), "uygulama_surum": env!("CARGO_PKG_VERSION")}));
     } else if i.uzun().is_some_and(|n| n > govde_siniri(&i.yontem, &yol)) {
         yanit(r.get_mut(), 413, &json!({"hata": "buyuk"}));
     } else {
@@ -1340,6 +1386,35 @@ mod dene {
         assert_eq!(imza_dogrula(&c, "POST", "/k", &z, n, "00", b"G"), "imza");
         assert_eq!(imza_dogrula(&c, "POST", "/k", &z, n, &hex(m.as_ref()).to_uppercase(), b"G"), "");
         assert_eq!(imza_dogrula(&c, "POST", "/k", &z, n, &hex(m.as_ref()), b"G"), "tekrar");
+    }
+}
+
+#[cfg(test)]
+mod acl_dene {
+    use super::{acl, dacl_denetle};
+
+    fn icacls(k: &std::path::Path, args: &[&str]) {
+        use std::os::windows::process::CommandExt;
+        let o = std::process::Command::new("icacls").arg(k).args(args).creation_flags(0x0800_0000).output().unwrap();
+        assert!(o.status.success());
+    }
+
+    #[test]
+    fn ascii_disi_klasor_ve_yabanci_girdi() {
+        let k = std::env::temp_dir().join(format!("moorline-acl-Özgür-ığş-{}", std::process::id()));
+        std::fs::create_dir_all(&k).unwrap();
+        assert!(dacl_denetle(&k).is_err()); // yeni klasör: miras açık
+        acl(&k).unwrap();
+        dacl_denetle(&k).unwrap();
+        icacls(&k, &["/grant", "*S-1-1-0:(R)"]); // Everyone, korumalı listede tek yabancı
+        assert!(dacl_denetle(&k).unwrap_err().to_string().contains("yabancı"));
+        acl(&k).unwrap(); // yeniden yazınca yabancı girdi gider
+        icacls(&k, &["/deny", "*S-1-1-0:(WO)"]);
+        assert!(dacl_denetle(&k).is_err());
+        acl(&k).unwrap();
+        icacls(&k, &["/inheritance:e"]);
+        assert!(dacl_denetle(&k).unwrap_err().to_string().contains("miras"));
+        std::fs::remove_dir_all(&k).unwrap();
     }
 }
 

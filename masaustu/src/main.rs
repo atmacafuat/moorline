@@ -55,7 +55,10 @@ fn kumanda_baslat() {
     if (!kabuk::deneme() || std::env::var_os("MOORLINE_KUMANDA").is_some())
         && !KUMANDA_BASLADI.swap(true, Ordering::SeqCst)
     {
-        std::thread::spawn(kumanda::calis);
+        std::thread::spawn(|| {
+            kumanda::calis(); // yalnız başlayamayınca döner (port ya da kilit başkasında)
+            KUMANDA_BASLADI.store(false, Ordering::SeqCst); // "Başlat" yeniden denesin
+        });
     }
 }
 
@@ -184,6 +187,15 @@ pub fn goz_bildir(m: &str, tur: &str) {
 pub fn goz_ac(p: &str) {
     let _ = kabuk::hedef_ac(p);
 }
+/// Başka uygulama panoyu kısa süre tutabilir: en çok 11 deneme, aralarda 50 ms (toplam ~500 ms).
+fn yeniden_dene(mut f: impl FnMut() -> bool) -> bool {
+    (0..11).any(|i| {
+        if i > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        f()
+    })
+}
 pub fn goz_pano(m: Option<&str>) -> String {
     use std::ffi::c_void;
     #[link(name = "user32")]
@@ -203,7 +215,7 @@ pub fn goz_pano(m: Option<&str>) -> String {
         fn GlobalSize(h: isize) -> usize;
     }
     unsafe {
-        if OpenClipboard(0) == 0 {
+        if !yeniden_dene(|| OpenClipboard(0) != 0) {
             return String::new();
         }
         let r = if let Some(m) = m {

@@ -29,8 +29,14 @@ pub fn wide(s: &str) -> Vec<u16> {
 /// Eski kumanda.exe ile aynı kilit (8790'da); deneme portunda (KUMANDA_PORT) ayrı ad: gerçek çekirdeğe dokunmaz.
 pub fn tek_ornek(port: u16) -> bool {
     let ad = wide(&format!(r"Local\KumandaCekirdek{}", if port == 8790 { String::new() } else { format!(".{port}") }));
-    // Tanıtıcı süreç boyunca açık kalır (bilerek kapatılmaz).
-    unsafe { CreateMutexW(None, false, PCWSTR(ad.as_ptr())).is_ok() && GetLastError() != ERROR_ALREADY_EXISTS }
+    unsafe {
+        let Ok(h) = CreateMutexW(None, false, PCWSTR(ad.as_ptr())) else { return false };
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            let _ = CloseHandle(h); // açık kalırsa öbür çekirdek kapanınca kilit bizde asılı kalır, yeniden denenemez
+            return false;
+        }
+        true // kilit bizde: tanıtıcı süreç boyunca açık kalır (bilerek kapatılmaz)
+    }
 }
 
 pub fn rastgele(b: &mut [u8]) {
