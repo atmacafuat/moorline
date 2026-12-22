@@ -205,14 +205,14 @@ struct GostergePaneli: View {
             await g.dongu(taban, aralik: 1)
         }
         .onAppear {   // uygulama dikey kilitli (Temsilci.yon); panel açıkken yatay masa modu serbest
-            UIApplication.shared.isIdleTimerDisabled = true
+            UyanikTut.ayarla("gosterge", true)
             Temsilci.yonAyarla(.allButUpsideDown)
         }
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
+            UyanikTut.ayarla("gosterge", false)
             Temsilci.yonAyarla(.portrait)
         }
-        .onChange(of: faz) { _, f in UIApplication.shared.isIdleTimerDisabled = f == .active }
+        .onChange(of: faz) { _, f in UyanikTut.ayarla("gosterge", f == .active) }
     }
 
     private var kapatDugmesi: some View {

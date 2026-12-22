@@ -45,7 +45,10 @@ struct WakeCanli: Equatable {
 final class WakeGunluk: ObservableObject {
     static let ortak = WakeGunluk()
     @Published private(set) var kayitlar: [WakeKayit] = []
-    @Published private(set) var canli: [WakeCanli] = []
+    // Aktarım sürerken ekran kilitlenmesin (kilit indirmeyi/yüklemeyi keser); liste boşalınca bırakılır.
+    @Published private(set) var canli: [WakeCanli] = [] {
+        didSet { if !Demo.acik { UyanikTut.ayarla("aktarim", !canli.isEmpty) } }
+    }
     @Published private(set) var sirada: [WakeSiraOge] = []
     // Son /wake/kuyruk yanıtı: 200 hazır, 401/403 eşleşme yok / onay bekliyor, 503 PC'de Wake kapalı, nil ulaşılamadı.
     @Published var erisim: Int?
@@ -62,10 +65,12 @@ final class WakeGunluk: ObservableObject {
         if let d = try? Data(contentsOf: Self.yer), let l = try? JSONDecoder().decode([WakeKayit].self, from: d) { kayitlar = l }
         WakeSira.gitti = { [weak self] id, ad, boy, sure in
             self?.ekle(WakeKayit(id: id, ad: ad, boy: boy, zaman: Date(), yon: .giden, sure: sure))
-            Telefon.ortak.bildir(tur: "dosya", baslik: "Telefondan dosya", metin: ad)
+            Telefon.ortak.bildir(tur: "dosya", baslik: L("Telefondan dosya"), metin: ad)
         }
         siraYenile()
     }
+
+    func alindi(_ id: String) -> Bool { kayitlar.contains { $0.id == id && $0.yon == .gelen } }
 
     func ekle(_ k: WakeKayit) {
         canli.removeAll { $0.id == k.id }

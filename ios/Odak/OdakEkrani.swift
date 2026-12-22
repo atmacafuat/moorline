@@ -78,12 +78,12 @@ struct OdakEkrani: View {
         .statusBarHidden(dark)
         .persistentSystemOverlays(dark ? .hidden : .automatic)
         .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true
+            UyanikTut.ayarla("kamera", true)
             if let d = Demo.acik ? Demo.arg("kamera") : nil { demoKur(d) } else { streamer.baslat() }
         }
         .onDisappear {
             if dark { ekran?.brightness = savedBrightness }
-            UIApplication.shared.isIdleTimerDisabled = false
+            UyanikTut.ayarla("kamera", false)
             streamer.durdur()
         }
         .onChange(of: faz) { _, y in
