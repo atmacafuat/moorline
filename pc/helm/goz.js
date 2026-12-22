@@ -638,7 +638,7 @@ $('#k-proje').addEventListener('change',e=>kisiYaz({projeler:e.target.value}));
 $('#k-tavan').addEventListener('change',e=>kisiYaz({aylik_tavan_dolar:e.target.value||0}));
 $('#k-aktar').addEventListener('change',e=>kisiYaz({aktar_klasoru:e.target.value}));
 $('#k-anahtar').addEventListener('change',async e=>{const ok=await api().anahtar_kaydet(e.target.value);e.target.value='';
-  tost(ok?t('goz.anahtar_kaydedildi'):t('goz.anahtar_kaydedilemedi'),{alt:ok?'':'pip install keyring'});kisiCiz()});
+  tost(ok?t('goz.anahtar_kaydedildi'):t('goz.anahtar_kaydedilemedi'));kisiCiz()});
 Helm.seg($('#k-dil'),v=>kisiYaz({dil:v}));Helm.seg($('#k-ai'),v=>kisiYaz({ai_saglayici:v}));Helm.seg($('#k-git'),v=>kisiYaz({git_esitle:v==='1'}));
 $('#k-disa').onclick=async e=>{const f=await bas(e.currentTarget,()=>api().profil_disa());if(f)tost(t('goz.disa_aktarildi'),{alt:f})};
 onayli($('#k-sifirla'),t('goz.sifirla_q'),async()=>{await api().profil_sifirla();if(GV==='pro')profilCiz()});

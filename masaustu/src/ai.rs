@@ -243,8 +243,8 @@ pub fn cagir(mut g: Value) -> Result<Value, String> {
                 crate::kabuk::m("API kredisi bitti, Codex ile", "API credit ran out, using Codex")
             } else {
                 crate::kabuk::m(
-                    "API anahtarı geçersiz ya da süresi doldu (CLAUDE_KREDI_API_KEY), Codex ile",
-                    "API key invalid or expired (CLAUDE_KREDI_API_KEY), using Codex",
+                    "API anahtarı geçersiz ya da süresi doldu, Codex ile",
+                    "API key invalid or expired, using Codex",
                 )
             }
             .into();

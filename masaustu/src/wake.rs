@@ -777,6 +777,8 @@ fn al<S: Read + Write>(r: &mut BufReader<S>, i: &sunucu::Istek) {
             if son_gelen && neden == "iptal" {
                 crate::toast::kaldir(TOAST_AL);
             } else if son_gelen {
+                // "Yer yok" arayüzün tanıdığı kod; sayfa kendisi çevirir, toast burada çevrilir
+                let neden = if neden == "Yer yok" { crate::kabuk::m("Yer yok", "Not enough space") } else { neden };
                 crate::toast::bitti(TOAST_AL, crate::kabuk::m("Aktarım durdu", "Transfer stopped"), &format!("{ad} · {neden}"), vec![]);
             }
             cevap(r.get_mut(), status, &json!({"ok":false}));

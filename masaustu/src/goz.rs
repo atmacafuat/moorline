@@ -448,7 +448,8 @@ pub fn json_cevap(kod: u16, v: Value) -> Cevap {
 }
 pub fn http_get(yol: &str) -> Option<Cevap> {
     Some(match yol {
-        "/durum" => json_cevap(200, json!({"ad":crate::sunucu::ad()})),
+        // uygulama_surum: telefon ana.alt sürümünü kendisininkiyle karşılaştırır; alan yoksa PC eski demektir
+        "/durum" => json_cevap(200, json!({"ad":crate::sunucu::ad(),"uygulama_surum":env!("CARGO_PKG_VERSION")})),
         "/canli" => json_cevap(200, canli()),
         "/incelemeler" => json_cevap(
             200,
@@ -2054,6 +2055,7 @@ mod dene {
                 String::from_utf8_lossy(&r.into_inner().c).into_owned()
             };
         assert!(iste("POST", "/oge", vec![], vec![], "yerel-anon").starts_with("HTTP/1.0 401"));
+        assert!(iste("GET", "/durum", vec![], vec![], "yerel").contains(&format!("\"uygulama_surum\":\"{}\"", env!("CARGO_PKG_VERSION"))));
         // Gerçek yönlendirme: geçersiz kimlikler iki uçta da reddedilir, dizin açılmaz.
         for id in ["CON".to_string(), "a".repeat(65), "bad/id".into()] {
             let h = vec![
