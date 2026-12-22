@@ -35,6 +35,8 @@ enum Sira {
     }()
     // İmza bitişi (ücretsiz hesapta 7 gün); profil yoksa nil.
     static let bitis: Date? = imza?["ExpirationDate"] as? Date
+    // Bitişe kalan gün (yukarı yuvarlı); 0 = bitti.
+    static var imzaGun: Int? { bitis.map { max(0, Int(($0.timeIntervalSinceNow / 86400).rounded(.up))) } }
 
     // Grup yoksa (imza sorunu) uygulamanın kendi klasörüne düşer; o zaman uzantı ile paylaşım olmaz.
     static let grupVar = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: grup) != nil
