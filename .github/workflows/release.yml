@@ -59,7 +59,7 @@ jobs:
               signature = (Get-Content "$d/$exe.sig" -Raw).Trim()
               url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$exe" } }
           } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8NoBOM "$d/latest.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pc
           path: |
