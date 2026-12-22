@@ -29,7 +29,7 @@ jobs:
           $v = (Get-Content masaustu/tauri.conf.json -Raw | ConvertFrom-Json).version
           if ("v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} != version $v" }
           "VER=$v" >> $env:GITHUB_ENV
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - name: Helper exes
