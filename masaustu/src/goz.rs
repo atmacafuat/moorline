@@ -1522,7 +1522,8 @@ pub fn kopru(app: &tauri::AppHandle, yol: &str, args: &Value) -> Option<Result<V
 static YUKLENEN: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
     std::sync::LazyLock::new(Mutex::default);
 static YUKLEME: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-pub struct Yukleme;
+/// Yükleme sürdükçe PC boşta uyumaz (/oge ve /wake/al).
+pub struct Yukleme(#[allow(dead_code)] crate::uyanik::Tut);
 impl Drop for Yukleme {
     fn drop(&mut self) {
         YUKLEME.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
@@ -1536,7 +1537,7 @@ pub fn yukleme_al() -> Option<Yukleme> {
             |n| if n < 4 { Some(n + 1) } else { None },
         )
         .ok()
-        .map(|_| Yukleme)
+        .map(|_| Yukleme(crate::uyanik::Tut::yeni()))
 }
 struct OgeKilit(String);
 impl Drop for OgeKilit {

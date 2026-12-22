@@ -22,6 +22,7 @@ mod sunucu;
 mod tepsi_panel;
 mod telefon;
 mod uyandir;
+mod uyanik;
 mod toast;
 mod wake;
 mod wake_sagtik;
