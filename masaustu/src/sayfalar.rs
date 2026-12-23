@@ -56,7 +56,7 @@ pub fn harita() -> Value {
                 .collect::<Map<_, _>>()
         );
     }
-    for k in ["mesgul", "mesgul_ayrinti", "bagimliliklar", "surum", "bildirim", "guncel", "guncel_indir", "guncel_kur", "smb_adres", "smb_ayar", "kilit_ayar", "telefon_caldir", "pano_gecmis", "pano_kopyala"] {
+    for k in ["mesgul", "mesgul_ayrinti", "bagimliliklar", "surum", "bildirim", "guncel", "guncel_indir", "guncel_kur", "smb_adres", "smb_ayar", "kilit_ayar", "telefon_caldir", "teshis_duzelt", "pano_gecmis", "pano_kopyala"] {
         h["helm"][k] = json!(0);
     }
     h
@@ -115,7 +115,7 @@ fn exe(ad: &str) -> PathBuf {
         .unwrap_or_default()
 }
 /// Üç C# aracı da .NET 10 Desktop Runtime ister; yoksa Windows kendi hata penceresini açar, o yüzden önceden bakılır.
-fn net_var() -> bool {
+pub(crate) fn net_var() -> bool {
     let pf = std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into());
     [std::env::var_os("DOTNET_ROOT").map(PathBuf::from), Some(PathBuf::from(pf).join("dotnet"))].into_iter().flatten().any(|k| {
         std::fs::read_dir(k.join(r"shared\Microsoft.WindowsDesktop.App"))

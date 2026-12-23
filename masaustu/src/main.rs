@@ -21,6 +21,7 @@ mod smb_rehber;
 mod sunucu;
 mod tepsi_panel;
 mod telefon;
+mod teshis;
 mod uyandir;
 mod uyanik;
 mod toast;
@@ -351,6 +352,7 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
             Ok(json!(true))
         }
         "helm.ayarlar" => Ok(kabuk::ayarlar()),
+        "helm.teshis_duzelt" => Ok(teshis::duzelt(&s(0))),
         "helm.mesgul_ayrinti" => Ok(mesgul_ayrinti(app)),
         "helm.mesgul" => Ok(json!(goz_is::mesgul())),
         "helm.bagimliliklar" => Ok(kabuk::ayarlar()["bagimlilik"].clone()),
