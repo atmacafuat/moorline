@@ -138,12 +138,17 @@ public sealed unsafe class Engine
     static readonly string FfmpegFallback = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0-full_build\bin\ffmpeg.exe");
 
     // state shared with UI
-    public volatile string Status = "iPhone bekleniyor";
+    /// <summary>Durum kodu; Helm sayfasi cevirir (kamera.js DURUM), pencere kipi Metin() ile.</summary>
+    public volatile string Status = "iphone_yok";
+    /// <summary>"kod: ayrinti"; sayfa kodu cevirir.</summary>
     public volatile bool Connected;
     public volatile string LastError;
     public double Fps, Mbps;
     public long Frames, BytesIn, Written;
     public DateTime FirstFrame;
+    /// <summary>Sanal kamera gercekten var: telkam-host onu yasadigi surece tutar, surucu kayitli degilse hemen cikar.
+    /// ShmOpened bunu soylemez: esleme ancak bir uygulama kamerayi acinca olusur, sonra da hep acik kalir.</summary>
+    public volatile bool SanalKamera;
     public bool ShmOpened, Mirror, NoWifiDefaults;   // NoWifiDefaults: kayitli telefon ayarlari var, Wi-Fi varsayilanlarini gonderme
     public volatile bool PreviewOn = true;
     public JsonElement Caps, State;
@@ -171,14 +176,25 @@ public sealed unsafe class Engine
     byte* shm;
     Stream ctl;
     readonly object wlock = new();
-    readonly string root;
 
-    public Engine()
+    /// <summary>telkam-host.exe: kur.ps1'in kaydettigi DLL'in yani (kurulu Moorline depoyu bilmez); kayit yoksa ust klasorlerdeki vcam\bin (gelistirme).</summary>
+    public static string HostYolu(string dll, string taban)
     {
-        var d = new DirectoryInfo(AppContext.BaseDirectory);
-        while (d != null && !File.Exists(Path.Combine(d.FullName, "vcam", "bin", "telkam-host.exe"))) d = d.Parent;
-        root = d?.FullName ?? AppContext.BaseDirectory;
+        if (!string.IsNullOrEmpty(dll) && Path.Combine(Path.GetDirectoryName(dll) ?? "", "telkam-host.exe") is var h && File.Exists(h)) return h;
+        for (var d = new DirectoryInfo(taban); d != null; d = d.Parent)
+            if (Path.Combine(d.FullName, "vcam", "bin", "telkam-host.exe") is var p && File.Exists(p)) return p;
+        return null;
     }
+
+    static string KayitliDll()
+    {
+        try { using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\CLSID\{E496FA53-5A62-4F67-A155-F668356D0CD6}\InprocServer32"); return k?.GetValue(null) as string; }
+        catch { return null; }
+    }
+
+    static bool HostAcik() { var l = Process.GetProcessesByName("telkam-host"); foreach (var p in l) p.Dispose(); return l.Length > 0; }
+
+    [DllImport("kernel32")] static extern uint SetThreadExecutionState(uint f);
 
     public void Start()
     {
@@ -211,15 +227,15 @@ public sealed unsafe class Engine
     // after 5 misses. Stop after 2 so retries don't burn the phone's attempts; ApplyLink (new code) resets it.
     volatile int authRejects;
     bool AuthBlocked => Wifi && authRejects >= 2;
-    const string AuthMsg = "Kod reddedildi: telefondaki kodu yeniden girin";
+    const string AuthMsg = "kod_red";
 
     void StartHost()
     {
-        if (Process.GetProcessesByName("telkam-host").Length > 0) return;
-        var exe = Path.Combine(root, "vcam", "bin", "telkam-host.exe");
-        if (!File.Exists(exe)) return;
+        if (HostAcik()) return;
+        var exe = HostYolu(KayitliDll(), AppContext.BaseDirectory);
+        if (exe == null) return;
         try { host = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = Path.GetDirectoryName(exe) }); Job.Add(host); }
-        catch (Exception e) { LastError = "telkam-host: " + e.Message; }
+        catch (Exception e) { LastError = "sanal_kamera: " + e.Message; }
     }
 
     static string FindFfmpeg()
@@ -264,15 +280,30 @@ public sealed unsafe class Engine
     string Why(Exception e)
     {
         if (e is Mux.Err me)
-            return me.Code == -1 ? (lost ? "Kablo çıkarıldı, takılınca devam eder" : "iPhone bekleniyor (USB kablosu)")
-                                 : (lost ? "Odak uygulaması kapandı, açılınca devam eder" : "Odak uygulamasını açın");
-        if (e is ArgumentException) return "Wi-Fi: telefonun IP adresini girin";
-        if (e is InvalidDataException) return "Wi-Fi: kod reddedildi olabilir, kodu kontrol edin";
+            return me.Code == -1 ? (lost ? "kablo_cikti" : "iphone_yok")
+                                 : (lost ? "uygulama_kapandi" : "uygulama_kapali");
+        if (e is ArgumentException) return "ip_gir";
+        if (e is InvalidDataException) return "kod_red";
         if (Wifi && (e is SocketException || e is TimeoutException || e is IOException))
-            return lost ? "Wi-Fi koptu, yeniden bağlanılıyor" : "Wi-Fi: telefon bulunamadı, yeniden deneniyor";
-        if (e is SocketException || e is IOException) return lost ? "Bağlantı koptu, yeniden bağlanılıyor" : "iPhone bekleniyor";
-        return "Hata: " + e.Message;
+            return lost ? "koptu" : "telefon_yok";
+        if (e is SocketException || e is IOException) return lost ? "koptu" : "iphone_yok";
+        return "hata";
     }
+
+    /// <summary>Pencere kipi icin Turkce metin.</summary>
+    public static string Metin(string kod) => kod switch
+    {
+        "bagli" => "Bağlı",
+        "iphone_yok" => "iPhone bekleniyor (USB kablosu)",
+        "kablo_cikti" => "Kablo çıkarıldı, takılınca devam eder",
+        "uygulama_kapali" => "iPhone'da Kamera'yı açın",
+        "uygulama_kapandi" => "iPhone'da Kamera kapandı, açılınca devam eder",
+        "koptu" => "Bağlantı koptu, yeniden bağlanılıyor",
+        "ip_gir" => "Wi-Fi: telefonun IP adresini girin",
+        "kod_red" => "Kod reddedildi: telefondaki kodu yeniden girin",
+        "telefon_yok" => "Telefon bulunamadı, yeniden deneniyor",
+        _ => "Hata",
+    };
 
     // ---------------- pipeline configuration ----------------
     (string codec, int w, int h) Target()
@@ -311,10 +342,10 @@ public sealed unsafe class Engine
             long f0 = Frames;
             if (AuthBlocked) { Status = AuthMsg; Pause(1000); continue; }
             try { RunVideo(); }
-            catch (Exception e) { if (!restart) { Status = Why(e); if (e is not Mux.Err && e is not SocketException && e is not ArgumentException && e is not InvalidDataException && e is not TimeoutException && e is not IOException) LastError = e.Message; } }
+            catch (Exception e) { if (!restart) { Status = Why(e); if (e is not Mux.Err && e is not SocketException && e is not ArgumentException && e is not InvalidDataException && e is not TimeoutException && e is not IOException) LastError = "cozucu: " + e.Message; } }
             Connected = false;
             if (restart) { restart = false; fails = 0; continue; }
-            if (Frames > f0) { lost = true; fails = 1; Status = Wifi ? "Wi-Fi koptu, yeniden bağlanılıyor" : "Bağlantı koptu, yeniden bağlanılıyor"; }
+            if (Frames > f0) { lost = true; fails = 1; Status = "koptu"; }
             else fails++;
             if (WifiIncomplete) fails = 1;
             Pause(Math.Min(5, fails) * 1000);   // backoff 1 -> 5 s
@@ -330,7 +361,8 @@ public sealed unsafe class Engine
         // the control channel tells us the codec / resolution: give it a moment before choosing the decoder
         for (int i = 0; i < 30 && !HasState && !stop && !restart; i++) Thread.Sleep(50);
         if (restart) { try { sock?.Close(); } catch { } return; }
-        Status = "Bağlı"; Connected = true; lost = false;
+        Status = "bagli"; Connected = true; lost = false;
+        SetThreadExecutionState(0x80000001);   // goruntu akarken PC uyumasin (CONTINUOUS|SYSTEM); finally'de kalkar
         var key = KeyOf(); var (codec, W, H) = Target();
         int FS = W * H * 3 / 2;
         runKey = key;
@@ -369,12 +401,13 @@ public sealed unsafe class Engine
         finally
         {
             runKey = null;
+            SetThreadExecutionState(0x80000000);
             try { sock?.Close(); } catch { }
             bool selfExit = p.HasExited;
             try { if (!p.HasExited) p.Kill(true); } catch { }
             reader.Join(1000);
-            if (selfExit && hw && Frames == start && !restart) { useHw = false; LastError = "d3d11va calismadi: " + err; }
-            else if (selfExit && err != null) LastError = err;
+            if (selfExit && hw && Frames == start && !restart) { useHw = false; LastError = "donanim: " + err; }
+            else if (selfExit && err != null) LastError = "cozucu: " + err;
         }
         if (!got && Wifi && !restart && Environment.TickCount64 - t0 < 4000) throw new InvalidDataException("auth");
     }
@@ -537,10 +570,11 @@ public sealed unsafe class Engine
     // ---------------- stats ----------------
     void StatsLoop()
     {
-        long f = 0, by = 0;
+        long f = 0, by = 0; bool once = false;
         while (!stop)
         {
             Nap(1000);
+            bool host = HostAcik(); SanalKamera = host && once; once = host;   // iki kez ust uste: kayitsiz DLL'de hemen cikan host yanip sonmesin
             long nf = Frames, nb = BytesIn;
             Fps = nf - f; Mbps = (nb - by) * 8 / 1e6; f = nf; by = nb;
         }

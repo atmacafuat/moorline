@@ -78,7 +78,7 @@ static class Headless
             var e = K.E; bool on = K.Started;
             var s = new JsonObject
             {
-                ["tur"] = "durum", ["durum"] = on ? e.Status : "Kapalı", ["bagli"] = on && e.Connected,
+                ["tur"] = "durum", ["durum"] = on ? e.Status : "kapali", ["bagli"] = on && e.Connected, ["sanal"] = on && e.SanalKamera,
                 ["fps"] = on ? Math.Round(e.Fps, 1) : 0, ["mbps"] = on ? Math.Round(e.Mbps, 1) : 0,
             }.ToJsonString();
             if (s != last) { last = s; Out(s); }

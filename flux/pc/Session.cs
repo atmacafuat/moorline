@@ -2,10 +2,25 @@ using System.IO;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 namespace Flux;
 
 public sealed class AuthFailed : Exception { public AuthFailed() : base("Kod reddedildi") { } }
+
+/// <summary>Arayuze giden durum kodu (Link.Status). Son: yeniden denemek ise yaramaz, Link durur.</summary>
+public sealed class DurumHata(string kod, bool son = false) : IOException(kod) { public string Kod => Message; public bool Son => son; }
+
+/// <summary>Yakalama yeniden deneme sirasi: once hemen (mod/HDR degisimi), sonra artan aralik, 6'dan sonra vazgec.</summary>
+public sealed class Yeniden
+{
+    static readonly int[] Ms = [0, 500, 1000, 2000, 4000, 8000];
+    int n;
+    /// <param name="saglam">son yakalama bir sure duzgun kare verdi: sayac bastan</param>
+    /// <returns>beklenecek ms; -1 = vazgec</returns>
+    public int Sonraki(bool saglam) { if (saglam) n = 0; return n < Ms.Length ? Ms[n++] : -1; }
+}
 
 /// <summary>Bir telefon oturumu: AUTH/HELLO, monitor modu, CONFIG, yakalama+gonderim, ACK/gecikme, girdi.</summary>
 public sealed class Session
@@ -15,7 +30,14 @@ public sealed class Session
     public volatile Target Tgt;
     public double Fps, Mbps, LatMs, MaxLatMs;
     public long Sent, Dropped, Acked, Bytes;
+    /// <summary>Telefona goruntu gidiyor (ilk kareden sonra). Oturumun surmesi: acik.</summary>
     public volatile bool Live;
+    volatile bool acik;
+    /// <summary>Link'te durur: telefon yeniden baglansa da sayac sifirlanmaz.</summary>
+    public Yeniden Dene = new();
+    volatile DurumHata bitis;
+    long bekleAt, ilkKare, sonKare;   // TickCount64; bekleAt > 0: yakalama kapali, o ana kadar bekleniyor
+    string sonKod;
     public string FfmpegErr => cap?.Err ?? "";
 
     readonly object wl = new(), ql = new();
@@ -50,8 +72,8 @@ public sealed class Session
                 // USB: usbmux tuneli, sifresiz (telefon "usb"yi yalniz yerel donguden kabul eder)
                 Wire.Send(s, wl, Wire.Auth, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { code })));
                 try { f = Wire.Read(s); }
-                catch (SocketException e) when (e.SocketErrorCode == SocketError.TimedOut) { throw new IOException("telefon yanit vermedi"); }
-                catch (Exception e) when (e is IOException or SocketException) { throw new IOException("Flux iPhone'da kapandi"); }
+                catch (SocketException e) when (e.SocketErrorCode == SocketError.TimedOut) { throw new DurumHata("telefon_yanitsiz"); }
+                catch (Exception e) when (e is IOException or SocketException) { throw new DurumHata("uygulama_kapali"); }
             }
             else
             {
@@ -68,15 +90,17 @@ public sealed class Session
             cfg.NW = nw; cfg.NH = nh;
             hz = hr.TryGetProperty("hz", out var hzE) ? Math.Clamp(hzE.GetInt32(), 30, 120) : 60;
 
+            acik = true;
             new Thread(PingLoop) { IsBackground = true }.Start();
-            lock (rc) Start(true);
-            Live = true;
+            try { lock (rc) Start(true); }
+            catch (Exception e) when (e is not DurumHata) { Log("yakalama baslamadi: " + e.Message); throw new DurumHata("hata_yakalama"); }
             new Thread(StatLoop) { IsBackground = true }.Start();
             ReadLoop();
         }
+        catch when (bitis != null) { throw bitis; }
         finally
         {
-            Live = false;
+            acik = Live = false;
             try { s.Close(); } catch { }
             // Apply/Watchdog rc altinda yeni yakalama kuruyor olabilir: bitmesini bekle, sonra kapat (sahipsiz ffmpeg/ekran kalmasin)
             lock (rc) { try { cap?.Dispose(); } catch { } }
@@ -92,44 +116,63 @@ public sealed class Session
         Target tg = attach ? fixedTg : Tgt;
         if (tg == null)
         {
-            tg = Display.AttachVdd(w, h, hz, cfg.Pos);
-            // sanal ekran var ama takilamadi: ana ekrani sessizce aynalama
-            if (tg == null && Display.VddDevice() != null) throw new IOException($"sanal ekran {w}x{h} moduna alinamadi");
-            tg ??= Display.Pick(cfg.Monitor);
-            if (tg == null) throw new IOException("monitor bulunamadi");
+            // sanal ekran yok ya da takilamadi: ana ekrani sessizce aynalama; yalniz ayarda acikca secilen monitor
+            bool var = Display.VddDevice() != null;
+            tg = var ? Display.AttachVdd(w, h, hz, cfg.Pos) : Display.Bul(cfg.Monitor);
+            if (tg == null) throw new DurumHata("hata_sanal_ekran", !var);
         }
-        if (!tg.Vdd) { w = tg.W; h = tg.H; }   // sanal ekran yoksa mevcut monitoru oldugu gibi yakala
+        if (!tg.Vdd) { w = tg.W; h = tg.H; }   // secilen monitoru oldugu gibi yakala
         Tgt = tg; ResText = $"{tg.W}x{tg.H}";
         curW = w; curH = h; curRate = cfg.Mbps; curPos = cfg.Pos;
         SendConfig();
         ps = null; sentKey = false; lock (ql) inflight.Clear();
+        bekleAt = ilkKare = 0;
         Capture c = null;
         c = new Capture(tg, cfg.Mbps, Math.Min(hz, 60), Display.Hdr(tg.Device), (au, key) => { if (cap == c) OnAu(au, key); });   // eski yakalamanin artiklari gitmesin
         cap = c;
         c.Start();
+        sonKod = null;
     }
 
     static readonly string LogPath = Path.Combine(Path.GetTempPath(), "flux.log");
-    static void Log(string m) { try { File.AppendAllText(LogPath, $"{DateTime.Now:HH:mm:ss} {m}\n"); } catch { } }
+    static void Log(string m) { try { if (new FileInfo(LogPath) is { Exists: true, Length: > 262144 }) File.Delete(LogPath); File.AppendAllText(LogPath, $"{DateTime.Now:HH:mm:ss} {m}\n"); } catch { } }
 
-    /// <summary>ddagrab masaustu erisimini kaybedince (yeni pencere, mod degisimi) ffmpeg kapanir; yeniden baslat.</summary>
+    // ffmpeg'in NVENC'i hic acamadigini soyleyen satirlari ("nvenc" tek basina olmaz: her satirin onekinde gecebilir)
+    static readonly Regex Nv = new("nvcuda|nvEncodeAPI|No capable devices|required nvenc API|required Nvidia driver", RegexOptions.IgnoreCase);
+
+    /// <summary>ddagrab masaustu erisimini kaybedince (yeni pencere, mod degisimi) ffmpeg kapanir; yeniden baslat (Yeniden sirasiyla, sonra vazgec).</summary>
     void Watchdog()
     {
         lock (rc)
         {
-            if (!Live || cap == null) return;
-            bool hdrFlip = cap.Alive && Display.Hdr(Tgt.Device) != cap.Hdr;   // HDR acildi/kapandi: dogru bit derinligiyle yeniden kur
-            if (cap.Alive && !hdrFlip) return;
-            Log(hdrFlip ? "HDR degisti, yakalama yeniden kuruluyor" : $"yakalama durdu, yeniden baslatiliyor: {cap.Err.Trim()}");
+            if (!acik || cap == null) return;
+            long simdi = Environment.TickCount64;
+            if (bekleAt > simdi) return;
+            if (bekleAt == 0)
+            {
+                bool hdrFlip = cap.Alive && Display.Hdr(Tgt.Device) != cap.Hdr;   // HDR acildi/kapandi: dogru bit derinligiyle yeniden kur
+                if (cap.Alive && !hdrFlip) return;
+                string err = cap.Err.Trim();
+                cap.Dispose();
+                Log(hdrFlip ? "HDR degisti, yakalama yeniden kuruluyor" : $"yakalama durdu, yeniden baslatiliyor: {err}");
+                if (!hdrFlip)
+                {
+                    // kilit ekrani / UAC: masaustu yakalanamaz ama gecici; deneme hakki harcanmaz
+                    if (!Display.MasaustuAcik()) { Live = false; bekleAt = simdi + 1000; return; }
+                    string kod = Nv.IsMatch(err) ? "hata_nvidia" : sonKod ?? "hata_yakalama";
+                    int ms = kod == "hata_nvidia" && Sent == 0 ? -1 : Dene.Sonraki(ilkKare > 0 && sonKare - ilkKare >= 3000);
+                    if (ms < 0) { Log("vazgecildi: " + kod); bitis = new DurumHata(kod, true); Close(); return; }
+                    if (ms > 0) { Live = false; bekleAt = simdi + ms; return; }
+                }
+            }
+            bekleAt = 0;
             try
             {
-                cap.Dispose();
                 // topoloji degismis olabilir (output_idx kayar): hedefi tazele, VDD kaybolduysa yeniden tak
-                var cur = Display.List().FirstOrDefault(t => t.Device == Tgt.Device);
-                Tgt = cur ?? (Tgt.Vdd && fixedTg == null ? null : Tgt);
+                if (Tgt != null) Tgt = Display.List().FirstOrDefault(t => t.Device == Tgt.Device) ?? (Tgt.Vdd && fixedTg == null ? null : Tgt);
                 Start(false);
             }
-            catch (Exception e) { Log("yeniden baslatma hatasi: " + e.Message); }
+            catch (Exception e) { sonKod = (e as DurumHata)?.Kod; Log("yeniden baslatma hatasi: " + e.Message); }
         }
     }
 
@@ -150,7 +193,7 @@ public sealed class Session
     {
         lock (rc)
         {
-            if (!Live || cap == null) return;
+            if (!acik || cap == null) return;
             try
             {
                 var (w, h) = cfg.Size(nw, nh);
@@ -188,7 +231,7 @@ public sealed class Session
 
     void PingLoop()
     {
-        try { while (s.Connected && (Live || cap == null)) { Thread.Sleep(2000); Wire.Send(s, wl, Wire.Ping, default, c: sec); } } catch { }
+        try { while (s.Connected && acik) { Thread.Sleep(2000); Wire.Send(s, wl, Wire.Ping, default, c: sec); } } catch { }
     }
 
     void ReadLoop()
@@ -214,6 +257,7 @@ public sealed class Session
     void OnAu(byte[] au, bool key)
     {
         long ts = Wire.NowUs;
+        sonKare = Environment.TickCount64; if (ilkKare == 0) ilkKare = sonKare;
         lock (ql)
         {
             if (inflight.Count > 0 && ts - inflight.Peek() > 1_000_000) inflight.Clear();   // ACK'ler kayboldu
@@ -223,6 +267,7 @@ public sealed class Session
         au = WithParams(au, ts);
         try { Wire.Send(s, wl, Wire.Video, Wire.U64(ts), au, c: sec); } catch { Close(); return; }
         if (key) sentKey = true;
+        Live = acik;
         Interlocked.Increment(ref Sent); Interlocked.Add(ref Bytes, au.Length);
         Tap?.Invoke(au, key);
     }
@@ -260,10 +305,13 @@ public sealed class Session
         psTs = ts; return r;
     }
 
+    [DllImport("kernel32")] static extern uint SetThreadExecutionState(uint f);
+
     void StatLoop()
     {
+        SetThreadExecutionState(0x80000003);   // oturum boyunca PC ve ekran uyumasin (CONTINUOUS|SYSTEM|DISPLAY); is parcacigi bitince kalkar
         long s0 = 0, b0 = 0; var t0 = DateTime.UtcNow;
-        while (Live)
+        while (acik)
         {
             Thread.Sleep(500); Watchdog(); Thread.Sleep(500); Watchdog();
             var now = DateTime.UtcNow; double dt = (now - t0).TotalSeconds; t0 = now;

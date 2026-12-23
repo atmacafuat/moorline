@@ -51,6 +51,7 @@
           ${SAHNE}
           <canvas class="cn-dalga" aria-hidden="true"></canvas>
           <span class="cip" data-d="kapali" role="status"><i></i><span class="ct"></span></span>
+          <button class="btn kucuk net" data-url="https://dotnet.microsoft.com/download/dotnet/10.0" hidden>${t('ekran.net_indir')}</button>
         </section>
         <section class="kutu cn-bt" data-g>
           <div class="cn-calan" hidden><span class="kapak">${I.nota}<img alt=""></span><span class="metin"><span class="m1"></span><span class="m2"></span></span>
@@ -102,19 +103,22 @@
 
   const svDol = v => { const e = $('.cn-sv'); e.style.setProperty('--v', v); e.classList.toggle('az', v < 14); };
   const dengeYaz = b => Math.abs(b) < .01 ? '' : (b < 0 ? 'L ' : 'R ') + Math.round(Math.abs(b) * 100);
+  const HATA = { bicim: t('ses.h_bicim'), cikis: t('ses.h_cikis'), cihaz_yok: t('ses.h_cihaz_yok') };  // ses.exe hata kodları ("kod: ayrıntı")
+  const hataOf = h => HATA[h.split(':')[0]] || t('ses.hata');
   function cip(x) {
     const s = x.s || {}, y = x.ayar.yol;
+    if (x.net_yok) return ['hata', t('ekran.net_gerek')];
     if (x.eksik) return ['hata', t('ses.exe_yok')];
     if (x.hata && !x.surec) return ['hata', x.hata];
     if (y === 'kapali') return ['kapali', t('ses.kapali')];
     if (!x.surec || !s.tur) return ['bekliyor', '…'];
     if (y === 'bt') {
       const b = s.bt || {}, ad = b.ad || '';
-      return b.asama === 'bagli' ? ['bagli', ad || t('ses.bagli')] : b.asama === 'hata' ? ['hata', b.hata || t('ses.hata')] : b.asama === 'bekliyor' ? ['bekliyor', ad || t('ses.bekliyor')] : ['kapali', '—'];
+      return b.asama === 'bagli' ? ['bagli', ad || t('ses.bagli')] : b.asama === 'hata' ? ['hata', hataOf(b.hata || '')] : b.asama === 'bekliyor' ? ['bekliyor', ad || t('ses.bekliyor')] : ['kapali', '—'];
     }
     const a = s.yayin || {};
     if (a.link) return ['bagli', `USB · ${Math.round(a.gecikme_ms)} ms`];
-    return a.hata ? ['hata', a.hata] : ['bekliyor', t('ses.bekliyor')];
+    return a.hata ? ['hata', hataOf(a.hata)] : ['bekliyor', t('ses.bekliyor')];
   }
 
   // akış oranı: paket sayacının artış hızı, görülen en yüksek hıza göre (0..1). Yalnız ≥0,4 sn aralıkla güncellenir.
@@ -151,6 +155,7 @@
     g.classList.toggle('on', acik); g.setAttribute('aria-pressed', acik);
     $('[data-a=tampon]')._sec?.(String(a.tampon));
     const [dd, mt] = cip(x), c = $('.cip');
+    $('.net').hidden = !x.net_yok;
     c.dataset.d = dd; c.querySelector('.ct').textContent = mt; c.title = mt;
     const yolAd = { kapali: t('ses.kapali'), bt: 'Bluetooth', yayin: t('ses.yayin') }[a.yol] || '';
     kok.querySelector('.sbas small').innerHTML = `<i class="nokta ${dd === 'bagli' ? '' : dd === 'hata' || a.yol === 'kapali' ? 'o' : 'sonuk'}"></i>${esc(a.yol === 'kapali' || dd === 'kapali' ? yolAd : `${yolAd} · ${mt}`)}`;

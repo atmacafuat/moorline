@@ -169,10 +169,12 @@ def calistir(exe, dosya):
     kontrol("bilinmeyen komut ve bozuk json -> hata, surec ayakta", bool(h and h2) and od.p.poll() is None, f"{h} {h2}")
 
     # baglanti
-    od.yolla(komut="baglanti", mode="wifi", ip="10.9.8.7", code="123 456")
+    od.yolla(komut="baglanti", mode="wifi")
+    kontrol("wifi v1'de kapali -> hata", (od.bekle(lambda m: m.get("tur") == "hata") or {}).get("mesaj") == "wifi disabled")
+    od.yolla(komut="baglanti", mode="usb", ip="10.9.8.7", code="123 456")
     a = od.bekle(lambda m: m.get("tur") == "olay" and m.get("ad") == "ayar")
     s = ayar()
-    kontrol("baglanti -> settings.json Mode/Ip/Code", (s["Mode"], s["Ip"], s["Code"]) == ("wifi", "10.9.8.7", "123 456") and bool(a), f"{s['Mode']} {s['Ip']} {s['Code']}")
+    kontrol("baglanti -> settings.json Mode/Ip/Code", (s["Mode"], s["Ip"], s["Code"]) == ("usb", "10.9.8.7", "123 456") and bool(a), f"{s['Mode']} {s['Ip']} {s['Code']}")
     od.yolla(komut="baglanti", mode="bluetooth")
     kontrol("baglanti gecersiz mode -> hata", bool(od.bekle(lambda m: m.get("tur") == "hata")))
     od.yolla(komut="baglanti", mode="usb")
@@ -231,7 +233,7 @@ def calistir(exe, dosya):
     # baglan
     od.goruldu = []
     od.yolla(komut="baglan")
-    d = od.bekle(lambda m: m.get("tur") == "durum" and m.get("durum") != "Kapalı", 4)
+    d = od.bekle(lambda m: m.get("tur") == "durum" and m.get("durum") != "kapali", 4)
     kontrol("baglan sonrasi durum akiyor", bool(d), json.dumps(d, ensure_ascii=False))
     time.sleep(1.0)
     host_yeni = pids("telkam-host.exe") - on_host

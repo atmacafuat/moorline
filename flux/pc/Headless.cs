@@ -12,6 +12,7 @@ namespace Flux;
 /// cikis: {"tur":"merhaba","surum":1,"ayar":{..}} ; degisince en cok 2/sn {"tur":"durum",..} ;
 ///        {"tur":"olay","ad":"baglandi"|"koptu"|"ayar",..} ; {"tur":"hata","mesaj":..}
 /// giris: {"komut":"baglan"|"kes"|"ayir"|"ayar"|"cik"} ; ayar alanlari: mode, ip, code, res (0-2), mbps, rot, pos.
+/// "durum" ve kalici hatadaki "mesaj" kisa koddur (Link.Status), metne sayfa cevirir. Kalici hatadan sonra surec cikar (kod 3).
 /// Ilk "baglan"a kadar Link baslamaz: ffmpeg yok, ag denemesi yok. stdin EOF = "cik".
 /// </summary>
 static class Headless
@@ -19,6 +20,7 @@ static class Headless
     static readonly BlockingCollection<string> outq = new(256);
     static readonly Link link = new();
     static bool started;
+    static Thread writer;
 
     // okuyucu durursa satir duser, akis tikanmaz; kapanista (CompleteAdding sonrasi) sessiz
     static void Emit(object o) { try { outq.TryAdd(JsonSerializer.Serialize(o)); } catch { } }
@@ -33,7 +35,7 @@ static class Headless
     public static int Run()
     {
         var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
-        var writer = new Thread(() => { try { foreach (var l in outq.GetConsumingEnumerable()) stdout.WriteLine(l); } catch { } }) { IsBackground = true, Name = "flux-out" };
+        writer = new Thread(() => { try { foreach (var l in outq.GetConsumingEnumerable()) stdout.WriteLine(l); } catch { } }) { IsBackground = true, Name = "flux-out" };
         writer.Start();
         Emit(new { tur = "merhaba", surum = 1, ayar = Ayar() });
         Session.SettingsChanged += () => Emit(new { tur = "olay", ad = "ayar", ayar = Ayar() });
@@ -47,10 +49,15 @@ static class Headless
             try { if (!Handle(JsonNode.Parse(line))) break; }
             catch (Exception e) { Hata("gecersiz komut: " + e.Message); }
         }
+        Kapat();
+        return 0;
+    }
+
+    static void Kapat()
+    {
         link.Shutdown();
         outq.CompleteAdding();
         writer.Join(1000);
-        return 0;
     }
 
     /// <returns>false: cik</returns>
@@ -95,12 +102,14 @@ static class Headless
         string last = ""; bool wasLive = false;
         while (true)
         {
+            // kalici hata (surucu yok, NVENC yok, yakalama olmuyor): tek kod yolla ve cik; Moorline hatayi gosterir, Baslat yine acik
+            if (link.Olum is { } olum) { Hata(olum); Kapat(); Environment.Exit(3); }
             var ses = link.Cur; var c = Cfg.I;
             bool live = ses?.Live == true && link.Enabled;
             var (w, h) = c.Size(c.NW, c.NH);
             string st = JsonSerializer.Serialize(new
             {
-                tur = "durum", durum = link.Status, canli = live, telefon = live ? ses.Phone : "",
+                tur = "durum", durum = live ? "canli" : link.Status, canli = live, telefon = live ? ses.Phone : "",
                 ms = live && ses.Acked > 0 ? (int)Math.Round(ses.LatMs) : 0, fps = live ? (int)Math.Round(ses.Fps) : 0, mbps = live ? (int)Math.Round(ses.Mbps) : 0,
                 link = c.Mode, guvenli = live && ses.Secure, cozunurluk = live && ses.ResText != "" ? ses.ResText : $"{w}x{h}",
             });

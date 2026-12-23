@@ -20,7 +20,7 @@ sealed class Yayin
     readonly List<(Socket s, string yol)> baglar = new();
     readonly ManualResetEvent dur = new(true);
     public volatile string Yol = "";          // etkin yol: "" | "usb"
-    public volatile string Hata = "";
+    public volatile string Hata = "";         // kod: "bicim" (ses.js HATA çevirir)
     public long Paket;
     public bool Acik { get; private set; }
     public event Action Degisti;
@@ -66,10 +66,10 @@ sealed class Yayin
         try
         {
             var j = JsonNode.Parse(satir);
-            if ((int?)j["v"] != 1 || (int?)j["sr"] != Oynatici.SR || (int?)j["ch"] != 2 || (string)j["fmt"] != "s16le") { Hata = "biçim desteklenmiyor"; return false; }
+            if ((int?)j["v"] != 1 || (int?)j["sr"] != Oynatici.SR || (int?)j["ch"] != 2 || (string)j["fmt"] != "s16le") { Hata = "bicim"; return false; }
             return true;
         }
-        catch { Hata = "bozuk başlık"; return false; }
+        catch { Hata = "bicim"; return false; }
     }
 
     static bool Oku(Socket s, Span<byte> b)
@@ -98,7 +98,7 @@ sealed class Yayin
                 {
                     int uz = (int)BinaryPrimitives.ReadUInt32LittleEndian(bas);
                     int pcm = uz - 8;
-                    if (pcm < 0 || pcm > veri.Length || (pcm & 3) != 0) { Hata = "bozuk paket"; break; }
+                    if (pcm < 0 || pcm > veri.Length || (pcm & 3) != 0) { Hata = "bicim"; break; }
                     if (!Oku(s, veri.AsSpan(0, pcm))) break;
                     if (etkin != s) { etkin = s; oy.Sifirla(); Yol = yol; Degisti?.Invoke(); }
                     oy.Yaz(pv, pcm);

@@ -69,7 +69,7 @@ sealed class Bt
             bag?.Dispose(); bag = null;
             Asama = "bekliyor"; Degisti?.Invoke();
             var b = AudioPlaybackConnection.TryCreateFromId(Secili);
-            if (b == null) { Asama = "hata"; Hata = "cihaz yok"; Planla(); return; }
+            if (b == null) { Asama = "hata"; Hata = "cihaz_yok"; Planla(); return; }
             b.StateChanged += (s, _) =>
             {
                 if (s.State == AudioPlaybackConnectionState.Closed && s == bag && Secili != "") { Asama = Oto ? "bekliyor" : "kapali"; Degisti?.Invoke(); Planla(); }
