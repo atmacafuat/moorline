@@ -1307,6 +1307,7 @@ pub fn yerel_ipler() -> Vec<String> {
 
 #[cfg(test)]
 mod dene {
+    use std::os::windows::process::CommandExt;
     use super::*;
 
     #[test]
