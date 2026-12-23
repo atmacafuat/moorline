@@ -16,7 +16,7 @@
 
   // ---- Bildirimler: telefon → PC açık (tür tür), PC → telefon varsayılan kapalı ----
   const YON = {
-    tel_pc: { ad: t('ayar.y_tel_pc'), ik: 'phone', acik: true, tur: [['inceleme', 'goz', t('ayar.t_inceleme')], ['pil', '#pil', t('ayar.t_pil')], ['conch', 'ses', t('ayar.t_ses')], ['dosya', 'wake', t('ayar.t_dosya')], ['pano', '#pano', t('ayar.t_pano')]] },
+    tel_pc: { ad: t('ayar.y_tel_pc'), ik: 'phone', acik: true, tur: [['pil', '#pil', t('ayar.t_pil')], ['dosya', 'wake', t('ayar.t_dosya')], ['pano', '#pano', t('ayar.t_pano')]] },
     pc_tel: { ad: t('ayar.y_pc_tel'), ik: 'pc', acik: false, tur: [['inceleme', 'goz', t('ayar.t_inceleme')], ['dosya', 'wake', t('ayar.t_dosya')]] },
   };
   function bilOku(s = {}) {
@@ -91,6 +91,19 @@
   // "Telefon ekle · QR göster": eşleşme ekranı (cihaz.js); telefon yokken üstteki satır zaten "Telefonu bağla"
   $('#a-cih .grup').insertAdjacentHTML('beforeend', `<button class="satir" id="a-ekle" hidden><span class="ikon">${ic('arti')}</span><div class="metin"><div class="m1">${t('ayar.telefon_ekle')}</div></div><span class="a-lb">${t('ayar.qr_goster')}</span></button>`);
   $('#a-ekle').onclick = () => Helm.eslesAc?.();
+  // Hakkında › güncelleme denetle: yalnız güncellemeli derlemede (köprüde metot varsa)
+  function gunKur() {
+    if (!Helm.api('helm')?.guncel_denetle) return;
+    $('#a-bag').insertAdjacentHTML('beforebegin', `<button class="satir" id="a-gun"><span class="ikon">${ic('tekrar')}</span><div class="metin"><div class="m1">${t('ayar.gun_denetle')}</div><div class="m2" role="status"></div></div></button>`);
+    const b = $('#a-gun'), m = b.querySelector('.m2');
+    b.onclick = async () => {
+      b.disabled = true; m.textContent = t('ayar.gun_bakiliyor');
+      let r = null;
+      try { r = await Helm.api('helm').guncel_denetle(); } catch (e) { console.error(e); }
+      m.textContent = r?.d === 'yok' ? t('ayar.gun_yok') : r?.s ? t('kabuk.guncel', { s: r.s }) : t('ayar.gun_hata');
+      b.disabled = false;
+    };
+  }
   document.addEventListener('helm-telefon', e => { if (Helm.gorunur('ayarlar')) telefon(e.detail); });
 
   async function kumanda() {
@@ -142,7 +155,7 @@
   }
 
   Helm.sayfa('ayarlar', {
-    baslat() { Helm.seg($('#temasec')); Helm.temaYenile(); bilCiz(); },
+    baslat() { Helm.seg($('#temasec')); Helm.temaYenile(); bilCiz(); gunKur(); },
     gorunur(acik) {
       if (!acik) { clearTimeout(zam); return; }
       modKur(); kisayol(); telefon(Helm.tel); bilAl(); smbAl();

@@ -48,6 +48,8 @@ def kopru(ad, metod, args):
         if metod == "smb_ayar":
             SMB["ayar"] = True
             return True
+        if metod == "guncel_denetle":
+            return {"d": "yok"}
         if metod == "ayarlar":
             return {"surum": "1.4.0", "bagimlilik": [{"ad": "ffmpeg", "kim": "Göz", "var": True}, {"ad": "VDD", "kim": "Ekran", "var": False}]}
         return None
@@ -151,6 +153,9 @@ with sync_playwright() as pw:
         p.click("#a-smb-ayar"); p.wait_for_timeout(150)
         bak(f"SMB: kopyala + paylaşım ayarı köprüsü ({t})", SMB.get("pano") == "smb://192.168.1.40" and SMB.get("ayar") is True, SMB)
         p.screenshot(path=str(OUT / f"1-ayarlar-{t}.png"))
+        p.click("#a-gun"); p.wait_for_timeout(200)
+        bak(f"güncelleme denetle: sonuç satırda ({t})", p.inner_text("#a-gun .m2") == T("Güncel"))
+        bak(f"telefon → PC: yalnız göndereni olan türler ({t})", p.evaluate("[...document.querySelectorAll('[data-yon=tel_pc] .a-tur .anh')].map(b=>b.dataset.t).join()") == "pil,dosya,pano")
         # tür anahtarı saklanır
         p.click("#a-bil .anh[data-y=tel_pc][data-t=pil]"); p.wait_for_timeout(150)
         s = BIL.get("son") or {}

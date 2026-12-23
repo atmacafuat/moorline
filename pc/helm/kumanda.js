@@ -290,9 +290,7 @@
 
   /* ---------- eşleşme kodu ---------- */
   const CEVRE = 2 * Math.PI * 20;
-  async function kodUret() {  // telefon eşleşmesi artık uygulama düzeyinde: helm/cihaz.js (QR + onay + izinler)
-    window.Helm?.git('ayarlar'); setTimeout(() => document.getElementById('esle')?.click(), 80);
-  }
+  const kodUret = () => Helm.eslesAc?.();  // telefon eşleşmesi artık uygulama düzeyinde: helm/cihaz.js (QR + onay + izinler)
   function kodCiz(yeni) {
     const var_ = !!S.kod && S.kalan > 0, hal = $('.km-hal'), on = $('.km-halka .on');
     if (var_) {
