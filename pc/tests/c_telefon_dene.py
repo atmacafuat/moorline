@@ -185,5 +185,26 @@ with Exe() as x:
     bak("conch zaten", kum("/kumanda/calistir", b'{"id":"conch"}') == (200, {"durum": "zaten"}))
     bak("izin listesinde pano/conch", set(kd["izinler"]) >= {"pano", "conch"}, kd["izinler"])
 
+    # ---- ortak pano geçmişi: A'nın metni B'ye geçmez ----
+    q = parse_qs(urlsplit(x.call("goz.eslestirme_ac")["metin"]).query)
+    st, e = iste("POST", "/eslestir", {"sir": q["s"][0], "ad": "İkinci"})
+    J2 = e["jeton"]
+    x.call("goz.cihaz_onayla", e["cihaz"])
+    bak("geçmiş: izinsiz 403", iste("GET", "/telefon/pano/gecmis", jeton=J2) == (403, {"hata": "izin"}))
+    x.call("goz.cihaz_izin", e["cihaz"], "pano", True)
+    A_METNI = "yalnız A'nın"
+    gor = lambda j: {o["metin"]: (o["kaynak"], o["cihaz"]) for o in iste("GET", "/telefon/pano/gecmis", jeton=j)[1]["ogeler"]}  # noqa: E731
+    iste("POST", "/telefon/pano", {"metin": A_METNI}, J)
+    pc = {o["metin"]: (o["kaynak"], o["cihaz"]) for o in x.call("helm.pano_gecmis")["ogeler"]}
+    bak("geçmiş: telefonun metni PC'de adıyla", pc.get(A_METNI) == ("telefon", "Deneme"), pc.get(A_METNI))
+    bak("geçmiş: A kendi metnini ve PC'ninkini görür", gor(J).get(A_METNI) == ("telefon", "Deneme") and gor(J).get("yeni pc") == ("pc", ""))
+    bak("geçmiş: B yalnız PC'ninkini görür", A_METNI not in gor(J2) and gor(J2).get("yeni pc") == ("pc", "") and all(v[0] == "pc" for v in gor(J2).values()))
+    x.call("goz.deneme_pano", "araya giren", False)
+    iste("GET", "/telefon/pano", jeton=J2)
+    x.call("goz.deneme_pano", A_METNI, False)  # Pano sayfasından geri kopya
+    st, p5 = iste("GET", "/telefon/pano", jeton=J2)
+    bak("A'nın metni PC'de geri kopyalanınca da B'ye geçmez", A_METNI not in gor(J2) and p5["metin"] is None and p5["kaynak"] == "telefon", p5)
+    bak("geçmiş: parola yöneticisi kopyası yok", "gizli parola" not in str(x.call("helm.pano_gecmis")))
+
 print(f"\n{sum(SONUC)}/{len(SONUC)} geçti")
 sys.exit(0 if all(SONUC) else 1)

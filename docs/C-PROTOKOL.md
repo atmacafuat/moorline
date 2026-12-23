@@ -52,9 +52,11 @@ GET /telefon/pano
 ```
 GET /telefon/pano/gecmis
 ```
-- `200 {"ogeler": [{"id": <int>, "metin": "<metin>", "zaman": <unix sn>}]}` — en yeni başta, en çok 20.
+- `200 {"ogeler": [{"id": <int>, "metin": "<metin>", "zaman": <unix sn>, "kaynak": "pc" | "telefon", "cihaz": "<ad>"}]}` — en yeni başta, en çok 20.
+- Telefon PC'nin kopyalarını ve kendi yolladıklarını alır (`cihaz` PC'ninkinde boş). Başka telefonun metni verilmez; PC'de
+  Pano sayfasından geri kopyalansa da (1.2'de de `metin` null). PC'nin kendi sayfası hepsini gösterir.
 - PC `AddClipboardFormatListener` ile dinler; liste yalnız bellekte, diske yazılmaz, PC kapanınca gider.
-- Parola yöneticisi biçimleri (1.2) ve telefonun `POST /telefon/pano` ile yazdığı metin listeye girmez.
+- Parola yöneticisi biçimleri (1.2) listeye girmez. iPhone'da böyle bir işaret okunamaz: telefondan gelen her metin girer.
   Aynı metin yeniden kopyalanırsa başa geçer. Boş/256 KB üstü metin girmez.
 - İzin 1. bölümdeki `pano` izni; kapalıysa `403 {"hata":"izin"}`. Telefon dokunulan öğeyi kendi panosuna yazar.
 

@@ -97,6 +97,10 @@ pub fn deneme_pano(metin: Option<String>, gizli: bool) -> Value {
     let mut s = SAHTE.lock().unwrap();
     if metin.is_some() || gizli {
         *s = (s.0 + 1, metin, gizli);
+        let h = crate::pano_gecmis::Ham { dis: gizli, gecmis: None, bulut: None, sira: s.0, metin: s.1.clone() };
+        drop(s); // pano_ver kilitleri ters sırada alır
+        crate::pano_gecmis::ekle(h); // deneme kipinde dinleyici yok
+        s = SAHTE.lock().unwrap();
     }
     json!({"metin": s.1})
 }
@@ -145,8 +149,9 @@ fn pano_al(cid: &str) -> Value {
         };
         if let Some(y) = yeni.filter(|y| *y != p.2) {
             p.1 += 1;
+            // Telefonun metni PC'de geri kopyalandıysa yine onun: öteki telefona geçmez.
+            p.3 = y.as_deref().map(crate::pano_gecmis::sahibi).unwrap_or_default();
             p.2 = y;
-            p.3.clear();
         }
     }
     pano_yanit(p.1, &p.2, &p.3, cid)
@@ -159,10 +164,10 @@ fn pano_yanit(surum: u64, metin: &Option<String>, kaynak: &str, cid: &str) -> Va
     json!({"surum": surum, "metin": if ver { metin.clone() } else { None }, "kaynak": if telefon { "telefon" } else { "pc" }})
 }
 
-fn pano_ver(cid: &str, m: &str) -> Option<u64> {
+fn pano_ver(cid: &str, cihaz: &str, m: &str) -> Option<u64> {
     let mut p = PANO.lock().unwrap();
-    // Telefonun metni PC geçmişine girmez: yazma sonrası sıra numarası geçmiş dinleyicisine bildirilir.
-    p.0 = Some(crate::pano_gecmis::telefondan(|| yaz(m).then(sira))?);
+    // Geçmişe telefonun adıyla girer; yazma sonrası sıra numarası dinleyiciye bildirilir ki PC kopyası saymasın.
+    p.0 = Some(crate::pano_gecmis::telefondan(cid, cihaz, m, || yaz(m).then(sira))?);
     p.1 += 1;
     p.2 = Some(m.into());
     p.3 = cid.into();
@@ -242,11 +247,11 @@ pub(crate) fn http<S: Read + Write>(r: &mut BufReader<S>, i: &crate::sunucu::Ist
     let bos = json!({});
     match (i.yontem.as_str(), yol) {
         (_, "/telefon/pano" | "/telefon/pano/gecmis") if !iz("pano") => yanit(r, 403, json!({"hata": "izin"})),
-        ("GET", "/telefon/pano/gecmis") => yanit(r, 200, crate::pano_gecmis::liste()),
+        ("GET", "/telefon/pano/gecmis") => yanit(r, 200, crate::pano_gecmis::liste(Some(cid))),
         ("GET", "/telefon/pano") => yanit(r, 200, pano_al(cid)),
         ("POST", "/telefon/pano") => match g().and_then(|g| g["metin"].as_str().map(String::from)) {
             None => yanit(r, 400, json!({"hata": "govde"})),
-            Some(m) => match pano_ver(cid, &m) {
+            Some(m) => match pano_ver(cid, c["ad"].as_str().unwrap_or(""), &m) {
                 Some(s) => yanit(r, 200, json!({"surum": s})),
                 None => yanit(r, 503, json!({"hata": "pano"})),
             },
