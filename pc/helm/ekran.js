@@ -168,7 +168,7 @@
     }
     b.disabled = as === 'eksik';
     b.classList.toggle('yukle', (mesgul && !acik) || as === 'basliyor');
-    b.setAttribute('aria-busy', mesgul ? 'true' : 'false');  // başlarken / ffmpeg inerken Durdur tıklanabilir kalır
+    b.setAttribute('aria-busy', mesgul || as === 'basliyor' && d.metin !== 'indiriliyor' ? 'true' : 'false');  // ffmpeg inerken Durdur tıklanabilir kalır
     $('[data-e=ayir]').hidden = !canli;
     // ayarlar
     $$('.segm').forEach(s => { const v = String(a[s.dataset.a]); if (s.querySelector('button.on')?.dataset.v !== v) s._sec?.(v); });

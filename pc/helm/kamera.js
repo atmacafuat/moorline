@@ -192,7 +192,7 @@
       b.classList.toggle('ana', !kapat);
     }
     b.disabled = a === 'eksik';
-    b.toggleAttribute('aria-busy', !!b._bas);
+    b.toggleAttribute('aria-busy', !!b._bas || a === 'basliyor' && d.durum !== 'indiriliyor');  // çift tık yeni açılanı durdurmasın
     // bağlantı
     const ms = $('.mod');
     if (ms.querySelector('.on')?.dataset.v !== mod) ms._sec(mod, false);
