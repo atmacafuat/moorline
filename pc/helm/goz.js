@@ -70,7 +70,7 @@ function uc(metin){  // link kutudan Sırada listesine (parti varsa film şeridi
 async function linkGonder(metin){
   const f=$('#ekle'), url=(metin.match(/https?:\/\/\S+/)||[''])[0];
   if(url){  // aynı link: sıradaysa satırı parlat, incelendiyse kartı göster
-    const a=linkAnahtar(url), bek=[...(durum.bekleyenler||[]),...(durum.islenenler||[])].find(x=>linkAnahtar(x.ad||'')===a);
+    const a=linkAnahtar(url), bek=[...(durum.bekleyenler||[]),...(durum.islenenler||[])].find(x=>linkAnahtar(x.ad||'')===a&&!x.tekrar);  // hatadan sonra bekleyen: yeniden eklemek hemen dener
     if(bek){tost(t('goz.zaten_sirada'),{alt:adKisa(url)});$$(`[data-oid="${bek.id}"]`).forEach(x=>{x.classList.remove('parla');void x.offsetWidth;x.classList.add('parla');setTimeout(()=>x.classList.remove('parla'),900)});$('#linkk').value='';return}
     const r=INC.find(x=>x.url&&linkAnahtar(x.url)===a);
     if(r){tost(t('goz.zaten_incelendi'),{alt:r.baslik,eylem:[t('goz.ac'),()=>detay(r.id)]});kartParla(r.id);$('#linkk').value='';return}}
@@ -357,7 +357,7 @@ function gonCiz(){
   const bar=top?`<div class="g-parca">${say.filter(x=>x[0]).map(([n,,c])=>`<i style="--f:${n};background:${c}"></i>`).join('')}</div><div class="g-lej">${say.map(([n,a,c])=>`<span><i style="background:${c}"></i><b>${n}</b> ${a}</span>`).join('')}${tk.length?`<span><b>${tk.length}</b> ${t('goz.tekrar')}</span>`:''}</div>`:'';
   if($('#gon-bar').dataset.h!==bar){$('#gon-bar').innerHTML=bar;$('#gon-bar').dataset.h=bar}
   const sat=[...hz.map(r=>[r.tarih,`<div class="satir ak" data-id="${esc(r.id)}"><span class="kk">${r.kare?`<img src="${esc(kare(r.id,1))}" alt="" loading="lazy" decoding="async">`:ic(TUR_IC[r.tur]||'link')}</span><div class="metin"><div class="m1">${esc(r.baslik)}</div><div class="m2">${esc(r.kanal)} · ${esc(saat(r.tarih))}${yarar(r)?' · ':''}${puan3(r)}</div></div><span class="gumus">${ic('check')}</span></div>`]),
-    ...ht.map(h=>[h.tarih||'',`<div class="satir ak"><span class="kk">${ic('link')}</span><div class="metin"><div class="m1 mono">${esc(adKisa(h.url||t('goz.gonderi_tek')))}</div><div class="m2 kir">${esc(h.sebep||t('goz.hata'))}</div></div>${h.url?`<button class="hapd" data-htek="${esc(h.id)}">${ic('tekrar','width:15px;height:15px')}${t('goz.tekrar_dene')}</button>`:''}</div>`]),
+    ...ht.map(h=>[h.tarih||'',`<div class="satir ak"><span class="kk">${ic('link')}</span><div class="metin"><div class="m1 mono">${esc(adKisa(h.url||t('goz.gonderi_tek')))}</div><div class="m2 kir">${esc(h.sebep||t('goz.hata'))}</div></div>${h.url||h.dosya?`<button class="hapd" data-htek="${esc(h.id)}">${ic('tekrar','width:15px;height:15px')}${t('goz.tekrar_dene')}</button>`:''}</div>`]),
     ...tk.map(o=>['',`<div class="satir ak"${o.inceleme?` data-id="${esc(o.inceleme)}"`:''}><span class="kk">${ic('tekrar')}</span><div class="metin"><div class="m1 mono">${esc(adKisa(o.ad||''))}</div><div class="m2">${t('goz.tekrar')}</div></div></div>`])]
     .sort((a,b)=>b[0].localeCompare(a[0])).slice(0,6);
   const h=sat.length?sat.map(x=>x[1]).join(''):`<div class="bosd">${CIZ_GON}<b>${t('goz.henuz_yok')}</b></div>`;
@@ -395,7 +395,7 @@ let ESKI_IDS=new Set(), HATA=[];
 function hataHTML(h){let ad=h.url;try{ad=new URL(h.url).hostname.replace(/^www\./,'')}catch{}
   const alt=[ad||t('goz.gonderi_tek'),h.sebep].filter(Boolean).join(' · ');
   return `<div class="hk">${ic('uyari')}<div class="hkm"><b>${t('goz.indirilemedi')}</b>${h.url?`<a href="${esc(h.url)}" data-url="${esc(h.url)}" title="${t('goz.linki_ac')} · ${esc(h.url)}">${esc(alt)}</a>`:`<small>${esc(alt)}</small>`}</div>
-    ${h.url?`<button class="hapd" data-htek="${esc(h.id)}">${t('goz.yeniden_dene')}</button>`:''}
+    ${h.url||h.dosya?`<button class="hapd" data-htek="${esc(h.id)}">${t('goz.yeniden_dene')}</button>`:''}
     <button class="xb" aria-label="${t('goz.kaldir')}" title="${t('goz.kaldir')}" data-hsil="${esc(h.id)}">${ic('x')}</button></div>`}
 function kartParla(id,sessiz){const c=$(`.gc[data-id="${id}"]`);if(!c||!c.offsetParent)return;c.scrollIntoView({block:'nearest',behavior:AZ.matches?'auto':'smooth'});if(sessiz)return;c.classList.remove('parla');void c.offsetWidth;c.classList.add('parla')}
 function kartCiz(hareket){
