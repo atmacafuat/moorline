@@ -846,6 +846,26 @@ fn alt_hedef(kok: &Path, alt: &Path) -> io::Result<PathBuf> {
     }
     Ok(p)
 }
+/// Telefona giden bağlantı: yazma hatası (kopma) yerel dosya hatasından ayrılsın.
+struct Soket<'a, W: Write> {
+    w: &'a mut W,
+    koptu: bool,
+}
+impl<W: Write> Write for Soket<'_, W> {
+    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        let r = self.w.write(b);
+        self.koptu |= match &r {
+            Ok(n) => *n == 0 && !b.is_empty(),
+            Err(e) => e.kind() != io::ErrorKind::Interrupted,
+        };
+        r
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        let r = self.w.flush();
+        self.koptu |= r.is_err();
+        r
+    }
+}
 struct Akis<'a, W: Write> {
     w: &'a mut W,
     oid: String,
@@ -954,6 +974,7 @@ fn gonder(w: &mut impl Write, oid: &str) {
         (o, file, boy, kl)
     };
     let _uyanik = crate::uyanik::Tut::yeni();
+    let mut w = Soket { w, koptu: false };
     let result = (|| -> io::Result<()> {
         write!(
             w,
@@ -968,7 +989,7 @@ fn gonder(w: &mut impl Write, oid: &str) {
         if klasor {
             write!(w, "Transfer-Encoding: chunked\r\n\r\n")?;
             let out = Akis {
-                w,
+                w: &mut w,
                 oid: oid.into(),
                 chunk: true,
             };
@@ -996,7 +1017,7 @@ fn gonder(w: &mut impl Write, oid: &str) {
         } else {
             write!(w, "Content-Length: {boy}\r\n\r\n")?;
             let mut out = Akis {
-                w,
+                w: &mut w,
                 oid: oid.into(),
                 chunk: false,
             };
@@ -1030,14 +1051,17 @@ fn gonder(w: &mut impl Write, oid: &str) {
                 let degisti = result
                     .err()
                     .is_some_and(|e| e.to_string() == "Dosya değişti");
-                let deneme = n(&o["deneme"]) + 1;
+                // yalnız kopan bağlantı yeniden denenir; okunamayan dosya hemen hatadır
+                let deneme = n(&o["deneme"]) + u64::from(w.koptu);
                 o["deneme"] = json!(deneme);
-                if !degisti && deneme < DENEME_SINIR {
+                if w.koptu && deneme < DENEME_SINIR {
                     o["durum"] = json!("bekliyor"); // telefon sonraki yoklamada baştan alır
                 } else {
                     o["durum"] = json!("hata");
                     o["neden"] = json!(if degisti {
                         crate::kabuk::m("Dosya değişti", "File changed")
+                    } else if !w.koptu {
+                        crate::kabuk::m("Dosya açılmadı", "Could not open file")
                     } else {
                         crate::kabuk::m("Bağlantı koptu", "Connection lost")
                     });
@@ -2147,6 +2171,18 @@ mod dene {
         assert_eq!(govde(&getir(&ki)), b);
         aldim(&ki);
         assert_eq!(hal(), "gitti");
+        // Klasörde okunamayan dosya: bağlantı sağlam, ilk denemede hata. Kopan klasör aktarımı yine sıraya döner.
+        let ky = ekle(&mut D.lock().unwrap(), &[json!(kl)])[0].clone();
+        let klh = || bul(&D.lock().unwrap(), &ky).unwrap().0.clone();
+        gonder(&mut KopukHat(PARCA + 512), &ky);
+        assert_eq!(klh()["durum"], "bekliyor");
+        let kilit = fs::OpenOptions::new().read(true).share_mode(0).open(kl.join("Alt/b.bin")).unwrap();
+        getir(&ky);
+        assert_eq!((&klh()["durum"], &klh()["neden"]), (&json!("hata"), &json!(kabuk::m("Dosya açılmadı", "Could not open file"))));
+        drop(kilit);
+        yeniden_sirala(D.lock().unwrap().giden.iter_mut().find(|o| o["id"] == ky.as_str()).unwrap());
+        assert!(getir(&ky).ends_with(b"0\r\n\r\n"));
+        aldim(&ky);
         {
             let d = D.lock().unwrap();
             let p = partiler(&d).into_iter().find(|p| p["toplam"] == 5).unwrap();
