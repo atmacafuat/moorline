@@ -361,6 +361,8 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
         #[cfg(feature = "guncelleme")]
         "helm.guncel_indir" => Ok(json!(guncel_indir(app))),
         #[cfg(feature = "guncelleme")]
+        "helm.guncel_denetle" => Ok(guncel_denetle(app)),
+        #[cfg(feature = "guncelleme")]
         "helm.guncel_kur" if GUNCEL.lock().unwrap().is_some() => {
             YENIDEN.store(true, Ordering::SeqCst);
             cik(app);
@@ -411,7 +413,7 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
 }
 
 /// Kapanış kutusu: bütün sayfaların yerel durumundan.
-fn mesgul_ayrinti(_app: &AppHandle) -> Value {
+fn mesgul_ayrinti(app: &AppHandle) -> Value {
     let sayfalar = kabuk::K.lock().unwrap().sayfalar.clone();
     let mut d = serde_json::Map::new();
     for ad in sayfalar.iter().filter(|a| *a != "ayarlar") {
@@ -423,7 +425,9 @@ fn mesgul_ayrinti(_app: &AppHandle) -> Value {
             continue;
         }
         if ad == "wake" {
-            d.insert(ad.clone(), json!(wake::mesgul()));
+            // yalnız süren aktarım: wake::mesgul açık küçük pencereleri de sayar
+            let n = wake::kopru(app, "durum", &json!([])).map_or(0, |v| v["canli"].as_array().map_or(0, Vec::len));
+            d.insert(ad.clone(), json!(n));
             continue;
         }
         d.insert(ad.clone(), json!(sayfalar::mesgul(ad)));
@@ -463,8 +467,12 @@ fn ana_ac(app: &AppHandle) {
             .map_or(0, |d| d.as_secs())
     });
     let yer = kabuk::pencere_yeri();
+    let mut harita = sayfalar::harita();
+    if cfg!(feature = "guncelleme") {
+        harita["helm"]["guncel_denetle"] = json!(0); // yoksa Ayarlar'daki denetle satırı da yok
+    }
     let m = json!({"ad": "ana", "baslik": "Moorline", "url": format!("arayuz.html?v={v}&dil={}", kabuk::dil()),
-                   "harita": sayfalar::harita(), "w": yer["w"], "h": yer["h"], "x": yer["x"], "y": yer["y"],
+                   "harita": harita, "w": yer["w"], "h": yer["h"], "x": yer["x"], "y": yer["y"],
                    "max": yer["max"], "min": [820, 560], "renk": "#0B0C0E"});
     pencere_ac(app, &m);
 }
@@ -820,8 +828,8 @@ fn tepsi(app: &AppHandle) {
                 "cik" => cik(app),
                 #[cfg(feature = "guncelleme")]
                 "guncelle" => {
-                    YENIDEN.store(true, Ordering::SeqCst);
-                    cik(app)
+                    let a = app.clone();
+                    std::thread::spawn(move || tepsi_guncelle(&a)); // iş sorgusu ana iş parçacığını bekletmesin
                 }
                 _ => {}
             })
@@ -842,6 +850,23 @@ fn tepsi(app: &AppHandle) {
     let _ = kur();
 }
 
+/// Tepsiden "Güncelle ve yeniden başlat": iş sürüyorsa arayüz sorar (pencere yeni kuruluyorsa "sor"u helm.guncel ile okur).
+#[cfg(feature = "guncelleme")]
+fn tepsi_guncelle(app: &AppHandle) {
+    let s = GUNCEL.lock().unwrap().as_ref().map(|(u, _)| u.version.clone());
+    let mesgul = mesgul_ayrinti(app).as_object().is_some_and(|m| m.values().any(|n| n.as_u64() > Some(0)));
+    if let (Some(s), true) = (s, mesgul) {
+        let vardi = app.get_webview_window("ana").is_some();
+        guncel_yaz(app, json!({"d": "hazir", "s": s, "sor": true}));
+        if vardi {
+            guncel_durum(); // soruldu: sayfa yenilenince bir daha sorulmasın
+        }
+        return ana_ac(app);
+    }
+    YENIDEN.store(true, Ordering::SeqCst);
+    cik(app)
+}
+
 /// Tamamen kapat: sayfalar en çok üç saniyede kapanır; iş tutamaçları çocukları götürür.
 fn cik(app: &AppHandle) {
     if CIKIYOR.swap(true, Ordering::SeqCst) {
@@ -855,13 +880,13 @@ fn cik(app: &AppHandle) {
         duyuru::dur(); // Bonjour kaydı süreçten önce silinsin
         sayfalar::kapat();
         #[cfg(feature = "guncelleme")]
-        guncelleme_kur(); // indirilmiş sürüm varsa kurar; kurulum süreci kapatır
+        guncelleme_kur(&a); // indirilmiş sürüm varsa kurar; kurulum süreci kapatır
         a.exit(0);
     });
 }
 
 // ---------- güncelleme (D madde 6) ----------
-// Akış: açılıştan 15 sn sonra yalnız denetle → arayüzde küçük düğme (Helm.guncel) → basınca indir (ilerleme olayla)
+// Akış: açılıştan 15 sn sonra ve 12 saatte bir yalnız denetle (Ayarlar'dan elle de) → arayüzde küçük düğme (Helm.guncel) → basınca indir (ilerleme olayla)
 // → "Yeniden başlat" kurar ve açar; "Sonra" hazır bekler, tepsiden Tamamen kapat kurar (açmadan).
 
 /// Denetimde bulunan sürüm (henüz inmedi).
@@ -873,14 +898,21 @@ static GUNCEL: Mutex<Option<(tauri_plugin_updater::Update, Vec<u8>)>> = Mutex::n
 /// "Yeniden başlat" seçildi: kurulumdan sonra açılsın.
 #[cfg(feature = "guncelleme")]
 static YENIDEN: AtomicBool = AtomicBool::new(false);
-/// Arayüzün gördüğü durum: null | {d: var|iniyor|hazir|hata, s: sürüm, p: 0-100}.
+/// Arayüzün gördüğü durum: null | {d: var|iniyor|hazir|hata, s: sürüm, p: 0-100, k: hata türü (yok = indirme, kur, gecici), sor: bir kez sor}.
 #[cfg(feature = "guncelleme")]
 static GDURUM: Mutex<Value> = Mutex::new(Value::Null);
 
 /// Özellik kapalıyken null: arayüz düğmeyi hiç göstermez.
 fn guncel_durum() -> Value {
     #[cfg(feature = "guncelleme")]
-    return GDURUM.lock().unwrap().clone();
+    {
+        let mut d = GDURUM.lock().unwrap();
+        let v = d.clone();
+        if let Some(o) = d.as_object_mut() {
+            o.remove("sor");
+        }
+        v
+    }
     #[cfg(not(feature = "guncelleme"))]
     Value::Null
 }
@@ -893,24 +925,84 @@ fn guncel_yaz(app: &AppHandle, v: Value) {
     }
 }
 
-/// Açılıştan 15 sn sonra bir kez denetler; indirmez. Ağ yoksa yalnız günlüğe yazar (düğme çıkmaz).
+/// Açılıştan 15 sn sonra, sonra 12 saatte bir denetler; indirmez. Ağ yoksa yalnız günlüğe yazar (düğme çıkmaz).
 #[cfg(feature = "guncelleme")]
 fn guncelleme_denetle(app: &AppHandle) {
-    use tauri_plugin_updater::UpdaterExt;
     let app = app.clone();
     std::thread::spawn(move || {
+        if let Some(p) = gecici_kurulum() {
+            kayit(&format!("kurulum yeri geçici klasörde: {}", p.display()));
+        }
         std::thread::sleep(std::time::Duration::from_secs(15));
-        match tauri::async_runtime::block_on(async { app.updater()?.check().await }) {
-            Ok(Some(u)) => {
-                kayit(&format!("güncelleme var: {}", u.version));
-                let s = u.version.clone();
-                *BULUNAN.lock().unwrap() = Some(u);
-                guncel_yaz(&app, json!({"d": "var", "s": s}));
-            }
-            Ok(None) => {}
-            Err(e) => kayit(&format!("güncelleme denetlenemedi: {e}")),
+        loop {
+            guncel_denetle(&app);
+            std::thread::sleep(std::time::Duration::from_secs(12 * 3600));
         }
     });
+}
+
+/// Tek denetim (zamanlayıcı ve Ayarlar düğmesi): {d: yok|denetlenemedi} ya da arayüz durumu. İnen/inmiş sürüme dokunmaz.
+#[cfg(feature = "guncelleme")]
+fn guncel_denetle(app: &AppHandle) -> Value {
+    use tauri_plugin_updater::UpdaterExt;
+    let u = match tauri::async_runtime::block_on(async { app.updater()?.check().await }) {
+        Ok(u) => u,
+        Err(e) => {
+            kayit(&format!("güncelleme denetlenemedi: {e}"));
+            return json!({"d": "denetlenemedi"});
+        }
+    };
+    // Geçen çıkışta kurulmaya çalışılan sürüm yine bulunduysa kurulum yarıda kalmıştır: bir kez söylenir
+    let denenen = kabuk::ayar_oku().get("guncel_denenen").and_then(Value::as_str).unwrap_or("").to_string();
+    if !denenen.is_empty() {
+        denenen_yaz("");
+    }
+    let Some(u) = u else { return json!({"d": "yok"}) };
+    let mut v = json!({"d": "var", "s": u.version});
+    if denenen == u.version {
+        kayit(&format!("güncelleme kurulmamış: {denenen}"));
+        v = json!({"d": "hata", "s": u.version, "k": "kur"});
+    }
+    {
+        let mut d = GDURUM.lock().unwrap();
+        if matches!(d["d"].as_str(), Some("iniyor" | "hazir")) {
+            return d.clone();
+        }
+        kayit(&format!("güncelleme var: {}", u.version));
+        *BULUNAN.lock().unwrap() = Some(u);
+        *d = v.clone();
+    }
+    guncel_yaz(app, v.clone());
+    v
+}
+
+#[cfg(feature = "guncelleme")]
+fn denenen_yaz(s: &str) {
+    kabuk::ayar_yaz(serde_json::Map::from_iter([("guncel_denenen".into(), json!(s))]));
+}
+
+/// p, kok'un içinde mi (büyük/küçük harf ve kısa ad farkı önemsiz; klasör silinmişse yazıldığı gibi karşılaştırılır).
+#[cfg(any(test, feature = "guncelleme"))]
+fn icinde(p: &std::path::Path, kok: &std::path::Path) -> bool {
+    let duz = |p: &std::path::Path| {
+        let p = p.canonicalize().unwrap_or_else(|_| p.into());
+        std::path::PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\").to_lowercase())
+    };
+    duz(p).starts_with(duz(kok))
+}
+
+/// Çalışan exe ya da kurucunun kayıtlı yeri (güncelleme oraya kurar) %TEMP% içindeyse o klasör.
+#[cfg(feature = "guncelleme")]
+fn gecici_kurulum() -> Option<std::path::PathBuf> {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+    let mut b = [0u16; 1024];
+    let mut n = (b.len() * 2) as u32;
+    // NSIS kurucusunun yazdığı anahtar: Software\<publisher>\<productName> (tauri.conf.json)
+    let r = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, windows::core::w!(r"Software\optifor\Moorline"), None, RRF_RT_REG_SZ, None, Some(b.as_mut_ptr().cast()), Some(&mut n))
+    };
+    let kayitli = r.is_ok().then(|| String::from_utf16_lossy(&b[..n as usize / 2]).trim_end_matches('\0').trim_matches('"').into());
+    [std::env::current_exe().ok(), kayitli].into_iter().flatten().find(|p| icinde(p, &std::env::temp_dir()))
 }
 
 /// Arayüzdeki düğme: bulunan sürümü indirir (var/hata durumunda; iniyor/hazırken bir şey yapmaz).
@@ -920,6 +1012,13 @@ fn guncel_indir(app: &AppHandle) -> bool {
     {
         let mut d = GDURUM.lock().unwrap();
         if !matches!(d["d"].as_str(), Some("var" | "hata")) {
+            return false;
+        }
+        if let Some(p) = gecici_kurulum() {
+            kayit(&format!("güncelleme reddedildi, kurulum yeri geçici: {}", p.display()));
+            let v = json!({"d": "hata", "s": u.version, "k": "gecici"});
+            drop(d);
+            guncel_yaz(app, v);
             return false;
         }
         *d = json!({"d": "iniyor", "s": u.version, "p": 0});
@@ -957,12 +1056,48 @@ fn guncel_indir(app: &AppHandle) -> bool {
 }
 
 #[cfg(feature = "guncelleme")]
-fn guncelleme_kur() {
+fn guncelleme_kur(app: &AppHandle) {
     if let Some((u, b)) = GUNCEL.lock().unwrap().take() {
         let yeniden = YENIDEN.load(Ordering::SeqCst);
+        denenen_yaz(&u.version); // kurucu süreci kapatır: sonucu sonraki açılışta guncel_denetle görür
         if let Err(e) = u.restart_after_install(yeniden).install(b) {
             kayit(&format!("güncelleme kurulamadı: {e}"));
+            denenen_yaz("");
+            if std::env::var_os("MOORLINE_PENCERESIZ").is_none() {
+                use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+                app.dialog()
+                    .message(kabuk::m("Güncelleme kurulamadı", "Update could not be installed"))
+                    .title("Moorline")
+                    .kind(MessageDialogKind::Error)
+                    .blocking_show(); // sayfalar kapandı: arayüz yerine sistem kutusu
+            }
         }
+    }
+}
+
+#[cfg(test)]
+mod dene {
+    use super::*;
+
+    #[test]
+    fn pano_denemesi_sinirli() {
+        let mut n = 0;
+        assert!(yeniden_dene(|| { n += 1; n == 3 }));
+        assert_eq!(n, 3);
+        n = 0;
+        let bas = std::time::Instant::now();
+        assert!(!yeniden_dene(|| { n += 1; false }));
+        assert_eq!(n, 11);
+        assert!(bas.elapsed().as_millis() >= 500);
+    }
+
+    #[test]
+    fn gecici_yol() {
+        let t = std::env::temp_dir();
+        assert!(icinde(&t.join("yok-boyle-klasor"), &t.canonicalize().unwrap()) || t.to_string_lossy().contains('~'));
+        assert!(icinde(std::path::Path::new(&t.to_string_lossy().to_uppercase()), &t));
+        assert!(!icinde(std::path::Path::new(r"C:\Program Files\Moorline"), &t));
+        assert!(!icinde(std::path::Path::new(r"C:\TempX\Moorline"), std::path::Path::new(r"C:\Temp")));
     }
 }
 
