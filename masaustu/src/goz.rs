@@ -2222,6 +2222,11 @@ mod dene {
         }
         olana("foto hata", &|| !hatalar().as_array().unwrap().is_empty() && durumu("foto-1") == "hata");
         assert!(hata_sil("foto-1") && !foto.exists() && hatalar().as_array().unwrap().is_empty());
+        let h = vec![("X-Id", "foto-2".into()), ("X-Tur", "foto".into()), ("X-Ad", "hep-gecici.jpg".into()), ("Content-Length", "3".into())];
+        assert!(iste("POST", "/oge", vec![1; 3], h, "yerel").starts_with("HTTP/1.0 200"));
+        olana("foto-2 hata", &|| !hatalar().as_array().unwrap().is_empty() && durumu("foto-2") == "hata");
+        crate::goz_is::sira_yonet("hepsini_iptal", "");
+        assert!(!VERI.join("gelen/foto-2").exists() && hatalar().as_array().unwrap().is_empty());
         crate::goz_is::kapat();
     }
 }

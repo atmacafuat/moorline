@@ -172,6 +172,7 @@ pub fn iptal(id: &str) -> bool {
         return false;
     }
     islendi(&id, &k);
+    goz::hata_cikar(&id); // hakkı biten foto/video hata listesinde de durur
     {
         let mut d = D.lock().unwrap();
         d.sira.retain(|x| x != &id);
@@ -1142,10 +1143,10 @@ fn gercek_isle(meta: &Value, k: &Path, d: &Path) -> Result<(), String> {
             if b.as_object().is_none_or(|o| o.is_empty()) {
                 return Err(format!(
                     "kalici:{}",
-                    if eksik {
-                        crate::kabuk::m("Python 3.13 + gallery-dl gerekli", "Needs Python 3.13 + gallery-dl")
-                    } else if sayfa_tip == "giris" {
+                    if sayfa_tip == "giris" {
                         "giriş istiyor"
+                    } else if eksik {
+                        crate::kabuk::m("Python 3.13 + gallery-dl gerekli", "Needs Python 3.13 + gallery-dl")
                     } else {
                         "desteklenmiyor"
                     }
