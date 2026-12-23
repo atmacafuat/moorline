@@ -57,6 +57,16 @@ jobs:
         run: python pc/tests/ayarlar_ekran_dene.py "$env:RUNNER_TEMP\cikti\ayarlar"
       - name: Update button (fake bridge)
         run: python pc/tests/guncel_ekran_dene.py "$env:RUNNER_TEMP\cikti\guncel"
+      - name: Shell and island (fake bridge)
+        run: python pc/tests/kabuk_ekran_dene.py "$env:RUNNER_TEMP\cikti\kabuk"
+      - name: Island feeds (fake bridge)
+        run: python pc/tests/ada_besleme_dene.py
+      - name: Today and Clipboard pages (fake bridge)
+        run: python pc/tests/bugun_pano_dene.py "$env:RUNNER_TEMP\cikti\bugun-pano"
+      - name: Tray panel (fake bridge)
+        run: python pc/tests/tepsi_ekran_dene.py "$env:RUNNER_TEMP\cikti\tepsi"
+      - name: Device panel (fake bridge)
+        run: python pc/tests/cihaz_ekran_dene.py "$env:RUNNER_TEMP\cikti\cihaz"
       - name: Conch page (fake bridge)
         run: python pc/tests/conch_onizle_dene.py "$env:RUNNER_TEMP\cikti\conch-onizle"
       - name: Exe runner unit test
