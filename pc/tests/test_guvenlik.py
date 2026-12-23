@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 TMP = Path(tempfile.mkdtemp(prefix="guvenlik-"))
+KIM = os.environ.get("USERNAME", "").lower()
 os.environ.update(MOORLINE_VERI=str(TMP / "veri"), APPDATA=str(TMP / "appdata"), GOZ_DENEME="1", GOZ_PORT="8821",
                   GOZ_YEREL_PORT="8822", WAKE_PORT="8823", KUMANDA_PORT="8824",
                   USERNAME="Özgür")  # hesap adı metni denetime girmez: ASCII dışı adda da sunucu açılır
@@ -318,7 +319,7 @@ try:
     # var olan klasörün ACL'si: miras yok, tek girdi bu kullanıcı
     acl = subprocess.run(["icacls", str(TMP / "veri" / "guven")], capture_output=True).stdout.decode("mbcs", "replace").lower()
     girdi = [x for x in acl.splitlines() if ":(" in x]
-    kim = os.environ.get("USERNAME", "").lower() + ":("
+    kim = KIM + ":("
     dogru("var olan veri klasörünün ACL'si açılışta yalnız bu kullanıcıya daraltılır",
           bool(girdi) and all(kim in x and "(i)" not in x for x in girdi), str(girdi))
 except Exception:

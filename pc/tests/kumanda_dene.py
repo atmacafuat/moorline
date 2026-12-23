@@ -65,7 +65,12 @@ try:
     tutan.close()
     kopru("kumanda.baslat")
     bak("çekirdek 127.0.0.1:%d'de açıldı" % KP, bekle_port(KP) and bekle_port(YP))
-    J = (TMP / "appdata" / "Kumanda" / "yerel.jeton").read_text(encoding="ascii").strip()
+    jd = TMP / "appdata" / "Kumanda" / "yerel.jeton"  # port açıldıktan sonra yazılır
+    for _ in range(50):
+        if jd.exists() and jd.stat().st_size >= 64:
+            break
+        time.sleep(.1)
+    J = jd.read_text(encoding="ascii").strip()
     bak("yerel.jeton yazıldı (64 hex)", len(J) == 64 and all(c in "0123456789abcdef" for c in J))
     s, d = istek("GET", "/yerel/durum", jeton=J)
     bak("GET /yerel/durum", s == 200 and d.get("ad") and "cpu" in d and "ram_mb" in d, d.get("ram_mb"))
