@@ -50,6 +50,7 @@
 [data-sayfa="kamera"] .bekle b{font:600 20px var(--fd);letter-spacing:-.01em;color:#fff}
 [data-sayfa="kamera"] .bekle b:empty,[data-sayfa="kamera"] .bekle small:empty{display:none}
 [data-sayfa="kamera"] .bekle small{font-size:13px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-sayfa="kamera"] .bekle .net{color:#fff;background:rgba(255,255,255,.16)}
 
 /* dokun-odakla karesi (tek atım) */
 [data-sayfa="kamera"] .halka{position:absolute;width:76px;height:76px;margin:-38px 0 0 -38px;z-index:2;pointer-events:none;opacity:0;border:1.5px solid #ffd60a;border-radius:12px}
@@ -85,7 +86,7 @@
 [data-sayfa="kamera"] .kalan .alan::placeholder{color:var(--etiket3)}
 [data-sayfa="kamera"] .kalan.istek .alan{box-shadow:0 0 0 2px var(--turuncu-n)}
 [data-sayfa="kamera"] .vk{background:var(--etiket3);transition:background-color .3s}
-[data-sayfa="kamera"] .kam[data-a=canli] .vk{background:var(--yesil-n)}
+[data-sayfa="kamera"] .kam[data-sanal="1"] .vk{background:var(--yesil-n)}
 
 /* Renk + çipler */
 [data-sayfa="kamera"] .renk{padding-bottom:14px!important}

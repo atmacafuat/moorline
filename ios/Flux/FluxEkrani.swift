@@ -46,12 +46,12 @@ struct FluxEkrani: View {
         .animation(.spring(duration: 0.6, bounce: 0.14), value: evre)
         .animation(.spring(duration: 0.55, bounce: 0.1), value: s.aci)
         .onChange(of: s.mod != nil) { _, bagli in
-            UIApplication.shared.isIdleTimerDisabled = bagli
+            UyanikTut.ayarla("ikinciEkran", bagli)
         }
         .onAppear { s.basla() }
         .onDisappear {
             s.durdur()
-            UIApplication.shared.isIdleTimerDisabled = false
+            UyanikTut.ayarla("ikinciEkran", false)
         }
         .preferredColorScheme(.dark)
         .statusBarHidden()

@@ -14,6 +14,7 @@
 "Aç" = "Open";
 "İkinci ekranı aç" = "Open second display";
 "PC yok" = "No PC";
+"Aynı Wi-Fi · Moorline açık · Güvenlik duvarı" = "Same Wi-Fi · Moorline open · Firewall";
 "Bağlı" = "Connected";
 "Ses yayını" = "Audio stream";
 "Bekliyor" = "Waiting";
@@ -267,6 +268,8 @@
 "fotoğraf" = "photo";
 "Dosya yok" = "No files";
 "Gönderilemedi" = "Couldn't send";
+"PC'de açıldı" = "Opened on PC";
+"İzin kapalı" = "Permission off";
 "%lld dosya · " = "%lld files · ";
 "Son 5 dk" = "Last 5 min";
 "Ekran görüntüsü" = "Screenshot";
@@ -334,7 +337,7 @@
 "Diğer" = "More";
 /* Tasarım v3: Aktarım + Yayın ekranları */
 "PC'ye gönder" = "Send to PC";
-"PC sesini telefona al" = "Play PC audio on phone";
+"Telefon sesini PC'de çal" = "Play phone audio on PC";
 "Durdur" = "Stop";
 "Webcam olarak aç" = "Use as webcam";
 "Geliyor" = "Receiving";
@@ -347,3 +350,86 @@
 "İzin ver" = "Allow";
 "Kodlar aynı mı?" = "Do the codes match?";
 "Telefona kopyala" = "Copy to phone";
+
+/* Telefondan PC'ye giden bildirimler (Telefon.bildir) */
+"Telefon pili düşük" = "Phone battery low";
+"Pano PC'ye gitti" = "Clipboard sent to PC";
+"Telefondan kopyalanan metin" = "Text copied on your phone";
+"Telefondan dosya" = "File from your phone";
+
+/* Pano geçmişi */
+"Pano izni kapalı" = "Clipboard permission off";
+"PC'ye ulaşılamadı" = "Couldn't reach PC";
+"Pano boş" = "Clipboard empty";
+
+/* Sürüm ve imza */
+"PC uygulamasını güncelle" = "Update Moorline on your PC";
+"iPhone uygulamasını güncelle" = "Update Moorline on your iPhone";
+"İmza" = "Signature";
+
+/* Tanı */
+"yanıt yok" = "no response";
+"hata" = "error";
+"TLS kimlik" = "TLS identity";
+
+/* Rozet ve grafik */
+"Makale" = "Article";
+"uzun" = "long";
+"Gün" = "Day";
+"Sayı" = "Count";
+
+/* Siri ve Kestirmeler (Niyetler.swift); söylenecek cümleler Goz/en.lproj/AppShortcuts.strings */
+"Göz'e Ekle" = "Add to Göz";
+"Linki Göz sırasına ekler; bilgisayar yakındaysa hemen gönderir." = "Adds a link to the Göz queue and sends it right away if your PC is nearby.";
+"Göz'e Notla Ekle" = "Add to Göz with Note";
+"Linki bir notla Göz'e ekler; inceleme nota odaklanır." = "Adds a link to Göz with a note; the analysis focuses on the note.";
+"Göz'e Fotoğraf Ekle" = "Add Photo to Göz";
+"Fotoğraf ya da videoyu Göz sırasına ekler." = "Adds a photo or video to the Göz queue.";
+"Link" = "Link";
+"Not" = "Note";
+"Neye dikkat edilsin?" = "What should it focus on?";
+"Conch'u Aç" = "Open Sound on PC";
+"Bilgisayarda Conch'u açar." = "Opens Sound on your PC.";
+"PC'yi Kilitle" = "Lock PC";
+"Bilgisayar ekranını kilitler." = "Locks your PC screen.";
+"Son Fotoğrafı Gönder" = "Send Last Photo";
+"Fotoğraflar'daki en yeni fotoğrafı bilgisayara gönderir." = "Sends the newest photo in Photos to your PC.";
+"Conch açıldı" = "Sound opened";
+"İzin yok — PC'de aç" = "No permission. Allow it on your PC";
+"PC bulunamadı" = "PC not found";
+"PC eşleşmedi" = "PC not paired";
+"Sırada, PC bulunca gider" = "Queued until your PC is found";
+"Fotoğraf izni yok" = "No access to Photos";
+
+/* Kameranın PC'ye bildirdiği hatalar (OdakStreamer.sendError) */
+"kamera hazır değil" = "camera not ready";
+"kamera açılamadı" = "couldn't open the camera";
+"kamera eklenemedi" = "couldn't add the camera";
+"kamera yok" = "no camera";
+"kamera ayarı kilitlenemedi" = "couldn't change the camera setting";
+"bilinmeyen kamera" = "unknown camera";
+"geçersiz JSON" = "invalid JSON";
+"anahtar yok" = "missing key";
+"bilinmeyen anahtar" = "unknown key";
+"manuel pozlama desteklenmiyor" = "manual exposure not supported";
+"manuel beyaz dengesi desteklenmiyor" = "manual white balance not supported";
+"beyaz dengesi kilidi desteklenmiyor" = "white balance lock not supported";
+"manuel odak desteklenmiyor" = "manual focus not supported";
+"otomatik kadraj desteklenmiyor" = "auto framing not supported";
+"bulanık arka plan desteklenmiyor" = "background blur not supported";
+"format desteklenmiyor" = "format not supported";
+"format: w,h,fps gerekli" = "format: w,h,fps required";
+"4K yalnız HEVC ile: önce codec hevc seçin" = "4K needs HEVC: choose codec hevc first";
+"fener yok" = "no torch";
+"wifi kapalı" = "wifi off";
+"lens_position desteklenmiyor" = "lens_position not supported";
+"focus_point: x,y gerekli" = "focus_point: x,y required";
+"bitrate sayı olmalı" = "bitrate must be a number";
+"iso sayı olmalı" = "iso must be a number";
+"exposure_ns sayı olmalı" = "exposure_ns must be a number";
+"ev sayı olmalı" = "ev must be a number";
+"lens_position sayı olmalı" = "lens_position must be a number";
+"kelvin sayı olmalı" = "kelvin must be a number";
+"tint sayı olmalı" = "tint must be a number";
+"zoom sayı olmalı" = "zoom must be a number";
+"blur_strength sayı olmalı" = "blur_strength must be a number";

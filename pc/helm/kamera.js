@@ -1,7 +1,7 @@
 /* Kamera sayfası (B4, Odak). Arka uç: masaustu/src/sayfalar.rs → Helm.api('kamera').<metot>(). Kabuk sözleşmesi: helm/kabuk.js başı.
    Görünürken saniyede 2 durum() yoklaması; görünmezken hiç çağrı yok, önizleme img'si bırakılır ve Odak'ta kapatılır.
    Denetimler telefonun caps'inden kurulur: caps'te olmayan denetim hiç çizilmez.
-   Düzen (pc-taslak): solda diyaframlı vizör kartı + alt şerit (USB/Wi-Fi, sanal kamera, Kes), sağda Mercek · Renk · Ön ayar · ince ayar kartları. */
+   Düzen (pc-taslak): solda diyaframlı vizör kartı + alt şerit (sanal kamera, Kes), sağda Mercek · Renk · Ön ayar · ince ayar kartları. */
 (() => {
   const SVG = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="k-ok" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
@@ -26,6 +26,7 @@
   };
 
   const api = () => Helm.api('kamera');
+  const acikMi = d => d.asama === 'acik' || d.asama === 'basliyor';  // ffmpeg inerken de Durdur
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ik = i => `<svg class="ic"><use href="#${i}"/></svg>`;
   const yaz = (el, t) => { if (el.textContent !== t) el.textContent = t; };
@@ -56,7 +57,7 @@
           <span class="bdg b1"><i class="rec"></i><span class="hd"></span><span class="sure"></span></span>
           <span class="bdg b2"><span class="hs"><span class="hf"></span><em>fps</em></span><span class="hs"><span class="hm"></span><em>Mbps</em></span></span>
           <span class="bdg b3"><span class="ln"></span><span class="cz-c"></span></span>
-          <div class="bekle"><div class="cz"></div><b></b><small></small></div>
+          <div class="bekle"><div class="cz"></div><b></b><small></small><button class="btn kucuk net" data-url="https://dotnet.microsoft.com/download/dotnet/10.0" hidden>${t('ekran.net_indir')}</button></div>
         </div>
       </section>
       <aside class="panel">
@@ -65,9 +66,10 @@
         <div class="kutu setler" data-g></div>
         <div class="kutu bolumler" data-g></div>
         <div class="kutu bag" data-g><ul class="opts">
-          <li>${ik('k-usb')}<span>${t('kamera.baglanti')}</span><div class="seg kucuk mod"><button data-v="usb" data-m="usb">USB</button><button data-v="wifi" data-m="wifi">Wi-Fi</button></div></li>
-          <li class="wf">${ik('k-wifi')}<label class="kalan ip"><input class="alan" inputmode="decimal" spellcheck="false" placeholder="192.168.1.20" aria-label="IP"></label><label class="kalan kod"><input class="alan" inputmode="numeric" maxlength="6" spellcheck="false" placeholder="${t('kamera.kod')}" aria-label="${t('kamera.kod_a')}"></label></li>
           <li>${ik('k-kam')}<span>${t('kamera.sanal')}</span><i class="nokta vk"></i></li>
+          <!-- Wi-Fi v1'de kapalı (Odak Engine.WifiEnabled): tek seçenek USB, satır gizli -->
+          <li hidden>${ik('k-usb')}<span>${t('kamera.baglanti')}</span><div class="seg kucuk mod"><button data-v="usb" data-m="usb">USB</button><button data-v="wifi" data-m="wifi">Wi-Fi</button></div></li>
+          <li class="wf">${ik('k-wifi')}<label class="kalan ip"><input class="alan" inputmode="decimal" spellcheck="false" placeholder="192.168.1.20" aria-label="IP"></label><label class="kalan kod"><input class="alan" inputmode="numeric" maxlength="6" spellcheck="false" placeholder="${t('kamera.kod')}" aria-label="${t('kamera.kod_a')}"></label></li>
         </ul></div>
       </aside>
     </div>`;
@@ -75,9 +77,9 @@
     const bas = async b => {
       if (b.disabled || b._bas) return;
       b._bas = true; b.setAttribute('aria-busy', 'true');
-      try { ciz(await (D.asama === 'acik' ? api().kapat() : api().ac())); } finally { b._bas = false; ciz(D); }
+      try { ciz(await (acikMi(D) ? api().kapat() : api().ac())); } finally { b._bas = false; ciz(D); }
     };
-    $('.acb').onclick = e => bas(e.currentTarget);
+    $('.acb').onclick = e => { if (e.detail < 2) bas(e.currentTarget); };  // çift tıkın ikincisi yeni başlayanı durdurmasın
     Helm.seg($('.mod'), v => gonder({ komut: 'baglanti', mode: v }));
     for (const [s, k] of [['.ip input', 'ip'], ['.kod input', 'code']]) {
       const i = $(s);
@@ -147,24 +149,22 @@
     adaYaz(d);
     const $ = s => K.querySelector(s), kam = $('.kam'), s = d.state || {};
     const a = d.eksik && d.asama !== 'acik' ? 'eksik' : d.asama === 'acik' ? (d.bagli ? 'canli' : 'bekliyor') : d.asama;
-    kam.dataset.a = a;
+    kam.dataset.a = a; kam.dataset.sanal = d.sanal ? 1 : 0;
     const mod = d.ayar?.mode || 'usb', yer = mod === 'wifi' ? `Wi-Fi · ${d.ayar?.ip || '—'}` : 'USB';
     kam.dataset.mod = mod;
     if (s.w && s.h && !$('.vizor').classList.contains('kareli')) $('.cerceve').style.setProperty('--ar', (s.w / s.h).toFixed(4));
     const cz = $('.bekle .cz'), cizim = CIZ[a] || `<svg class="kz-ic" viewBox="0 0 24 24"><use href="#k-kam"/></svg>`;
     if (cz.dataset.c !== a) { cz.dataset.c = a; cz.innerHTML = cizim; }
-    // Odak'ın "Wi-Fi: telefonun IP adresini girin" gibi cümleleri yazılmaz: IP alanı kırmızı halkayla işaretlenir, kısa etiket kalır
-    const ipYok = [d.durum, d.hata, ...(d.olay || []).map(o => o[1])].some(x => IPYOK.test(x || ''));
-    $('.ip').classList.toggle('istek', ipYok && mod === 'wifi');
-    const kisa = x => IPYOK.test(x || '') ? t('kamera.ip_yok') : x;
+    $('.ip').classList.toggle('istek', d.durum === 'ip_gir' && mod === 'wifi');
+    $('.bekle .net').hidden = !(a === 'eksik' && d.net_yok);
     const [bas, alt] = {
       kapali: ['', ''],
-      basliyor: [t('kamera.basliyor'), ''],
-      bekliyor: [kisa(d.durum) || t('kamera.iphone_bekleniyor'), mod === 'wifi' ? d.ayar?.ip || '' : ''],  // USB zaten şeritte
+      basliyor: [kod(d.durum) || t('kamera.basliyor'), ''],
+      bekliyor: [kod(d.durum) || t('kamera.iphone_bekleniyor'), mod === 'wifi' ? d.ayar?.ip || '' : ''],  // USB zaten şeritte
       canli: [t('kamera.goruntu_geliyor'), yer],
-      hata: [t('kamera.odak_kapandi'), kisa(d.hata) || ''],
-      zaten: [t('kamera.odak_zaten'), ''],
-      eksik: [t('kamera.odak_yok'), 'Odak.exe'],
+      hata: [t('kamera.durdu'), kod(d.hata)],
+      zaten: [t('kamera.zaten_acik'), ''],
+      eksik: [d.net_yok ? t('ekran.net_gerek') : t('kamera.arac_yok'), ''],
     }[a];
     yaz($('.bekle b'), bas); yaz($('.bekle small'), alt);
     // başlık altı: kısa durum (+ mercek)
@@ -184,7 +184,7 @@
     if (a === 'canli') { yuvarla($('.hf'), String(Math.round(d.fps || 0))); yuvarla($('.hm'), (+d.mbps || 0).toFixed(1)); }
     yaz($('.ln'), cam ? LENS(cam) : '');
     // başlıkta tek düğme: kapalıyken Başlat (mavi), açıkken Durdur
-    const b = $('.acb'), kapat = d.asama === 'acik';
+    const b = $('.acb'), kapat = acikMi(d);
     const ne = kapat ? 'kapat' : a === 'hata' || a === 'zaten' ? 'yeniden' : 'ac';
     if (b.dataset.n !== ne) {
       b.dataset.n = ne;
@@ -192,20 +192,24 @@
       b.classList.toggle('ana', !kapat);
     }
     b.disabled = a === 'eksik';
-    const mesgul = a === 'basliyor' || !!b._bas;
-    b.toggleAttribute('aria-busy', mesgul);
+    b.toggleAttribute('aria-busy', !!b._bas || a === 'basliyor' && d.durum !== 'indiriliyor');  // çift tık yeni açılanı durdurmasın
     // bağlantı
     const ms = $('.mod');
     if (ms.querySelector('.on')?.dataset.v !== mod) ms._sec(mod, false);
     if (!((DOKUNMA.get('bag') || 0) > Date.now())) { $('.ip input').value = d.ayar?.ip || ''; $('.kod input').value = d.ayar?.code || ''; }
     // iletiler (set hatası vb.) bir kez
-    for (const [no, m_] of d.olay || []) if (no > gorulen) { gorulen = no; if (!IPYOK.test(m_)) window.tost?.(TR[m_.split(':')[0]] || m_, { tur: 'hata', alt: m_ }); }
+    for (const [no, m_] of d.olay || []) if (no > gorulen) { gorulen = no; const k = m_.split(':')[0]; window.tost?.(TR[k] || t('kamera.e_genel'), { tur: 'hata', alt: AYRINTI.has(k) ? m_.slice(k.length + 2) : '' }); }
     if (!d.olay?.length) gorulen = Math.min(gorulen, d.no || 0);
     panel(d);
     onizle();
   }
-  const IPYOK = /IP adres/i;
-  const TR = { set_kaydet: t('kamera.e_set_kaydet'), set_yukle: t('kamera.e_set_yukle'), set_sil: t('kamera.e_set_sil'), goruntu: t('kamera.e_lut'), set: t('kamera.e_set') };
+  // Odak durum kodları (Engine.Status) → metin; bilinmeyen kodun ham metni ekrana çıkmaz
+  const DURUM = { iphone_yok: t('kamera.iphone_bekleniyor'), kablo_cikti: t('kamera.kablo_cikti'), uygulama_kapali: t('kamera.uygulama_kapali'), uygulama_kapandi: t('kamera.uygulama_kapali'),
+    koptu: t('ekran.koptu'), ip_gir: t('kamera.ip_yok'), indiriliyor: t('ekran.indiriliyor'), indirilemedi: t('ekran.indirilemedi'), hata: t('kamera.e_cozucu') };
+  const kod = x => DURUM[x] || /^(kod|code) -?\d+|^(başlamadı|failed to start): .+/.exec(x || '')?.[0] || '';
+  const AYRINTI = new Set(['sanal_kamera', 'cozucu', 'donanim', 'telefon']);  // iki noktadan sonrası Windows/ffmpeg/telefon iletisi: alt satırda
+  const TR = { set_kaydet: t('kamera.e_set_kaydet'), set_yukle: t('kamera.e_set_yukle'), set_sil: t('kamera.e_set_sil'), goruntu: t('kamera.e_lut'), set: t('kamera.e_set'),
+    sanal_kamera: t('kamera.e_sanal'), cozucu: t('kamera.e_cozucu'), donanim: t('kamera.e_donanim'), telefon: t('kamera.e_telefon') };
 
   // ---------- denetim parçaları ----------
   const sw = (ad, acikmi, etiket = '') => `<button class="anh${acikmi ? ' on' : ''}" role="switch" aria-checked="${!!acikmi}" data-sw="${ad}" aria-label="${esc(etiket || ad)}"></button>`;

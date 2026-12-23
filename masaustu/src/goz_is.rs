@@ -19,6 +19,7 @@ pub fn agac_oldur(pid: u32) {
 }
 pub fn komut(cmd: &mut Command, input: Option<String>, sn: u64) -> Result<Output, String> {
     kontrol()?;
+    kapanis()?;
     let mut p = cmd
         .creation_flags(0x0800_0000)
         .stdin(if input.is_some() {
@@ -61,7 +62,11 @@ pub fn komut(cmd: &mut Command, input: Option<String>, sn: u64) -> Result<Output
         }
     };
     ALT.lock().unwrap().remove(&pid);
+    kapanis()?; // kapanışta öldürülen süreç "başarılı ama eksik" sayılmasın
     r.map_err(|e| e.to_string())
+}
+fn kapanis() -> Result<(), String> {
+    if D.lock().unwrap().dur { Err("kapanıyor".into()) } else { Ok(()) }
 }
 pub fn calistir(args: &[String], sn: u64) -> Result<Output, String> {
     let mut c = Command::new(&args[0]);
@@ -80,11 +85,14 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::{Condvar, OnceLock},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
 #[derive(Default)]
 pub struct Durum {
     pub sira: VecDeque<String>,
+    /// Geçici hatadan sonra vadesini bekleyenler; mesgul() saymaz (kapanışı bekletmez, açılışta yeniden sıraya girer).
+    sonra: Vec<(Instant, String)>,
+    deneme: HashMap<String, usize>,
     pub calisan: serde_json::Map<String, Value>,
     pub duraklat: bool,
     pub dur: bool,
@@ -98,6 +106,12 @@ pub struct Durum {
 }
 pub static D: LazyLock<Mutex<Durum>> = LazyLock::new(Mutex::default);
 static CV: Condvar = Condvar::new();
+/// Geçici hatada yeniden deneme araları (sn); bitince hata olur, elle yeniden denenir.
+const ARALIK: [f64; 6] = [60., 300., 900., 3600., 10800., 21600.];
+fn aralik(n: usize) -> Option<Duration> {
+    let sn = ARALIK.get(n)?;
+    Some(Duration::from_secs_f64(if crate::kabuk::deneme() { 0.2 } else { *sn }))
+}
 pub fn simdi() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -115,10 +129,21 @@ pub fn mesgul() -> usize {
 }
 pub fn bekleyenler() -> Vec<Value> {
     let d = D.lock().unwrap();
-    d.sira.iter().filter_map(|id|{let k=VERI.join("gelen").join(id);let m=goz::oku(k.join("meta.json"));if !m.is_object(){return None}let ad=if m["tur"]=="link"{goz::metin(k.join("veri")).trim().chars().take(200).collect::<String>()}else{s(&m["ad"]).into()};Some(json!({"oid":id,"ad":ad,"tur":m["tur"],"kaynak":m["kaynak"].as_str().unwrap_or("telefon"),"istek":m["istek"].as_str().unwrap_or("")}))}).collect()
+    d.sira.iter().map(|id|(id,false)).chain(d.sonra.iter().map(|(_,id)|(id,true))).filter_map(|(id,tekrar)|{let k=VERI.join("gelen").join(id);let m=goz::oku(k.join("meta.json"));if !m.is_object(){return None}let ad=if m["tur"]=="link"{goz::metin(k.join("veri")).trim().chars().take(200).collect::<String>()}else{s(&m["ad"]).into()};Some(json!({"oid":id,"ad":ad,"tur":m["tur"],"kaynak":m["kaynak"].as_str().unwrap_or("telefon"),"istek":m["istek"].as_str().unwrap_or(""),"tekrar":tekrar}))}).collect()
 }
 pub fn ekle(id: String) {
     D.lock().unwrap().sira.push_back(id);
+    CV.notify_one();
+}
+/// Hata bekleyen öğeyi hemen sıraya alır, deneme hakkı baştan başlar. Zaten sırada ya da işleniyorsa dokunmaz.
+pub fn yeniden_sirala(id: &str) {
+    let mut d = D.lock().unwrap();
+    if d.calisan.contains_key(id) || d.sira.iter().any(|x| x == id) {
+        return;
+    }
+    d.sonra.retain(|x| x.1 != id);
+    d.deneme.remove(id);
+    d.sira.push_back(id.into());
     CV.notify_one();
 }
 pub fn iptal(id: &str) -> bool {
@@ -152,7 +177,12 @@ pub fn iptal(id: &str) -> bool {
         return false;
     }
     islendi(&id, &k);
-    D.lock().unwrap().sira.retain(|x| x != &id);
+    goz::hata_cikar(&id); // hakkı biten foto/video hata listesinde de durur
+    {
+        let mut d = D.lock().unwrap();
+        d.sira.retain(|x| x != &id);
+        d.sonra.retain(|x| x.1 != id);
+    }
     goz::parti_durum(&id, "iptal", None, "");
     bosta();
     true
@@ -166,11 +196,15 @@ pub fn sira_yonet(e: &str, id: &str) -> bool {
         }
         "one_al" => {
             let mut d = D.lock().unwrap();
-            let Some(n) = d.sira.iter().position(|x| x == id) else {
+            let x = if let Some(n) = d.sira.iter().position(|x| x == id) {
+                d.sira.remove(n).unwrap()
+            } else if let Some(n) = d.sonra.iter().position(|x| x.1 == id) {
+                d.sonra.remove(n).1
+            } else {
                 return false;
             };
-            let x = d.sira.remove(n).unwrap();
-            d.sira.push_front(x)
+            d.sira.push_front(x);
+            CV.notify_one()
         }
         "iptal" => return iptal(id),
         "hepsini_iptal" => {
@@ -212,7 +246,9 @@ pub fn baslat() {
         let mut say = 0;
         for k in goz::dizinler(VERI.join("gelen")) {
             if k.join("meta.json").exists() {
-                ekle(k.file_name().unwrap().to_string_lossy().into());
+                let id: String = k.file_name().unwrap().to_string_lossy().into();
+                goz::hata_cikar(&id); // hakkı biten foto/video: açılışta yeniden denenir
+                ekle(id);
                 say += 1
             } else if !k.join("veri.yarim").exists() || eski(&k.join("veri.yarim"), 86400.) {
                 let _ = fs::remove_dir_all(k);
@@ -236,6 +272,7 @@ fn eski(p: &Path, sn: f64) -> bool {
         .is_some_and(|d| d.as_secs_f64() >= sn)
 }
 fn islendi(id: &str, k: &Path) {
+    D.lock().unwrap().deneme.remove(id);
     let _kilit = goz::KILIT.lock().unwrap();
     if let Ok(mut f) = fs::OpenOptions::new()
         .create(true)
@@ -287,11 +324,21 @@ fn isci() {
     loop {
         let id = {
             let mut d = D.lock().unwrap();
-            while !d.dur && (d.duraklat || d.sira.is_empty()) {
-                d = CV.wait(d).unwrap()
-            }
-            if d.dur {
-                return;
+            loop {
+                if d.dur {
+                    return;
+                }
+                let t = Instant::now();
+                let (gelen, kalan): (Vec<_>, _) = std::mem::take(&mut d.sonra).into_iter().partition(|x| x.0 <= t);
+                d.sonra = kalan;
+                d.sira.extend(gelen.into_iter().map(|x| x.1));
+                if !d.duraklat && !d.sira.is_empty() {
+                    break;
+                }
+                d = match d.sonra.iter().map(|x| x.0).min() {
+                    Some(v) => CV.wait_timeout(d, v - t).unwrap().0,
+                    None => CV.wait(d).unwrap(),
+                };
             }
             let id = d.sira.pop_front().unwrap();
             let m = goz::oku(VERI.join("gelen").join(&id).join("meta.json"));
@@ -313,7 +360,13 @@ fn isci() {
         let t = simdi();
         let k = VERI.join("gelen").join(&id);
         let meta = goz::oku(k.join("meta.json"));
-        let sonuc = isle(&meta, &k);
+        // İptal alt süreci öldürür; o anki hata ne olursa olsun iptaldir, yeniden denenmez.
+        let sonuc = isle(&meta, &k).map_err(|e| kontrol().err().unwrap_or(e));
+        // Kapanış alt süreci öldürdü: hata sayılmaz, öğe açılışta yeniden sıraya girer (iptal yine işlenir)
+        if sonuc.as_ref().is_err_and(|e| e != "iptal") && D.lock().unwrap().dur {
+            return;
+        }
+        let mut vade = None;
         match sonuc {
             Ok((klasor, tekrar)) => {
                 islendi(&id, &k);
@@ -342,16 +395,39 @@ fn isci() {
                 goz::parti_durum(&id, "hata", None, sebep)
             }
             Err(e) => {
-                D.lock().unwrap().son_hata = e.chars().take(300).collect();
-                goz::parti_durum(
-                    &id,
-                    "bekliyor",
-                    None,
-                    &e.chars().take(200).collect::<String>(),
-                )
+                let sebep: String = e.chars().take(200).collect();
+                {
+                    let mut d = D.lock().unwrap();
+                    d.son_hata = e.chars().take(300).collect();
+                    let n = d.deneme.entry(id.clone()).or_default();
+                    vade = aralik(*n);
+                    *n += 1;
+                }
+                if vade.is_some() {
+                    goz::parti_durum(&id, "bekliyor", None, &sebep)
+                } else {
+                    let _ = goz::hata_kaydet(&meta, &k, &sebep);
+                    if meta["tur"] == "link" {
+                        islendi(&id, &k)
+                    } // foto/video tek kopya: dosya kalır, "Yeniden dene" ya da açılış sıraya alır
+                    goz::parti_durum(&id, "hata", None, &sebep)
+                }
             }
         }
-        D.lock().unwrap().calisan.shift_remove(&id);
+        {
+            let mut d = D.lock().unwrap();
+            let c = d.calisan.shift_remove(&id);
+            // Bu arada iptal geldiyse sıraya dönmez
+            if c.is_some_and(|c| c["iptal"] == true) && k.exists() {
+                drop(d);
+                goz::hata_cikar(&id);
+                islendi(&id, &k);
+                goz::parti_durum(&id, "iptal", None, "")
+            } else if let Some(v) = vade {
+                d.sonra.push((Instant::now() + v, id.clone()));
+                CV.notify_one()
+            }
+        }
         OID.with(|x| x.borrow_mut().clear());
         toplu_kontrol();
         bosta();
@@ -394,6 +470,8 @@ pub fn link_ekle(m: &str, ek: Value) -> bool {
             if goz::oku(d.join("meta.json"))["tur"] == "link"
                 && goz::link_anahtari(&goz::metin(d.join("veri"))) == goz::link_anahtari(&url)
             {
+                drop(_k);
+                yeniden_sirala(&d.file_name().unwrap().to_string_lossy());
                 return true;
             }
         }
@@ -468,6 +546,10 @@ fn deneme_isle(meta: &Value, k: &Path, d: &Path) -> Result<(), String> {
     if u.contains("hata") {
         return Err("kalici:erişilemez".into());
     }
+    let gecici = format!("{u}{}", s(&meta["ad"]));
+    if gecici.contains("hep-gecici") || gecici.contains("gecici") && !D.lock().unwrap().deneme.contains_key(s(&meta["id"])) {
+        return Err("ağ yok (deneme)".into());
+    }
     let sn = std::env::var("GOZ_DENEME_SN")
         .ok()
         .and_then(|s| s.parse::<f64>().ok())
@@ -515,16 +597,26 @@ pub fn istek_basi(t: &str) -> String {
         format!("**Senin notun:** {t}\n\n")
     }
 }
-fn cmd(a: &[&str], sn: u64) -> Result<Output, String> {
-    calistir(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>(), sn)
-}
 /// a[0] = "ffmpeg" | "ffprobe": kurulu kopya, yoksa ilk kullanımda indirilir (ffmpeg.rs).
 fn ff(a: &[&str]) -> Result<Output, String> {
-    if crate::ffmpeg::yol(a[0]).is_none() {
-        adim("indir", "ffmpeg indiriliyor (bir kez, 66 MB)", false)?;
-    }
-    let mut c = Command::new(crate::ffmpeg::hazir(a[0])?);
+    let mut c = Command::new(ff_yol(a[0])?);
     c.args(&a[1..]);
+    komut(&mut c, None, 0)
+}
+fn ff_yol(ad: &str) -> Result<PathBuf, String> {
+    if crate::ffmpeg::yol(ad).is_none() {
+        adim("indir", crate::kabuk::m("ffmpeg indiriliyor (bir kez, 66 MB)", "downloading ffmpeg (once, 66 MB)"), false)?;
+    }
+    crate::ffmpeg::hazir(ad)
+}
+/// yt-dlp: kurulu kopya, yoksa ilk kullanımda indirilir. Birleştirme ve kapak için ffmpeg'in yeri verilir (PATH'te olmayabilir).
+fn yt(a: &[&str]) -> Result<Output, String> {
+    let f = ff_yol("ffmpeg")?;
+    if crate::ffmpeg::ytdlp_yol().is_none() {
+        adim("indir", crate::kabuk::m("yt-dlp indiriliyor (bir kez, 24 MB)", "downloading yt-dlp (once, 24 MB)"), false)?;
+    }
+    let mut c = Command::new(crate::ffmpeg::ytdlp_hazir()?);
+    c.arg("--ffmpeg-location").arg(f.parent().unwrap_or(&f)).args(a);
     komut(&mut c, None, 0)
 }
 
@@ -540,7 +632,10 @@ pub fn hata_sinifi(stderr: &str) -> (&'static str, String) {
         .find(|l| l.starts_with("ERROR"))
         .unwrap_or(stderr.trim());
     let k = l.to_lowercase();
-    let sinif = if [
+    // "Unable to download webpage: HTTP Error 404" geçici değildir; öteki kalıcı kalıplar 503 "Service Unavailable" ile karışır, sonra bakılır
+    let sinif = if ["http error 404", "http error 410"].iter().any(|s| k.contains(s)) {
+        "erisilemez"
+    } else if [
         "timed out",
         "unable to download webpage",
         "getaddrinfo",
@@ -559,7 +654,6 @@ pub fn hata_sinifi(stderr: &str) -> (&'static str, String) {
         "private",
         "removed",
         "does not exist",
-        "http error 404",
         "deleted",
         "has been terminated",
     ]
@@ -585,7 +679,8 @@ pub fn hata_sinifi(stderr: &str) -> (&'static str, String) {
     };
     (sinif, l.into())
 }
-fn galeri(u: &str, d: &Path, n: usize) -> Result<usize, String> {
+/// Dönen: (kare sayısı, Python ya da gallery-dl eksik mi).
+fn galeri(u: &str, d: &Path, n: usize) -> Result<(usize, bool), String> {
     let ham = d.join("galeri");
     let mut c = python();
     c.args(["-m", "gallery_dl", "-D"]).arg(&ham).args([
@@ -595,7 +690,13 @@ fn galeri(u: &str, d: &Path, n: usize) -> Result<usize, String> {
         "videos=false",
         u,
     ]);
-    komut(&mut c, None, 0)?;
+    let eksik = match komut(&mut c, None, 0) {
+        Ok(o) => python_eksik(&o),
+        Err(_) => {
+            kontrol()?;
+            true
+        }
+    };
     if u.contains("instagram.com") && fs::read_dir(&ham).map_or(true, |mut i| i.next().is_none()) {
         let r = goz::re(r"instagram\.com/(?:[^/]+/)?(p|reel|tv)/([\w-]+)");
         if let Some(m) = r.captures(u) {
@@ -656,7 +757,12 @@ fn galeri(u: &str, d: &Path, n: usize) -> Result<usize, String> {
         }
     }
     let _ = fs::remove_dir_all(ham);
-    Ok(say)
+    Ok((say, eksik))
+}
+/// py -3.13 bulunamadı ("No suitable Python runtime" / "No runtime installed") ya da gallery_dl kurulu değil.
+fn python_eksik(o: &Output) -> bool {
+    let h = String::from_utf8_lossy(&o.stderr);
+    !o.status.success() && (["No module named", "No suitable Python runtime", "No runtime"].iter().any(|s| h.contains(s)))
 }
 // Küçük HTML ayrıştırıcı: script/style ve gezinme içeriğini atlar, meta + paragraf metnini toplar.
 fn html_unescape(t: &str) -> String {
@@ -807,7 +913,10 @@ fn sayfa(u: &str, d: &Path) -> Result<(Value, usize, String), String> {
         .send()
         .map_err(|e| e.to_string())?
         .error_for_status()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| match e.status().map(|k| k.as_u16()) {
+            Some(404 | 410) => "kalici:erişilemez".into(),
+            _ => e.to_string(),
+        })?;
     let tip = r
         .headers()
         .get("Content-Type")
@@ -918,13 +1027,13 @@ fn gercek_isle(meta: &Value, k: &Path, d: &Path) -> Result<(), String> {
             })
             .unwrap_or_default();
         let out = yol(&d.join("video.%(ext)s"));
+        let mut eksik = false;
         if ["github.com", "gitlab.com", "codeberg.org"].contains(&host.as_str()) {
             sayfa_tip = "dogrudan".into()
         } else if u.contains("/p/") {
         } else if hafif {
-            cmd(
+            yt(
                 &[
-                    "yt-dlp",
                     "-f",
                     KUCUK_BICIM,
                     "--match-filter",
@@ -936,7 +1045,6 @@ fn gercek_isle(meta: &Value, k: &Path, d: &Path) -> Result<(), String> {
                     &out,
                     &u,
                 ],
-                0,
             )?;
             if d.join("video.mp4").exists() {
                 video = Some(d.join("video.mp4"));
@@ -958,9 +1066,8 @@ fn gercek_isle(meta: &Value, k: &Path, d: &Path) -> Result<(), String> {
                 {
                     let _ = fs::remove_file(p);
                 }
-                cmd(
+                yt(
                     &[
-                        "yt-dlp",
                         "--skip-download",
                         "--write-info-json",
                         "--write-thumbnail",
@@ -970,7 +1077,6 @@ fn gercek_isle(meta: &Value, k: &Path, d: &Path) -> Result<(), String> {
                         &out,
                         &u,
                     ],
-                    0,
                 )?;
                 for uz in ["jpg", "webp", "png"] {
                     let p = d.join(format!("video.{uz}"));
@@ -996,9 +1102,8 @@ fn gercek_isle(meta: &Value, k: &Path, d: &Path) -> Result<(), String> {
                 }
             }
         } else {
-            let r = cmd(
+            let r = yt(
                 &[
-                    "yt-dlp",
                     "-f",
                     BICIM,
                     "--merge-output-format",
@@ -1008,14 +1113,13 @@ fn gercek_isle(meta: &Value, k: &Path, d: &Path) -> Result<(), String> {
                     &out,
                     &u,
                 ],
-                0,
             )?;
             if d.join("video.mp4").exists() {
                 video = Some(d.join("video.mp4"))
             } else {
                 let (sinif, l) = hata_sinifi(&String::from_utf8_lossy(&r.stderr));
                 if sinif == "gecici" {
-                    return Err(format!("indirilemedi (ağ): {l}"));
+                    return Err(format!("{}: {l}", crate::kabuk::m("indirilemedi (ağ)", "download failed (network)")));
                 }
                 if sinif == "erisilemez" {
                     return Err("kalici:erişilemez".into());
@@ -1027,7 +1131,7 @@ fn gercek_isle(meta: &Value, k: &Path, d: &Path) -> Result<(), String> {
             && video.is_none()
             && !(hafif && !u.contains("/p/") && sayfa_tip.is_empty())
         {
-            n = galeri(
+            (n, eksik) = galeri(
                 &u,
                 d,
                 if u.contains("/p/") {
@@ -1049,6 +1153,8 @@ fn gercek_isle(meta: &Value, k: &Path, d: &Path) -> Result<(), String> {
                     "kalici:{}",
                     if sayfa_tip == "giris" {
                         "giriş istiyor"
+                    } else if eksik {
+                        crate::kabuk::m("Python 3.13 + gallery-dl gerekli", "Needs Python 3.13 + gallery-dl")
                     } else {
                         "desteklenmiyor"
                     }
@@ -1972,6 +2078,20 @@ mod dene {
         );
         assert_eq!(hata_sinifi("ERROR: Video unavailable").0, "erisilemez");
         assert_eq!(hata_sinifi("ERROR: timed out").0, "gecici");
+        for (kod, sinif) in [("404: Not Found", "erisilemez"), ("410: Gone", "erisilemez"), ("503: Service Unavailable", "gecici")] {
+            let l = format!("WARNING: x\nERROR: [generic] Unable to download webpage: HTTP Error {kod} (caused by <HTTPError {kod}>)\n");
+            assert_eq!(hata_sinifi(&l).0, sinif, "{l}");
+        }
+        let cikti = |kod: u32, e: &str| Output {
+            status: std::os::windows::process::ExitStatusExt::from_raw(kod),
+            stdout: vec![],
+            stderr: e.into(),
+        };
+        assert!(python_eksik(&cikti(103, "No suitable Python runtime found")));
+        assert!(python_eksik(&cikti(1, "python.exe: No module named gallery_dl")));
+        assert!(python_eksik(&cikti(103, "[ERROR] No runtime installed that matches 3.13")));
+        assert!(!python_eksik(&cikti(1, "RuntimeError: cannot schedule new futures")));
+        assert!(!python_eksik(&cikti(4, "[instagram][error] HttpError: 404")) && !python_eksik(&cikti(0, "")));
         assert_eq!(hata_sinifi("ERROR: logged-in cookies").0, "giris");
     }
 }

@@ -1,5 +1,5 @@
-/* Pano sayfası (tasarım v3 maket pano): PC'nin son 20 metin kopyası (masaustu/src/pano_gecmis.rs; yalnız bellek, parola yöneticisi kopyası yok,
-   telefondan gelen metin listeye girmez). Ara, satıra ya da düğmeye tıkla = PC panosuna geri kopyala. Köprü: helm.pano_gecmis / helm.pano_kopyala. */
+/* Pano sayfası (tasarım v3 maket pano): PC'nin ve telefonların son 20 metin kopyası (masaustu/src/pano_gecmis.rs; yalnız bellek, parola yöneticisi kopyası yok;
+   satır kaynağı söyler: PC ya da telefonun adı). Ara, satıra ya da düğmeye tıkla = PC panosuna geri kopyala. Köprü: helm.pano_gecmis / helm.pano_kopyala. */
 (() => {
   let kok, zam = 0, L = [], q = '', son = '', bekle = 0;
   const ik = i => `<svg class="ic"><use href="#${i}"/></svg>`;
@@ -17,7 +17,7 @@
     kok.querySelector('.pn-ara').hidden = !L.length;
     const h = !L.length ? Helm.bos(`<svg class="ciz" viewBox="0 0 24 24" style="width:64px;height:64px"><use href="#pano"/></svg>`, t('pano.bos'))
       : !g.length ? `<div class="satir pn-yok"><span class="ikon">${ARA}</span><span class="metin m2">${t('pano.sonuc_yok')}</span></div>`
-      : g.map(o => `<div class="satir" data-id="${o.id}"><span class="ikon">${ik(tur(o.metin))}</span><span class="metin"><span class="m1" title="${esc(o.metin.slice(0, 500))}">${esc(tek(o.metin))}</span><span class="m2">PC · ${once(o.zaman)}</span></span><button class="yd" data-kopya aria-label="${t('pano.kopyala')}: ${esc(tek(o.metin).slice(0, 60))}">${ik('pano')}</button></div>`).join('');
+      : g.map(o => `<div class="satir" data-id="${o.id}"><span class="ikon">${ik(tur(o.metin))}</span><span class="metin"><span class="m1" title="${esc(o.metin.slice(0, 500))}">${esc(tek(o.metin))}</span><span class="m2">${o.kaynak === 'telefon' ? esc(o.cihaz || t('cihaz.telefon')) : 'PC'} · ${once(o.zaman)}</span></span><button class="yd" data-kopya aria-label="${t('pano.kopyala')}: ${esc(tek(o.metin).slice(0, 60))}">${ik('pano')}</button></div>`).join('');
     if (h === son) return;
     son = h;
     kok.querySelector('.pn-liste').innerHTML = h;

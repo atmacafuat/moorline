@@ -4,13 +4,20 @@ import UIKit
 import UniformTypeIdentifiers
 
 // Wake, PC → telefon: uygulama öndeyken PC'nin Wake kuyruğu birkaç saniyede bir sorulur (Ana, saat).
-// Aynı yoklamada önce WakeSira'dakiler (PC yokken uzantının bıraktıkları) PC'ye gider.
+// PC yanıt verince önce WakeSira'dakiler (PC yokken uzantının bıraktıkları) PC'ye gider.
 // Gelen foto/video Fotoğraflar'a, diğerleri Dosyalar › Helm › Wake'e; Fotoğraflar izni yoksa ya da kabul etmezse
 // o da Dosyalar'da kalır. Kaydedince PC'ye "aldım" denir; denmezse PC iki dakika sonra yeniden sunar.
 @MainActor
 final class WakeAlici {
     static let ortak = WakeAlici()
     private var mesgul = false
+    private var siraTakildi = false   // son denemede sıradan hiçbir şey gitmedi (uygulama yeniden öne gelince unutulur)
+
+    private init() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { WakeAlici.ortak.siraTakildi = false }
+        }
+    }
 
     static var klasor: URL {
         let k = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Wake", isDirectory: true)
@@ -22,17 +29,26 @@ final class WakeAlici {
         guard !mesgul, !Demo.acik, let t = Wake.taban(goz) else { return }
         mesgul = true
         defer { mesgul = false }
-        await WakeSira.gonder(t)  // PC yokken uzantının sıraya aldıkları
         var r = Gonderici.istek("wake/kuyruk", t)
         r.timeoutInterval = 4
         let cevap = try? await Gonderici.oturum.data(for: r)
         let kod = (cevap?.1 as? HTTPURLResponse)?.statusCode
         WakeGunluk.ortak.erisim = kod
-        guard let (d, _) = cevap, kod == 200,
-              let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
+        guard let (d, _) = cevap, kod == 200 else { return }
+        let sirada = WakeSira.pano.numberOfItems
+        if sirada > 0 {   // PC yokken uzantının sıraya aldıkları
+            // Takılan sıra her yoklamada ekranı uyanık tutup bırakmaz (kilit sayacı hep baştan başlardı); biri gidince yine tutar.
+            if !siraTakildi { UyanikTut.ayarla("aktarimSira", true) }
+            await WakeSira.gonder(t)
+            UyanikTut.ayarla("aktarimSira", false)
+            siraTakildi = WakeSira.pano.numberOfItems >= sirada
+        }
+        guard let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
               let l = j["ogeler"] as? [[String: Any]] else { return }
         for o in l {
             guard let id = o["id"] as? String, let ad = o["ad"] as? String else { continue }
+            // Daha önce indi ama "aldım" PC'ye ulaşmadı: yeniden indirme, yalnız onayla.
+            if WakeGunluk.ortak.alindi(id) { await aldim(id, t); continue }
             let boy = (o["boy"] as? NSNumber)?.int64Value ?? 0
             WakeGunluk.ortak.canliBas(id, ad, boy, .gelen)
             let bas = Date()
@@ -40,6 +56,7 @@ final class WakeAlici {
             WakeGunluk.ortak.ekle(WakeKayit(id: id, ad: ad, boy: boy, zaman: Date(), yon: .gelen,
                                             sure: Date().timeIntervalSince(bas), dosya: yer.dosya, varlik: yer.varlik))
             UINotificationFeedbackGenerator().notificationOccurred(.success)
+            await aldim(id, t)   // kayıttan sonra: onay kaybolsa da öğe tanınır
         }
     }
 
@@ -51,11 +68,21 @@ final class WakeAlici {
               (y as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         guard let dosya = Self.tasi(gecici, ad) else { return nil }
         let varlik = await Self.fotograflara(dosya)
-        var a = Gonderici.istek("wake/aldim/\(id)", t)
-        a.httpMethod = "POST"
-        _ = try? await Gonderici.oturum.upload(for: a, from: Data())
         if let varlik { return ("", varlik.isEmpty ? nil : varlik) }
         return (dosya.lastPathComponent, nil)
+    }
+
+    // PC'ye "aldım"; kaybolursa birkaç kez yeniden (404: PC öğeyi zaten silmiş).
+    private func aldim(_ id: String, _ t: URL) async {
+        var a = Gonderici.istek("wake/aldim/\(id)", t)
+        a.httpMethod = "POST"
+        a.timeoutInterval = 5
+        for deneme in 0..<3 {
+            if deneme > 0 { try? await Task.sleep(for: .seconds(deneme)) }
+            guard let (_, y) = try? await Gonderici.oturum.upload(for: a, from: Data()),
+                  let kod = (y as? HTTPURLResponse)?.statusCode else { continue }
+            if kod == 200 || kod == 404 { return }
+        }
     }
 
     // İndirilen geçici dosya Wake klasörüne, PC'deki adıyla; ad varsa "ad (2).uz".

@@ -214,7 +214,7 @@ public partial class MainWindow
     void UpdateTray()
     {
         if (tray == null) return;
-        var t = "Odak: " + (E.Connected ? $"bağlı, {E.Fps:0} fps" : E.Status);
+        var t = "Odak: " + (E.Connected ? $"bağlı, {E.Fps:0} fps" : Engine.Metin(E.Status));
         if (t.Length > 63) t = t[..63];
         if (t != trayText) { trayText = t; tray.Text = t; }
     }

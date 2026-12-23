@@ -55,14 +55,18 @@
   // ---- ray: simge + ad; Ayarlar en altta, güncelleme onun üstünde ----
   const ray = $('.ray');
   ray.innerHTML = '<i class="ray-bos"></i>';
-  // güncelleme düğmesi: Rust Helm.guncel({d: var|iniyor|hazir|hata, s, p}) ile yazar; null -> gizli
+  // güncelleme düğmesi: Rust Helm.guncel({d: var|iniyor|hazir|hata, s, p, k, sor}) ile yazar; null -> gizli
   ray.insertAdjacentHTML('beforeend', '<button class="gun" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="g-iz" cx="12" cy="12" r="10.5"/><circle class="g-yay" cx="12" cy="12" r="10.5" pathLength="100"/><path class="g-ok" d="M12 16.5v-9M8 11l4-4 4 4"/><path class="g-tekrar" d="M16.6 9.2A5.2 5.2 0 1 0 17.2 13M17 6.4v3.2h-3.2"/></svg><span class="g-s"></span></button>');
   const gun = $('.gun');
   let GUN = null;
-  function guncelSor() {
+  const HATA = { kur: 'kabuk.guncel_kurulamadi', gecici: 'kabuk.guncel_gecici' };  // GUN.k; yoksa indirme hatası
+  async function guncelSor() {
+    if ($('.kapanis') || GUN?.d !== 'hazir') return;
+    let sat = [];  // süren iş: kapanış kutusundaki satırlar
+    try { sat = mesgulSatir(await api('helm')?.mesgul_ayrinti?.()); } catch (e) { console.error(e); }
     if ($('.kapanis') || GUN?.d !== 'hazir') return;
     const k = document.createElement('div'); k.className = 'kapanis';
-    k.innerHTML = `<div role="alertdialog" aria-labelledby="kpb"><b id="kpb">${t('kabuk.guncel_hazir', { s: esc(GUN.s) })}</b><div class="alt"><button class="btn ana" data-m="kur">${t('kabuk.yeniden_baslat')}</button><button class="btn sade" data-m="sonra">${t('kabuk.sonra')}</button></div></div>`;
+    k.innerHTML = `<div role="alertdialog" aria-labelledby="kpb"><b id="kpb">${t('kabuk.guncel_hazir', { s: esc(GUN.s) })}</b>${sat.length ? `<p>${sat.join(' · ')}</p>` : ''}<div class="alt"><button class="btn${sat.length ? '' : ' ana'}" data-m="kur">${t('kabuk.yeniden_baslat')}</button><button class="btn ${sat.length ? 'ana' : 'sade'}" data-m="sonra">${t('kabuk.sonra')}</button></div></div>`;
     document.body.appendChild(k); k.querySelector('.ana').focus();
     k.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (b.dataset.m === 'kur') api('helm')?.guncel_kur?.(); k.remove(); });
     k.onkeydown = e => { if (e.key === 'Escape') k.remove(); };
@@ -73,9 +77,10 @@
     gun.dataset.d = GUN.d;
     gun.style.setProperty('--p', GUN.d === 'iniyor' ? GUN.p || 0 : 100);
     gun.querySelector('.g-s').textContent = GUN.d === 'iniyor' ? `${GUN.p || 0}%` : GUN.s;
-    gun.setAttribute('aria-label', t({ var: 'kabuk.guncel', iniyor: 'kabuk.guncel_iniyor', hazir: 'kabuk.guncel_hazir', hata: 'kabuk.guncel_hata' }[GUN.d], { s: GUN.s }));
+    gun.setAttribute('aria-label', t({ var: 'kabuk.guncel', iniyor: 'kabuk.guncel_iniyor', hazir: 'kabuk.guncel_hazir', hata: HATA[GUN.k] || 'kabuk.guncel_hata' }[GUN.d], { s: GUN.s }));
     gun.title = gun.getAttribute('aria-label');
-    if (GUN.d === 'hazir' && once === 'iniyor') guncelSor();
+    if (GUN.d === 'hata') window.tost?.(gun.title, { tur: 'hata' });
+    if (GUN.d === 'hazir' && (once === 'iniyor' || GUN.sor)) guncelSor();
   }
   gun.onclick = () => { if (GUN?.d === 'hazir') guncelSor(); else if (GUN?.d === 'var' || GUN?.d === 'hata') api('helm')?.guncel_indir?.(); };
   for (const ad of SAYFALAR) {
@@ -245,13 +250,14 @@
     const s = document.createElement('script'); s.src = `helm/${ad}.js?v=${V}`; document.body.appendChild(s);
   }
 
-  // kapanış kutusu (kabuk X'e basılınca çağırır): m = {goz: işlenen gönderi, ekran: 1, kamera: 1} (sayı: eski Göz)
-  // "Bitince kapat" yalnız Göz işi varken: Kamera ve İkinci ekran kendiliğinden bitmez
-  const MESGUL = { goz: x => t(x == 1 ? 'kabuk.goz_isleniyor_1' : 'kabuk.goz_isleniyor', { n: esc(x) }), kamera: () => t('kabuk.kamera_acik'), ekran: () => t('kabuk.ekran_acik'), ses: () => t('kabuk.ses_caliyor') };
+  // kapanış kutusu (kabuk X'e basılınca çağırır): m = {goz: işlenen gönderi, wake: süren aktarım, ekran: 1, kamera: 1} (sayı: eski Göz)
+  // "Bitince kapat" yalnız Göz işi varken: Kamera ve İkinci ekran kendiliğinden bitmez; aktarımı beklemez, o sürerken de yok
+  const MESGUL = { goz: x => t(x == 1 ? 'kabuk.goz_isleniyor_1' : 'kabuk.goz_isleniyor', { n: esc(x) }), wake: () => t('kabuk.aktarim_suruyor'), kamera: () => t('kabuk.kamera_acik'), ekran: () => t('kabuk.ekran_acik'), ses: () => t('kabuk.ses_caliyor') };
+  const mesgulSatir = m => Object.keys(MESGUL).filter(a => m?.[a] > 0).map(a => MESGUL[a](m[a]));
   function kapanisSor(m) {
     if ($('.kapanis')) return;
     if (typeof m !== 'object' || !m) m = { goz: +m || 0 };
-    const sat = Object.keys(MESGUL).filter(a => m[a] > 0).map(a => MESGUL[a](m[a])), g = m.goz > 0;
+    const sat = mesgulSatir(m), g = m.goz > 0 && !(m.wake > 0);
     const k = document.createElement('div'); k.className = 'kapanis';
     k.innerHTML = `<div role="alertdialog" aria-labelledby="kpb"><b id="kpb">${sat.length ? sat.join(' · ') : t('kabuk.kapat')}</b>${g ? `<p>${t('kabuk.kapat_uyari')}</p>` : ''}<div class="alt">${g ? `<button class="btn ana" data-m="bitince">${t('kabuk.bitince')}</button>` : ''}<button class="btn${g ? '' : ' ana'}" data-m="tepsi">${t('kabuk.tepsi')}</button><button class="btn" data-m="simdi">${t('kabuk.tamamen')}</button><button class="btn sade" data-m="vazgec">${t('kabuk.vazgec')}</button></div></div>`;
     document.body.appendChild(k); k.querySelector('.ana').focus();

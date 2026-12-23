@@ -3,20 +3,20 @@
   py -3.11 pc/tests/guncel_ekran_dene.py [cikti]     varsayılan pc/tests/guncel_ekran/<dil>
 
 Koyu + açık: yok (düğme gizli), var, iniyor %40, hazır + soru, hata. Basınca indir çağrılır, hazırda soru açılır,
-"Sonra" düğmeyi hazır bırakır, "Yeniden başlat" guncel_kur çağırır, konsol hatası yok.
+"Sonra" düğmeyi hazır bırakır, "Yeniden başlat" guncel_kur çağırır; iş sürerken soru süren işi yazar; hata türleri tost gösterir; konsol hatası yok.
 """
 import functools, http.server, sys, threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from dil_yardim import DIL, dil_url  # noqa: E402
+from dil_yardim import DIL, T, dil_url  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 PC = Path(__file__).resolve().parents[1]
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else PC / "tests" / "guncel_ekran" / DIL
 PORT = 8831
 SONUC, CAGRI = [], []
-DURUM = {"v": None}
+DURUM = {"v": None, "mesgul": None}
 
 
 def kopru(ad, metod, args):
@@ -26,6 +26,8 @@ def kopru(ad, metod, args):
             return {"sayfalar": ["goz", "kumanda", "ekran", "kamera", "wake", "ses", "ayarlar"], "tema": "", "ad": "Moorline", "sayfa": "kumanda"}
         if metod == "guncel":
             return DURUM["v"]
+        if metod == "mesgul_ayrinti":
+            return DURUM["mesgul"]
     if ad == "goz" and metod == "isler":
         return {"isler": [], "projeler": []}
     return None
@@ -89,7 +91,20 @@ with sync_playwright() as pw:
         p.click(".gun"); p.wait_for_timeout(300)
         CAGRI.clear(); p.click(".kapanis [data-m=kur]"); p.wait_for_timeout(150)
         bak(f"Yeniden başlat: guncel_kur çağrıldı ({t})", "guncel_kur" in CAGRI, CAGRI)
+        DURUM["mesgul"] = {"goz": 0, "wake": 1, "ekran": 0}
+        kare("6-hazir-mesgul", {"d": "hazir", "s": "1.0.5", "sor": True}, 500)
+        bak(f"iş sürerken soru aktarımı yazar, Sonra öne çıkar ({t})", p.inner_text(".kapanis p") == T("Aktarım sürüyor")
+            and p.evaluate("document.activeElement.dataset.m") == "sonra")
+        p.click(".kapanis [data-m=sonra]")
+        DURUM["mesgul"] = None
+        p.evaluate("Helm.kapanisSor({goz: 2, wake: 1})")
+        bak(f"kapanış kutusu aktarımı yazar, 'bitince' yok ({t})", T("Aktarım sürüyor") in p.inner_text(".kapanis #kpb")
+            and p.evaluate("!document.querySelector('.kapanis [data-m=bitince]')"))
+        p.click(".kapanis [data-m=vazgec]")
         kare("5-hata", {"d": "hata", "s": "1.0.5"})
+        for k, m in ((None, "İndirilemedi, tekrar dene"), ("kur", "Kurulamadı, tekrar dene"), ("gecici", "Geçici klasörde kurulu, yeniden kur")):
+            p.evaluate("v => Helm.guncel(v)", {"d": "hata", "s": "1.0.5", "k": k})
+            bak(f"hata {k or 'indirme'}: tost ({t})", p.evaluate("document.querySelector('#tostlar .tost:last-child .t').textContent") == T(m))
         bak(f"hata: tekrar simgesi ({t})", p.evaluate("getComputedStyle(document.querySelector('.gun .g-tekrar')).display") != "none")
         p.evaluate("Helm.guncel(null)")
         bak(f"null: gizli ({t})", p.evaluate("document.querySelector('.gun').hidden"))

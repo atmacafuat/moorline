@@ -87,7 +87,7 @@ private struct SesKarti: View {
             .kartli()
             .accessibilityElement(children: .combine)
             Button { secici.ac() } label: {
-                Label(L(acik ? "Durdur" : "PC sesini telefona al"), systemImage: acik ? "stop.fill" : "hifispeaker")
+                Label(L(acik ? "Durdur" : "Telefon sesini PC'de çal"), systemImage: acik ? "stop.fill" : "hifispeaker")
             }
             .buttonStyle(AnaDugmeStili(ikincil: acik))
             .background { YayinSecici(v: secici.v).frame(width: 1, height: 1).opacity(0.01).accessibilityHidden(true) }

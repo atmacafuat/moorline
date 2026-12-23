@@ -54,14 +54,15 @@ pub fn port() -> u16 {
 /// Ayrı iş parçacığında başlatılır. Elle açılmış eski kumanda.exe varsa (kilit/port onda) sessizce dönülür.
 pub fn calis() {
     let port = port();
-    if !os::tek_ornek(port) {
-        crate::kayit("kumanda: başka çekirdek açık, dokunulmuyor");
-        return;
-    }
+    // Önce port, sonra kilit: kilit süreç boyunca bizde kalır, port doluyken alınırsa "Başlat" bir daha deneyemez.
     let Ok(dinle) = TcpListener::bind(("127.0.0.1", port)) else {
         crate::kayit(&format!("kumanda: {port} kullanımda"));
         return;
     };
+    if !os::tek_ornek(port) {
+        crate::kayit("kumanda: başka çekirdek açık, dokunulmuyor");
+        return;
+    }
     let jeton = jeton_hazirla(); // bağlandıktan sonra: çalışan örneğin jetonu ezilmesin
     deck_hazirla();
     crate::kayit("kumanda: başlatıldı");

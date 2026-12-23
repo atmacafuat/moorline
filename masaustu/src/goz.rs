@@ -448,7 +448,8 @@ pub fn json_cevap(kod: u16, v: Value) -> Cevap {
 }
 pub fn http_get(yol: &str) -> Option<Cevap> {
     Some(match yol {
-        "/durum" => json_cevap(200, json!({"ad":crate::sunucu::ad()})),
+        // uygulama_surum: telefon ana.alt sürümünü kendisininkiyle karşılaştırır; alan yoksa PC eski demektir
+        "/durum" => json_cevap(200, json!({"ad":crate::sunucu::ad(),"uygulama_surum":env!("CARGO_PKG_VERSION")})),
         "/canli" => json_cevap(200, canli()),
         "/incelemeler" => json_cevap(
             200,
@@ -600,7 +601,7 @@ pub fn parti_islem(f: impl FnOnce(&mut Vec<Value>, f64)) -> Vec<Value> {
         l
     };
     crate::goz_baslik(son_parti(&l));
-    if let Some(p) = son_parti(&l).filter(|p| p["bitti"] != true && p["toplam"].as_u64().unwrap_or(0) > 1) {
+    if let Some(p) = son_parti(&l).filter(|p| p["bitti"] != true && p["bildirildi"] != true && p["toplam"].as_u64().unwrap_or(0) > 1) {
         let (biten, toplam) = (["hazir", "tekrar", "hata"].iter().map(|k| p["say"][*k].as_u64().unwrap_or(0)).sum::<u64>(), p["toplam"].as_u64().unwrap_or(1));
         crate::toast::ilerleme(&parti_etiket(&p["id"]), "Göz", &format!("{biten}/{toplam}"), biten as f64 / toplam as f64);
     }
@@ -689,6 +690,9 @@ pub fn parti_durum(oid: &str, durum: &str, inceleme: Option<&str>, sebep: &str) 
                     if let Some(i) = inceleme {
                         x["inceleme"] = json!(i)
                     }
+                    if ["hazir", "hata"].contains(&durum) {
+                        p["bildirildi"] = json!(false) // bekleyen öğe partiyi bitirip bildirtmiş olabilir: asıl sonuç da bildirilir
+                    }
                     return;
                 }
             }
@@ -734,7 +738,7 @@ pub fn hata_kaydet(meta: &Value, d: &Path, sebep: &str) -> io::Result<()> {
     let _k = KILIT.lock().unwrap();
     let mut l = hatalar().as_array().cloned().unwrap_or_default();
     l.retain(|h| h["id"] != meta["id"]);
-    l.insert(0,json!({"id":meta["id"],"oge":meta["oge"].as_str().unwrap_or(s(&meta["id"])),"url":if meta["tur"]=="link"{link(&metin(d.join("veri"))).unwrap_or_default()}else{String::new()},"sebep":sebep,"tarih":chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()}));
+    l.insert(0,json!({"id":meta["id"],"oge":meta["oge"].as_str().unwrap_or(s(&meta["id"])),"url":if meta["tur"]=="link"{link(&metin(d.join("veri"))).unwrap_or_default()}else{String::new()},"dosya":meta["tur"]!="link","sebep":sebep,"tarih":chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()}));
     l.truncate(50);
     yaz(VERI.join("hatalar.json"), &json!(l))
 }
@@ -848,28 +852,43 @@ pub fn goruldu(idler: &Value, hepsi: bool) -> bool {
     }
     true
 }
-pub fn hata_sil(id: &str) -> bool {
+/// Yalnız listeden çıkarır; listede yoksa false.
+pub fn hata_cikar(id: &str) -> bool {
     let _k = KILIT.lock().unwrap();
-    let l: Vec<_> = hatalar()
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|x| x["id"] != id)
-        .cloned()
-        .collect();
-    yaz(VERI.join("hatalar.json"), &json!(l)).is_ok()
+    let mut l = hatalar().as_array().cloned().unwrap_or_default();
+    let n = l.len();
+    l.retain(|x| x["id"] != id);
+    l.len() != n && yaz(VERI.join("hatalar.json"), &json!(l)).is_ok()
+}
+pub fn hata_sil(id: &str) -> bool {
+    if hata_cikar(id) {
+        crate::goz_is::iptal(id); // hakkı biten foto/videonun bekletilen dosyası
+    }
+    true
 }
 pub fn hata_tekrar(id: &str) -> bool {
+    // Satır yazıldı ama işçi öğeyi henüz bırakmadı: şimdi sıraya alınamaz, satır kalır
+    if crate::goz_is::D.lock().unwrap().calisan.contains_key(id) {
+        return false;
+    }
     let l = hatalar();
     let Some(h) = l
         .as_array()
         .unwrap()
         .iter()
-        .find(|h| h["id"] == id && !s(&h["url"]).is_empty())
+        .find(|h| h["id"] == id)
     else {
         return false;
     };
-    hata_sil(id) && crate::goz_is::link_ekle(s(&h["url"]), json!({"oge":h["oge"]}))
+    if h["dosya"] == true {
+        if !VERI.join("gelen").join(id).join("meta.json").exists() {
+            return false;
+        }
+        let ok = hata_cikar(id);
+        crate::goz_is::yeniden_sirala(id);
+        return ok;
+    }
+    !s(&h["url"]).is_empty() && crate::goz_is::link_ekle(s(&h["url"]), json!({"oge":h["oge"]})) && hata_cikar(id)
 }
 pub fn gizle(id: &str, gizli: bool) -> bool {
     gecerli_id(id)
@@ -1521,7 +1540,8 @@ pub fn kopru(app: &tauri::AppHandle, yol: &str, args: &Value) -> Option<Result<V
 static YUKLENEN: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
     std::sync::LazyLock::new(Mutex::default);
 static YUKLEME: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-pub struct Yukleme;
+/// Yükleme sürdükçe PC boşta uyumaz (/oge ve /wake/al).
+pub struct Yukleme(#[allow(dead_code)] crate::uyanik::Tut);
 impl Drop for Yukleme {
     fn drop(&mut self) {
         YUKLEME.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
@@ -1535,7 +1555,7 @@ pub fn yukleme_al() -> Option<Yukleme> {
             |n| if n < 4 { Some(n + 1) } else { None },
         )
         .ok()
-        .map(|_| Yukleme)
+        .map(|_| Yukleme(crate::uyanik::Tut::yeni()))
 }
 struct OgeKilit(String);
 impl Drop for OgeKilit {
@@ -2054,6 +2074,7 @@ mod dene {
                 String::from_utf8_lossy(&r.into_inner().c).into_owned()
             };
         assert!(iste("POST", "/oge", vec![], vec![], "yerel-anon").starts_with("HTTP/1.0 401"));
+        assert!(iste("GET", "/durum", vec![], vec![], "yerel").contains(&format!("\"uygulama_surum\":\"{}\"", env!("CARGO_PKG_VERSION"))));
         // Gerçek yönlendirme: geçersiz kimlikler iki uçta da reddedilir, dizin açılmaz.
         for id in ["CON".to_string(), "a".repeat(65), "bad/id".into()] {
             let h = vec![
@@ -2160,6 +2181,60 @@ mod dene {
         assert!(gizle(&id, true));
         assert!(inceleme_sil(&id));
         assert_eq!(incelemeler().as_array().unwrap().len(), 2);
+        // Geçici hata: kendiliğinden yeniden denenir; aynı link yeniden eklenince tek iş olarak hemen sıraya döner.
+        let olana = |ad: &str, f: &dyn Fn() -> bool| {
+            let son = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while !f() {
+                assert!(std::time::Instant::now() < son, "{ad}");
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        let durumu = |oid: &str| {
+            partiler_oku().iter().flat_map(|p| p["ogeler"].as_array().unwrap().clone()).find(|x| x["oid"] == oid).unwrap()["durum"].clone()
+        };
+        let bekleyen = || crate::goz_is::bekleyenler().into_iter().find(|x| x["tekrar"] == true);
+        assert!(crate::goz_is::link_ekle("https://example.org/gecici", json!({})));
+        olana("kendiliğinden", &|| incelemeler().as_array().unwrap().len() == 3);
+        assert!(crate::goz_is::link_ekle("https://example.org/hep-gecici", json!({})));
+        olana("beklemeye geçer", &|| bekleyen().is_some());
+        let oid = s(&bekleyen().unwrap()["oid"]).to_string();
+        assert_eq!(crate::goz_is::mesgul(), 0); // bekleyen kapanışı tutmaz
+        crate::goz_is::sira_yonet("duraklat", "");
+        assert!(crate::goz_is::link_ekle("https://example.org/hep-gecici", json!({})));
+        let l = crate::goz_is::bekleyenler();
+        assert!(l.len() == 1 && l[0]["oid"] == oid.as_str() && l[0]["tekrar"] == false, "{l:?}");
+        crate::goz_is::sira_yonet("devam", "");
+        olana("sınırda hata", &|| !hatalar().as_array().unwrap().is_empty());
+        olana("parti hata", &|| durumu(&oid) == "hata" && crate::goz_is::mesgul() == 0);
+        assert!(!VERI.join("gelen").join(&oid).exists() && hatalar()[0]["url"] == "https://example.org/hep-gecici");
+        // Beklerken iptal: geri gelmez. (Elle yeniden deneme yeni öğe açar.)
+        assert!(hata_tekrar(&oid) && hatalar().as_array().unwrap().is_empty());
+        olana("yeniden bekler", &|| bekleyen().is_some());
+        let oid = s(&bekleyen().unwrap()["oid"]).to_string();
+        crate::goz_is::iptal(&oid);
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(crate::goz_is::bekleyenler().is_empty() && hatalar().as_array().unwrap().is_empty());
+        assert_eq!(durumu(&oid), "iptal");
+        // Foto/video tek kopya: hak bitince dosya kalır, elle yeniden denenir, hatayı kaldırmak dosyayı da siler.
+        let h = vec![("X-Id", "foto-1".into()), ("X-Tur", "foto".into()), ("X-Ad", "hep-gecici.jpg".into()), ("Content-Length", "3".into())];
+        assert!(iste("POST", "/oge", vec![1; 3], h, "yerel").starts_with("HTTP/1.0 200"));
+        let foto = VERI.join("gelen/foto-1/veri");
+        for _ in 0..2 {
+            olana("foto hata", &|| !hatalar().as_array().unwrap().is_empty() && durumu("foto-1") == "hata" && crate::goz_is::mesgul() == 0);
+            assert!(foto.exists() && hatalar()[0]["dosya"] == true);
+            // İşçi öğeyi bırakmadan basılırsa satır kaybolmaz
+            crate::goz_is::D.lock().unwrap().calisan.insert("foto-1".into(), json!({}));
+            assert!(!hata_tekrar("foto-1") && hatalar()[0]["id"] == "foto-1");
+            crate::goz_is::D.lock().unwrap().calisan.shift_remove("foto-1");
+            assert!(hata_tekrar("foto-1") && hatalar().as_array().unwrap().is_empty());
+        }
+        olana("foto hata", &|| !hatalar().as_array().unwrap().is_empty() && durumu("foto-1") == "hata");
+        assert!(hata_sil("foto-1") && !foto.exists() && hatalar().as_array().unwrap().is_empty());
+        let h = vec![("X-Id", "foto-2".into()), ("X-Tur", "foto".into()), ("X-Ad", "hep-gecici.jpg".into()), ("Content-Length", "3".into())];
+        assert!(iste("POST", "/oge", vec![1; 3], h, "yerel").starts_with("HTTP/1.0 200"));
+        olana("foto-2 hata", &|| !hatalar().as_array().unwrap().is_empty() && durumu("foto-2") == "hata");
+        crate::goz_is::sira_yonet("hepsini_iptal", "");
+        assert!(!VERI.join("gelen/foto-2").exists() && hatalar().as_array().unwrap().is_empty());
         crate::goz_is::kapat();
     }
 }

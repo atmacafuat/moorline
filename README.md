@@ -20,8 +20,8 @@
 | | |
 | --- | --- |
 | **Remote** | Touchpad and keyboard, volume, brightness, media keys, app shortcut grid, lock, sleep, restart, shut down and Wake-on-LAN. Live CPU, memory and NVIDIA GPU load on the phone. |
-| **Transfer** | Files and folders both ways: the share sheet on the iPhone, right-click or drag and drop on the PC. |
-| **Clipboard** | With sync turned on and Moorline open on the phone, copied text is shared between the two. The PC keeps its last 20 copies in memory only and skips what password managers mark as private. |
+| **Transfer** | Files and folders both ways: the share sheet on the iPhone, right-click or drag and drop on the PC. Share a web page to Transfer and it opens in the PC's browser. |
+| **Clipboard** | With sync turned on and Moorline open on the phone, copied text is shared between the two. The PC keeps the last 20 copies from both in memory only, keeps one phone's text out of another phone's list, and skips what Windows password managers mark as private. |
 | **Sound** | Phone audio through your PC speakers, over Bluetooth or USB. |
 | **Göz** (optional) | Share a Reel, Short or article and get a short AI review of it. Uses your own API key. |
 | **Display, Camera** (early) | The iPhone as a second screen or webcam over USB. [Extra drivers needed](#second-screen-and-camera). |
@@ -67,8 +67,8 @@ Needs iOS 26 or later. With a free Apple ID the app has to be signed again every
 
 These two work over USB only, and the installer does not set up their Windows drivers yet. Both scripts need an administrator PowerShell and a copy of this repository.
 
-- **Display** needs the virtual display driver in [`flux/surucu`](flux/surucu): run `kur.ps1`.
-- **Camera** needs the virtual camera in [`odak/vcam`](odak/vcam): build it with `build.bat` (Visual Studio 2026 Community with C++ tools), then run `kur.ps1`.
+- **Display** needs an NVIDIA graphics card (it encodes with NVENC) and the virtual display driver in [`flux/surucu`](flux/surucu): run `kur.ps1`. Without the driver it stops with an error instead of mirroring your main screen.
+- **Camera** needs the virtual camera in [`odak/vcam`](odak/vcam): build it with `build.bat` (Visual Studio 2026 Community with C++ tools), then run `kur.ps1`. Keep the folder where it is: Windows and the installed app both use the files in `odak/vcam/bin`. If you move it, run `kur.ps1` again.
 
 ## Security
 

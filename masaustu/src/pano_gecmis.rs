@@ -1,7 +1,7 @@
-//! Pano geçmişi (telefon: GET /telefon/pano/gecmis, cihaz başına "pano" izni): PC'deki son 20 metin kopyası.
+//! Pano geçmişi (telefon: GET /telefon/pano/gecmis, cihaz başına "pano" izni): PC'de ve telefonlarda kopyalanan son 20 metin.
 //! Yalnız bellekte, diske yazılmaz. AddClipboardFormatListener ile olay gelince okunur; yoklama yok.
 //! Parola yöneticisi kopyası (ExcludeClipboardContentFromMonitorProcessing, Clipboard Viewer Ignore,
-//! CanIncludeInClipboardHistory=0 ya da CanUploadToCloudClipboard=0) ve telefondan gelen metin listeye girmez.
+//! CanIncludeInClipboardHistory=0 ya da CanUploadToCloudClipboard=0) listeye girmez. Telefonun yolladığı metin kaynağıyla girer ve başka telefona verilmez.
 use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
@@ -16,9 +16,17 @@ use windows::core::w;
 const EN_COK: usize = 20;
 const UZUN: usize = 256 << 10; // telefon panosu sınırı
 
-/// (son id, en yeni başta (id, metin, zaman))
-static GECMIS: Mutex<(u64, VecDeque<(u64, String, i64)>)> = Mutex::new((0, VecDeque::new()));
-/// Telefonun PC panosuna yazdığı son pano sıra numaraları: dinleyici bunları görünce listeye almaz.
+struct Oge {
+    id: u64,
+    metin: String,
+    zaman: i64,
+    kaynak: String, // cihaz kimliği; "" = PC (telefon.rs PANO ile aynı)
+    cihaz: String,
+}
+
+/// (son id, en yeni başta öğeler)
+static GECMIS: Mutex<(u64, VecDeque<Oge>)> = Mutex::new((0, VecDeque::new()));
+/// Telefonun PC panosuna yazdığı son pano sıra numaraları: dinleyici bunları PC kopyası saymaz.
 /// Metin değil sıra numarası: ardışık yazmalarda ya da geciken WM_CLIPBOARDUPDATE'te de eşleşir.
 static TELEFONDAN: Mutex<VecDeque<u32>> = Mutex::new(VecDeque::new());
 const TELEFONDAN_EN_COK: usize = 16;
@@ -101,20 +109,21 @@ pub(crate) fn ham_oku() -> Option<Ham> {
     }
 }
 
-/// Telefonun pano yazması (telefon.rs pano_ver): `yaz` başarılıysa yazma sonrası sıra numarasını döner.
+/// Telefonun pano yazması (telefon.rs pano_ver): `yaz` başarılıysa metin telefonun adıyla listeye girer, yazma sonrası sıra numarası döner.
 /// Kilit yazma boyunca tutulur; dinleyici `ekle` bu sırayı kaydedilmeden göremez.
-pub(crate) fn telefondan(yaz: impl FnOnce() -> Option<u32>) -> Option<u32> {
+pub(crate) fn telefondan(cid: &str, cihaz: &str, m: &str, yaz: impl FnOnce() -> Option<u32>) -> Option<u32> {
     let mut t = TELEFONDAN.lock().unwrap();
     let s = yaz()?;
     t.push_back(s);
     if t.len() > TELEFONDAN_EN_COK {
         t.pop_front();
     }
+    koy(m.split('\0').next().unwrap_or("").into(), cid, cihaz); // pano ilk NUL'da biter
     Some(s)
 }
 
 /// Listeye alındıysa true.
-fn ekle(h: Ham) -> bool {
+pub(crate) fn ekle(h: Ham) -> bool {
     if gizli(&h) {
         return false;
     }
@@ -125,19 +134,47 @@ fn ekle(h: Ham) -> bool {
             return false;
         }
     }
-    let Some(m) = h.metin.filter(|m| !m.trim().is_empty() && m.len() <= UZUN) else { return false };
+    h.metin.is_some_and(|m| koy(m, "", ""))
+}
+
+/// Satır sonu farkı sayılmaz: telefonun \n'i PC'de yapıştırılıp yeniden kopyalanınca \r\n olur, metin yine telefonundur.
+fn ayni(a: &str, b: &str) -> bool {
+    a.chars().filter(|c| *c != '\r').eq(b.chars().filter(|c| *c != '\r'))
+}
+
+/// Aynı kaynağın aynı metni başa geçer. Telefonun metni PC'de yeniden kopyalanınca (Pano sayfası) telefonun kalır, PC'nin olmaz.
+fn koy(metin: String, kaynak: &str, cihaz: &str) -> bool {
+    if metin.trim().is_empty() || metin.len() > UZUN {
+        return false;
+    }
     let mut g = GECMIS.lock().unwrap();
-    g.1.retain(|k| k.1 != m); // aynı metin yeniden kopyalanınca başa geçer
+    let (mut kaynak, mut cihaz) = (kaynak.to_string(), cihaz.to_string());
+    let i = g.1.iter().position(|o| ayni(&o.metin, &metin) && o.kaynak == kaynak);
+    let i = i.or_else(|| g.1.iter().position(|o| ayni(&o.metin, &metin) && kaynak.is_empty()));
+    if let Some(eski) = i.and_then(|i| g.1.remove(i)).filter(|_| kaynak.is_empty()) {
+        (kaynak, cihaz) = (eski.kaynak, eski.cihaz);
+    }
     g.0 += 1;
     let id = g.0;
-    g.1.push_front((id, m, crate::goz_is::simdi() as i64));
+    g.1.push_front(Oge { id, metin, zaman: crate::goz_is::simdi() as i64, kaynak, cihaz });
     g.1.truncate(EN_COK);
     true
 }
 
-pub(crate) fn liste() -> Value {
+/// Metin yalnız bir telefondan geldiyse o cihazın kimliği; PC'de de kopyalandıysa ya da listede yoksa "".
+pub(crate) fn sahibi(m: &str) -> String {
     let g = GECMIS.lock().unwrap();
-    json!({"ogeler": g.1.iter().map(|(id, m, z)| json!({"id": id, "metin": m, "zaman": z})).collect::<Vec<_>>()})
+    let mut l = g.1.iter().filter(|o| ayni(&o.metin, m));
+    let ilk = l.next().map_or("", |o| &o.kaynak);
+    if l.any(|o| o.kaynak.is_empty()) { String::new() } else { ilk.into() }
+}
+
+/// None: PC'nin kendi Pano sayfası, hepsi. Telefon yalnız PC'ninkileri ve kendi yolladıklarını görür; cihaz kimliği çıkmaz.
+pub(crate) fn liste(cid: Option<&str>) -> Value {
+    let g = GECMIS.lock().unwrap();
+    let l = g.1.iter().filter(|o| o.kaynak.is_empty() || cid.is_none_or(|c| c == o.kaynak));
+    json!({"ogeler": l.map(|o| json!({"id": o.id, "metin": o.metin, "zaman": o.zaman,
+        "kaynak": if o.kaynak.is_empty() { "pc" } else { "telefon" }, "cihaz": o.cihaz})).collect::<Vec<_>>()})
 }
 
 unsafe extern "system" fn pencere(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -201,15 +238,35 @@ mod test {
     fn telefon_yazmasi_sira_ile_elenir() {
         // Ardışık iki telefon yazması, dinleyici gecikmeli ve sırasız işler; metin eşleşmesine bakılmaz.
         let s = 0xF000_0000;
-        assert_eq!(telefondan(|| Some(s + 1)), Some(s + 1));
-        assert_eq!(telefondan(|| Some(s + 2)), Some(s + 2));
-        assert_eq!(telefondan(|| None), None); // başarısız yazma iz bırakmaz
+        assert_eq!(telefondan("a", "A", "tel-a", || Some(s + 1)), Some(s + 1));
+        assert_eq!(telefondan("b", "B", "tel-b\0x", || Some(s + 2)), Some(s + 2));
+        assert_eq!(telefondan("a", "A", "olmadi", || None), None); // başarısız yazma iz bırakmaz
         let k = |sira, m: &str| ekle(Ham { dis: false, gecmis: None, bulut: None, sira, metin: Some(m.into()) });
         assert!(!k(s + 2, "tel-b\0x"));
         assert!(!k(s + 1, "tel-a"));
         assert!(k(s + 3, "kullanici"));
         assert!(k(s + 1, "tel-a-yeniden")); // eşleşme bir kez tüketilir
-        assert!(!liste().to_string().contains("tel-b"));
+        let l = liste(None);
+        let kim = |m: &str| l["ogeler"].as_array().unwrap().iter().filter(|o| o["metin"] == m).map(|o| o["cihaz"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert_eq!((kim("tel-a"), kim("tel-b"), kim("olmadi").len()), (vec!["A".into()], vec!["B".into()], 0));
+    }
+
+    /// Telefon A'nın metni B'ye geçmez; PC'de geri kopyalansa da.
+    fn telefonlar_birbirini_gormez() {
+        let var = |cid: Option<&str>, m: &str| liste(cid)["ogeler"].as_array().unwrap().iter().any(|o| o["metin"] == m);
+        for _ in 0..2 {
+            assert!(var(None, "tel-a") && var(Some("a"), "tel-a") && !var(Some("b"), "tel-a") && !var(Some(""), "tel-a"));
+            assert_eq!(sahibi("tel-a"), "a");
+            assert!(kopya(false, None, "tel-a")); // Pano sayfasından geri kopya: dinleyiciden PC kopyası gibi gelir
+        }
+        // Not Defteri'ne yapıştırılıp yeniden kopyalanan çok satırlı metin \r\n ile gelir: yine telefonun
+        assert!(koy("bir\niki".into(), "a", "A") && kopya(false, None, "bir\r\niki"));
+        assert!(!var(Some("b"), "bir\r\niki") && sahibi("bir\niki") == "a");
+        // PC'nin kendi kopyasını telefon da yollarsa PC'ninki durur, öteki telefon görmeye devam eder.
+        assert!(kopya(false, None, "ortak"));
+        assert!(koy("ortak".into(), "a", "A"));
+        assert!(var(Some("b"), "ortak") && sahibi("ortak").is_empty());
+        assert!(!koy("x".repeat(UZUN + 1), "a", "A") && !koy(" ".into(), "a", "A"));
     }
 
     #[test]
@@ -223,15 +280,16 @@ mod test {
         assert!(kopya(false, None, "normal"));
         assert!(!kopya(false, None, "  "));
         telefon_yazmasi_sira_ile_elenir();
+        telefonlar_birbirini_gormez();
         // Yinelenen başa geçer, en çok 20.
         assert!(kopya(false, None, "normal"));
         for i in 0..30 {
             kopya(false, None, &format!("k{i}"));
         }
-        let l = liste();
+        let l = liste(None);
         let o = l["ogeler"].as_array().unwrap();
         assert_eq!(o.len(), EN_COK);
-        assert_eq!(o[0]["metin"], "k29");
+        assert_eq!((&o[0]["metin"], &o[0]["kaynak"]), (&json!("k29"), &json!("pc")));
         let s = l.to_string();
         assert!(!s.contains("parola"));
     }

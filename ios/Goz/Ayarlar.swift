@@ -114,9 +114,7 @@ struct AyarlarEkrani: View {
             Section {
                 Toggle(isOn: $telPC) { satir("Telefon → PC", "iphone", T.vurgu) }.tint(T.yesil)
                 if telPC {
-                    BildirimTuru(anahtar: "bildirim.telPC.inceleme", ad: "İnceleme", simge: "eye")
                     BildirimTuru(anahtar: "bildirim.telPC.pil", ad: "Pil", simge: "battery.25")
-                    BildirimTuru(anahtar: "bildirim.telPC.conch", ad: "Ses yayını", simge: "hifispeaker")
                     BildirimTuru(anahtar: "bildirim.telPC.dosya", ad: "Dosya", simge: "arrow.up.arrow.down")
                     BildirimTuru(anahtar: "bildirim.telPC.pano", ad: "Pano", simge: "doc.on.clipboard")
                 }
@@ -160,6 +158,7 @@ struct AyarlarEkrani: View {
                 } label: {
                     satir("Moorline", "info", Self.gri)
                 }
+                imzaSatiri
             } header: { baslik("Hakkında") }
         }
         .listStyle(.insetGrouped)
@@ -340,6 +339,19 @@ struct AyarlarEkrani: View {
         f.dateFormat = "yyyy-MM"
         let ay = f.string(from: Date())
         return depo.incelemeler.filter { ($0.tarih ?? "").hasPrefix(ay) }.count
+    }
+
+    // Yan yükleme imzasına kalan süre ("6 gün"); imza profili yoksa satır görünmez.
+    @ViewBuilder private var imzaSatiri: some View {
+        if let g = Sira.imzaGun {
+            let kalan: String = g == 0 ? L("İmza süresi doldu")
+                : Duration.seconds(g * 86400).formatted(.units(allowed: [.days], width: .wide))
+            LabeledContent {
+                Text(kalan).font(F.sayiAlt)
+            } label: {
+                satir("İmza", "signature", Self.gri)
+            }
+        }
     }
 
     private var surum: String {

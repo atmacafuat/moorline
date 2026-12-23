@@ -832,7 +832,7 @@ final class OdakStreamer: NSObject, ObservableObject, AVCaptureVideoDataOutputSa
         c.send(d)
     }
 
-    private func sendError(_ m: String) { sendJSON(["type": "error", "msg": m]) }
+    private func sendError(_ m: String) { sendJSON(["type": "error", "msg": L(m)]) }
 
     private func posName(_ p: AVCaptureDevice.Position) -> String {
         switch p {
@@ -1100,7 +1100,7 @@ final class OdakStreamer: NSObject, ObservableObject, AVCaptureVideoDataOutputSa
             if on { sendError("wifi kapalı"); return }
             setWifi(false)
         default:
-            sendError("bilinmeyen anahtar: \(key)")
+            sendError(L("bilinmeyen anahtar") + ": \(key)")
         }
     }
 }

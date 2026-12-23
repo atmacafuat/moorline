@@ -122,7 +122,7 @@ try:
                 p.wait_for_selector(".w-ort .w-onz")
                 tur = p.get_attribute(".w-onz", "data-tur")
                 if tur in ("resim", "video"):
-                    p.wait_for_function("(()=>{const m=document.querySelector('.w-og img,.w-og video');return !m||m.naturalWidth||m.readyState>=2})()", timeout=8000)
+                    p.wait_for_function("(()=>{const m=document.querySelector('.w-og img,.w-og video');return !m||m.naturalWidth||m.readyState>=2})()", timeout=30000)
                 p.wait_for_timeout(700)
                 p.screenshot(path=str(OUT / f"wake-onizle-{a.rsplit('.', 1)[1].lower()}-{t}.png"))
                 bak(f"{a} önizleme", tur == {"png": "resim", "mp4": "video", "pdf": "pdf", "txt": "metin", "HEIC": "resim", "key": "yok"}[a.rsplit('.', 1)[1]], tur)

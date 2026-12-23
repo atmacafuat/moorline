@@ -113,6 +113,9 @@ Same paths, headers (except `X-Cihaz`) and JSON bodies as `protocol-goz.md`:
 `GET /isler`, `POST /is`, `GET /ozet`, `POST /geri`, `GET /canli`, `POST /sira`, `POST /inceleme`, `POST /hata`,
 `POST /soru`, `POST /goruldu`.
 
+`GET /durum` returns `{"ad": "<PC>", "uygulama_surum": "<x.y.z>"}` (PC app version). A missing `uygulama_surum` means an
+older PC app.
+
 ### 6.2 Wake (moved from port 8791 to 8787)
 Same paths and payloads as before (`masaustu/src/wake.rs`, `protocol-goz.md` "Wake"):
 `GET /wake/durum`, `POST /wake/al`, `GET /wake/kuyruk`, `GET /wake/dosya/<id>`, `POST /wake/aldim/<id>`.
@@ -142,7 +145,7 @@ X-Imza:  hex( HMAC-SHA256( key, METHOD + "\n" + PATH + "\n" + X-Zaman + "\n" + X
 **Only actions the device is permitted to run are listed.** `ses` is `null` without the `ses` permission.
 
 Permissions (`izinler`), all off for a new device, toggled only on the PC (Moorline ▸ Göz ▸ Settings ▸ device):
-`ses` (volume keys) · `kilitle` (lock) · `uyku` (sleep) · `guc` (restart + shutdown + cancel) · `uygulama:<id>` (one app) · `deck` (shortcut grid: read + press) · `deck_duzen` (edit grid keys).
+`ses` (volume keys) · `kilitle` (lock) · `uyku` (sleep) · `guc` (restart + shutdown + cancel) · `uygulama:<id>` (one app) · `deck` (shortcut grid: read + press) · `deck_duzen` (edit grid keys) · `ac` (open a web link, `C-PROTOKOL.md` §6).
 With no permissions the PC tab shows an empty state: "Enable actions on the PC (Moorline ▸ Göz ▸ Settings)".
 
 **Shortcut grid (deck).** Stored in `%APPDATA%\Kumanda\deck.json` (replaces `eylemler.txt`; on first start the old file is imported once and left in place).

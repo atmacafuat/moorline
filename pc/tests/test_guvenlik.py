@@ -5,14 +5,16 @@ AI çağrısı yok.
 Exe pencere kurmadan açılır (MOORLINE_PENCERESIZ); PC tarafı adımları (QR aç, onayla, izin, kaldır) köprüden: yerel uçta
 POST /deneme/kopru (yalnız deneme kipi + jeton).
 """
-import base64, hashlib, hmac, http.client, json, os, platform, secrets, socket, ssl, subprocess, sys, tempfile, threading, time
+import base64, hashlib, hmac, http.client, json, os, platform, re, secrets, socket, ssl, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 TMP = Path(tempfile.mkdtemp(prefix="guvenlik-"))
+KIM = os.environ.get("USERNAME", "").lower()
 os.environ.update(MOORLINE_VERI=str(TMP / "veri"), APPDATA=str(TMP / "appdata"), GOZ_DENEME="1", GOZ_PORT="8821",
-                  GOZ_YEREL_PORT="8822", WAKE_PORT="8823", KUMANDA_PORT="8824")
+                  GOZ_YEREL_PORT="8822", WAKE_PORT="8823", KUMANDA_PORT="8824",
+                  USERNAME="Özgür")  # hesap adı metni denetime girmez: ASCII dışı adda da sunucu açılır
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guven_oku as guven  # noqa: E402
 
@@ -212,6 +214,7 @@ try:
     k9, e9 = iste("GET", "/durum", jeton=J)
     dogru("onaysız cihaz 403 onay, PC onayından sonra 200", (k6, e6.get("hata"), k7, k8, k9) == (403, "onay", 403, 403, 200)
           and e9.get("ad") == AD)
+    dogru("/durum sürümü yalnız onaylı cihaza verir", re.fullmatch(r"\d+\.\d+\.\d+", e9.get("uygulama_surum", "")) and "uygulama_surum" not in e6, e9)
 
     # 5) jetonsuz / yanlış jeton 401 (Göz, Wake, Kumanda)
     r = [iste("GET", "/durum")[0], iste("GET", "/durum", jeton="yanlis")[0], iste("GET", "/incelemeler", jeton=J + "x")[0],
@@ -316,7 +319,7 @@ try:
     # var olan klasörün ACL'si: miras yok, tek girdi bu kullanıcı
     acl = subprocess.run(["icacls", str(TMP / "veri" / "guven")], capture_output=True).stdout.decode("mbcs", "replace").lower()
     girdi = [x for x in acl.splitlines() if ":(" in x]
-    kim = os.environ.get("USERNAME", "").lower() + ":("
+    kim = KIM + ":("
     dogru("var olan veri klasörünün ACL'si açılışta yalnız bu kullanıcıya daraltılır",
           bool(girdi) and all(kim in x and "(i)" not in x for x in girdi), str(girdi))
 except Exception:

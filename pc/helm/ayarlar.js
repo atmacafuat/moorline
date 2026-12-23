@@ -1,4 +1,4 @@
-/* Ayarlar sayfası (tasarım v3): tek sütun; Cihazlar · Modüller · Dosyalar'da aç · Yakınlık · Bildirimler · Sen · Veri ve yedek · Hakkında.
+/* Ayarlar sayfası (tasarım v3): tek sütun; Cihazlar · Bağlantı · Modüller · Dosyalar'da aç · Yakınlık · Bildirimler · Sen · Veri ve yedek · Hakkında.
    Her satır: simge + kısa ad + durum. Sen/Veri satırlarını goz.js bağlar (kisiCiz, durumCiz); bu dosya Cihazlar durumu, Modüller, Bildirimler, Hakkında.
    Göz yoklaması yok: sayfa görünür olunca goz.durum/canli, helm.ayarlar, modül durumları bir kez; görünürken yalnız Kumanda durumu 2 sn'de bir.
    Telefon durumu kabuktaki 'helm-telefon' olayından.
@@ -16,7 +16,7 @@
 
   // ---- Bildirimler: telefon → PC açık (tür tür), PC → telefon varsayılan kapalı ----
   const YON = {
-    tel_pc: { ad: t('ayar.y_tel_pc'), ik: 'phone', acik: true, tur: [['inceleme', 'goz', t('ayar.t_inceleme')], ['pil', '#pil', t('ayar.t_pil')], ['conch', 'ses', t('ayar.t_ses')], ['dosya', 'wake', t('ayar.t_dosya')], ['pano', '#pano', t('ayar.t_pano')]] },
+    tel_pc: { ad: t('ayar.y_tel_pc'), ik: 'phone', acik: true, tur: [['pil', '#pil', t('ayar.t_pil')], ['dosya', 'wake', t('ayar.t_dosya')], ['pano', '#pano', t('ayar.t_pano')]] },
     pc_tel: { ad: t('ayar.y_pc_tel'), ik: 'pc', acik: false, tur: [['inceleme', 'goz', t('ayar.t_inceleme')], ['dosya', 'wake', t('ayar.t_dosya')]] },
   };
   function bilOku(s = {}) {
@@ -91,7 +91,59 @@
   // "Telefon ekle · QR göster": eşleşme ekranı (cihaz.js); telefon yokken üstteki satır zaten "Telefonu bağla"
   $('#a-cih .grup').insertAdjacentHTML('beforeend', `<button class="satir" id="a-ekle" hidden><span class="ikon">${ic('arti')}</span><div class="metin"><div class="m1">${t('ayar.telefon_ekle')}</div></div><span class="a-lb">${t('ayar.qr_goster')}</span></button>`);
   $('#a-ekle').onclick = () => Helm.eslesAc?.();
+  // Hakkında › güncelleme denetle: yalnız güncellemeli derlemede (köprüde metot varsa)
+  function gunKur() {
+    if (!Helm.api('helm')?.guncel_denetle) return;
+    $('#a-hak .grup').insertAdjacentHTML('beforeend', `<button class="satir" id="a-gun"><span class="ikon">${ic('tekrar')}</span><div class="metin"><div class="m1">${t('ayar.gun_denetle')}</div><div class="m2" role="status"></div></div></button>`);
+    const b = $('#a-gun'), m = b.querySelector('.m2');
+    b.onclick = async () => {
+      b.disabled = true; m.textContent = t('ayar.gun_bakiliyor');
+      let r = null;
+      try { r = await Helm.api('helm').guncel_denetle(); } catch (e) { console.error(e); }
+      m.textContent = r?.d === 'yok' ? t('ayar.gun_yok') : r?.s ? t('kabuk.guncel', { s: r.s }) : t('ayar.gun_hata');
+      b.disabled = false;
+    };
+  }
   document.addEventListener('helm-telefon', e => { if (Helm.gorunur('ayarlar')) telefon(e.detail); });
+
+  // ---- Bağlantı kontrolü (masaustu/src/teshis.rs): üstte tek satır özet; sorunlu/bilinmeyen satırlar hep, kalanı özete basınca ----
+  const KONTROL = {  // id → [simge, ad, kullanan sayfalar, düzeltme düğmesi]
+    uc: ['phone', t('ayar.k_uc'), []],
+    ag: ['link', t('ayar.k_ag'), [], t('ayar.k_degistir')],
+    duvar: ['shield', t('ayar.k_duvar'), [], t('ayar.k_izin_ver')],
+    net: ['set', '.NET 10', ['ses', 'ekran', 'kamera'], t('ekran.net_indir')],
+    apple: ['phone', 'Apple Devices', ['ekran', 'kamera'], t('ekran.net_indir')],
+    ffmpeg: ['play', 'ffmpeg', ['goz', 'ekran', 'kamera']],
+    ytdlp: ['reel', 'yt-dlp', ['goz']],
+    ekran: ['h-ekran', t('ayar.k_ekran'), []],
+    kamera: ['h-kamera', t('kamera.sanal'), []],
+  };
+  const KD = { dinliyor: t('ayar.d_dinliyor'), kapali: t('ayar.d_kapali'), hazir: t('ayar.d_hazir'), izinli: t('ayar.k_izinli'), izin_yok: t('ayar.k_izin_yok'), engelli: t('ayar.k_engelli'),
+    ozel: t('ayar.k_ozel'), ortak: t('ayar.k_ortak'), etki: t('ayar.k_etki'), yok: t('ayar.k_yok'), kurulu_degil: t('ayar.k_yok'), inecek: t('ayar.k_inecek'), iniyor: t('ayar.k_iniyor') };
+  const KI = { tamam: 'check', sorun: 'uyari', bilinmiyor: 'soru' };
+  let KON = [], konAcik = false;
+  function kontrolCiz(l) {
+    KON = l.filter(x => KONTROL[x.id]);
+    $('#a-bag').hidden = !KON.length;
+    const say = h => KON.filter(x => x.hal === h).length, s = say('sorun'), b = say('bilinmiyor');
+    const hal = s ? 'sorun' : b ? 'bilinmiyor' : 'tamam';
+    const oz = s ? t(s === 1 ? 'ayar.k_sorun_1' : 'ayar.k_sorun_n', { n: s }) : b ? t('ayar.k_bilinmiyor_n', { n: b }) : t('ayar.k_hazir');
+    $('#a-bagl').innerHTML = `<button class="satir a-oz" data-h="${hal}" aria-expanded="${konAcik}"><span class="ikon">${ic(KI[hal])}</span><div class="metin"><div class="m1" role="status">${oz}</div></div>${ic('sag')}</button>`
+      + KON.map(x => {
+        const [i, ad, kim, dugme] = KONTROL[x.id];
+        return `<div class="satir a-k" data-k="${x.id}" data-h="${x.hal}"${konAcik || x.hal === 'sorun' || x.hal === 'bilinmiyor' ? '' : ' hidden'}><span class="ikon">${ic(x.hal === 'sorun' || x.hal === 'bilinmiyor' ? KI[x.hal] : i)}</span><div class="metin"><div class="m1">${ad}</div><div class="m2"><span class="a-kd">${KD[x.d] || t('ayar.k_bilinmiyor')}</span>${kim.length ? ' · ' + kim.map(m => AD[m]).join(' · ') : ''}</div></div>${x.duzelt && dugme ? `<button class="btn kucuk" data-duzelt="${x.id}" aria-label="${ad}: ${dugme}">${dugme}</button>` : x.hal === 'tamam' ? ic('check') : ''}</div>`;
+      }).join('');
+  }
+  const kontrolAl = async () => { try { kontrolCiz((await Helm.api('helm').ayarlar()).bagimlilik || []); } catch (e) { console.error(e); } };
+  $('#a-bagl').addEventListener('click', async e => {
+    if (e.target.closest('.a-oz')) { konAcik = !konAcik; kontrolCiz(KON); $('.a-oz').focus(); return; }
+    const b = e.target.closest('[data-duzelt]'); if (!b) return;
+    b.disabled = true;
+    // Ayar/mağaza penceresinden dönünce bir kez daha bakılır; güvenlik duvarı bitince döner
+    if (b.dataset.duzelt !== 'duvar') window.addEventListener('focus', kontrolAl, { once: true });
+    try { await Helm.api('helm').teshis_duzelt(b.dataset.duzelt); } catch (e) { console.error(e); }
+    await kontrolAl();
+  });
 
   async function kumanda() {
     clearTimeout(zam);
@@ -127,9 +179,7 @@
       const a = await Helm.api('helm').ayarlar();
       $('#a-surum').textContent = a.surum ? 'Moorline ' + a.surum : '';
       $('#a-ver').textContent = a.surum || '';
-      const b = a.bagimlilik || [];
-      $('#a-bag').hidden = !b.length;
-      $('#a-bagl').innerHTML = b.map(x => `<span class="gk${x.var ? '' : ' yok'}" title="${esc(x.kim)}"><span class="tk-y">${ic(x.var ? 'check' : 'x')}</span>${esc(x.ad)}<span class="gk-k">${esc(x.kim)}</span></span>`).join('');
+      kontrolCiz(a.bagimlilik || []);
     } catch (e) { console.error(e); }
   }
 
@@ -142,7 +192,7 @@
   }
 
   Helm.sayfa('ayarlar', {
-    baslat() { Helm.seg($('#temasec')); Helm.temaYenile(); bilCiz(); },
+    baslat() { Helm.seg($('#temasec')); Helm.temaYenile(); bilCiz(); gunKur(); },
     gorunur(acik) {
       if (!acik) { clearTimeout(zam); return; }
       modKur(); kisayol(); telefon(Helm.tel); bilAl(); smbAl();

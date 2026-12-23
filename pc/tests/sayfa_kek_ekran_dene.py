@@ -3,7 +3,8 @@
   py -3.11 pc/tests/sayfa_kek_ekran_dene.py [cikti]     varsayılan %TEMP%/moorline-sayfa-kek/<dil> (depo dışı)
 
 Koyu + açık 1200×760 ve dar 860×700: her sayfa canlı veriyle çizilir; düğmeler köprüyü çağırır (ses, medya, güç, eylem
-düzenleyici, ekran aç/kapat + konum + yön + çözünürlük, kamera aç/kapat + ayna); simge düğmelerinin aria-label'ı var,
+düzenleyici, ekran aç/kapat + konum + yön + çözünürlük, kamera aç/kapat + ayna); araç durum kodları çevrilir, ham kod/Flux/Odak
+görünmez; Wi-Fi seçeneği gizli; sanal kamera ışığı gerçek durumu gösterir; .NET eksikse indirme bağlantısı var; simge düğmelerinin aria-label'ı var,
 tıklanabilir alanlar ≥26 px (bölmeli seçici parçaları hariç); yatay taşma yok; sayfa kaynaklı konsol hatası yok.
 """
 import functools, http.server, json, sys, tempfile, threading, urllib.parse
@@ -198,6 +199,25 @@ with sync_playwright() as pw:
             p.click("[data-e=ac]"); p.wait_for_timeout(500)
             bak("ekran: Başlat köprüyü çağırır", cagrildi("ekran", "ac"))
 
+            asil = json.loads(json.dumps(DURUM["ekran"]))
+            for as_, kod in [("hata", k) for k in ("hata_usbmuxd", "hata_sanal_ekran", "hata_nvidia", "hata_surucu", "hata_yakalama", "hata_baglanti", "indirilemedi", "kod 5 at Flux.Program.Main()")] + \
+                    [("bekliyor", k) for k in ("iphone_yok", "uygulama_kapali", "koptu", "ayrildi", "baglaniyor", "telefon_yanitsiz")] + [("basliyor", "indiriliyor")]:
+                DURUM["ekran"].update(asama=as_, metin=kod, surec=True)
+                p.evaluate("Helm.git('kumanda')"); p.evaluate("Helm.git('ekran')"); p.wait_for_timeout(250)
+                m = p.inner_text(".ek-uy .dmet")
+                bak(f"ekran: {kod} çevrildi", m and "_" not in m and "Flux" not in m and m not in ("indiriliyor", "koptu"), m)
+            CAGRI.clear(); p.click("[data-e=ac]", timeout=3000); p.wait_for_timeout(300)  # son durum: indiriliyor
+            bak("ekran: ffmpeg inerken Durdur çalışır", cagrildi("ekran", "durdur"))
+            CAGRI.clear(); p.dblclick("[data-e=ac]", delay=0); p.wait_for_timeout(500)
+            bak("ekran: çift tık tek eylem", sum(c[:2] in (["ekran", "ac"], ["ekran", "durdur"], ("ekran", "ac"), ("ekran", "durdur")) for c in CAGRI) == 1, str(CAGRI))
+            DURUM["ekran"].update(asama="eksik", metin="", surec=False, eksik=["Flux.exe", ".NET 10"])
+            p.evaluate("Helm.git('kumanda')"); p.evaluate("Helm.git('ekran')"); p.wait_for_timeout(300)
+            CAGRI.clear(); m = p.inner_text(".ek"); p.click(".eks [data-url]"); p.wait_for_timeout(200)
+            bak("ekran: .NET eksik → resmî indirme sayfası", any(c[1] == "disari" and c[2][0].startswith("https://dotnet.microsoft.com/") for c in CAGRI))
+            bak("ekran: Flux ve Wi-Fi görünmez", "Flux" not in m and "Wi-Fi" not in m, m[:80])
+            p.mouse.move(1, 1); p.screenshot(path=str(OUT / f"ekran-eksik-{t}.png"))
+            DURUM["ekran"].clear(); DURUM["ekran"].update(asil)
+
         # ---- Kamera ----
         p.evaluate("Helm.git('kamera')")
         p.wait_for_function("document.querySelector('.kam')?.dataset.a==='canli'", timeout=6000)
@@ -217,6 +237,30 @@ with sync_playwright() as pw:
             p.mouse.move(1, 1); p.screenshot(path=str(OUT / f"kamera-kapali-{t}.png"))
             p.click(".acb"); p.wait_for_timeout(700)
             bak("kamera: Başlat köprüyü çağırır", cagrildi("kamera", "ac"))
+            asil = json.loads(json.dumps(DURUM["kamera"]))
+            isik = lambda: p.evaluate("getComputedStyle(document.querySelector('.vk')).backgroundColor")
+            sonuk = isik(); DURUM["kamera"]["sanal"] = True; p.wait_for_timeout(1200)
+            bak("kamera: sanal kamera ışığı yalnız gerçekten varken yanar", isik() != sonuk, f"{sonuk} → {isik()}")
+            DURUM["kamera"].update(bagli=False, sanal=False)
+            metin = {}
+            for kod in ("iphone_yok", "kablo_cikti", "uygulama_kapali", "uygulama_kapandi", "koptu", "hata"):
+                DURUM["kamera"]["durum"] = kod; p.wait_for_timeout(700)
+                m = metin[kod] = p.inner_text(".bekle b")
+                bak(f"kamera: {kod} çevrildi", m and "_" not in m and m != kod and "Odak" not in m, m)
+            bak("kamera: çözücü hatası \"iPhone bekleniyor\" demez", metin["hata"] != metin["iphone_yok"], metin["hata"])
+            for as_, ek in (("basliyor", {"durum": "indiriliyor"}), ("hata", {"hata": "indirilemedi"}), ("zaten", {}), ("eksik", {"eksik": True, "net_yok": False}), ("eksik", {"eksik": True, "net_yok": True})):
+                DURUM["kamera"].update(asama=as_, durum="", **ek) if "durum" not in ek else DURUM["kamera"].update(asama=as_, **ek)
+                p.wait_for_timeout(700); m = p.inner_text(".kam")
+                bak(f"kamera: {as_} metni ({ek})", p.inner_text(".bekle b") and not any(x in m for x in ("Odak", "Wi-Fi", "indiriliyor", "indirilemedi\n_")), m[:80].replace("\n", " | "))
+            CAGRI.clear(); DURUM["kamera"].update(asama="basliyor", durum="indiriliyor", eksik=False, net_yok=False); p.wait_for_timeout(700)
+            p.click(".acb", timeout=3000); p.wait_for_timeout(300)
+            bak("kamera: ffmpeg inerken Durdur çalışır", cagrildi("kamera", "kapat") and not cagrildi("kamera", "ac"))
+            CAGRI.clear(); p.dblclick(".acb", delay=0); p.wait_for_timeout(500)
+            bak("kamera: çift tık tek eylem", sum(tuple(c[:2]) in (("kamera", "ac"), ("kamera", "kapat")) for c in CAGRI) == 1, str(CAGRI))
+            DURUM["kamera"].update(asama="eksik", durum="", eksik=True, net_yok=True); p.wait_for_timeout(700)
+            CAGRI.clear(); p.mouse.move(1, 1); p.screenshot(path=str(OUT / f"kamera-net-{t}.png")); p.click(".bekle .net"); p.wait_for_timeout(200)
+            bak("kamera: .NET eksik → resmî indirme sayfası", any(c[1] == "disari" for c in CAGRI))
+            DURUM["kamera"].clear(); DURUM["kamera"].update(asil)
 
         bak(f"sayfa hatası yok ({t})", not hatalar, str(hatalar[:3]))
         ctx.close()

@@ -242,7 +242,7 @@ public partial class MainWindow : Window
     void Refresh()
     {
         var ses = link.Cur; bool live = demoConnected || (ses?.Live == true && link.Enabled);
-        string st = link.Status, mode = Cfg.I.Mode;
+        string st = Link.Metin(link.Status), mode = Cfg.I.Mode;
         string key = live ? "live" : !link.Enabled && !demo ? "off" : "wait-" + mode;
         if (key != lastState)
         {
@@ -266,7 +266,7 @@ public partial class MainWindow : Window
         bool fixedMon = live && ses?.Tgt is { Vdd: false };
         foreach (var r in new UIElement[] { sPos, sYon, sRes }) { r.IsEnabled = !fixedMon; r.Opacity = fixedMon ? .35 : 1; }
         if (fixedMon) resVal.Text = ses.ResText;
-        bool bad = !live && (st == "Ayrıldı" || st.StartsWith("Kod yanlış")) || !live && link.Enabled && (st.Contains("hata") || st.Contains("yanlış") || st.Contains("koptu") || st.Contains("açık değil") || st.Contains("yok") || st.Contains("bulunamadı") || st.Contains("ulaşılamıyor"));
+        bool bad = !live && (link.Olum != null || st == "Ayrıldı" || st.StartsWith("Kod yanlış")) || !live && link.Enabled && (st.Contains("hata") || st.Contains("yanlış") || st.Contains("koptu") || st.Contains("açık değil") || st.Contains("yok") || st.Contains("bulunamadı") || st.Contains("ulaşılamıyor"));
         ErrText.Text = bad && !demo ? st : "";
         toggleItem.Text = link.Enabled ? "Bağlantıyı kes" : "Bağlan";
         tray.Text = "Flux · " + (live ? "bağlı" : link.Enabled ? "bekliyor" : "kapalı");

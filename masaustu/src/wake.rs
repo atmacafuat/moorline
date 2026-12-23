@@ -15,6 +15,8 @@ use tauri::{AppHandle, Manager};
 
 const PARCA: usize = 1 << 20;
 const SON: usize = 50;
+/// Kopan indirme bu kadar denemeye dek kendiliğinden sıraya döner; sonra "hata" + elle yeniden.
+const DENEME_SINIR: u64 = 5;
 static SUNUCU: Mutex<Option<sunucu::WakeDinleyici>> = Mutex::new(None);
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static D: LazyLock<Mutex<Durum>> = LazyLock::new(|| Mutex::new(Durum::default()));
@@ -302,6 +304,12 @@ fn ekle(d: &mut Durum, yollar: &[Value]) -> Vec<String> {
         crate::telefon::kuyruga("dosya", "Telefona dosya", &m);
     }
     ids
+}
+/// Elle yeniden deneme: otomatik deneme hakkı da baştan başlar.
+fn yeniden_sirala(o: &mut Value) {
+    o["durum"] = json!("bekliyor");
+    o["neden"] = json!("");
+    o["deneme"] = json!(0);
 }
 fn bul<'a>(d: &'a Durum, i: &str) -> Option<(&'a Value, &'static str)> {
     d.gelen
@@ -777,6 +785,8 @@ fn al<S: Read + Write>(r: &mut BufReader<S>, i: &sunucu::Istek) {
             if son_gelen && neden == "iptal" {
                 crate::toast::kaldir(TOAST_AL);
             } else if son_gelen {
+                // "Yer yok" arayüzün tanıdığı kod; sayfa kendisi çevirir, toast burada çevrilir
+                let neden = if neden == "Yer yok" { crate::kabuk::m("Yer yok", "Not enough space") } else { neden };
                 crate::toast::bitti(TOAST_AL, crate::kabuk::m("Aktarım durdu", "Transfer stopped"), &format!("{ad} · {neden}"), vec![]);
             }
             cevap(r.get_mut(), status, &json!({"ok":false}));
@@ -835,6 +845,26 @@ fn alt_hedef(kok: &Path, alt: &Path) -> io::Result<PathBuf> {
         }
     }
     Ok(p)
+}
+/// Telefona giden bağlantı: yazma hatası (kopma) yerel dosya hatasından ayrılsın.
+struct Soket<'a, W: Write> {
+    w: &'a mut W,
+    koptu: bool,
+}
+impl<W: Write> Write for Soket<'_, W> {
+    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        let r = self.w.write(b);
+        self.koptu |= match &r {
+            Ok(n) => *n == 0 && !b.is_empty(),
+            Err(e) => e.kind() != io::ErrorKind::Interrupted,
+        };
+        r
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        let r = self.w.flush();
+        self.koptu |= r.is_err();
+        r
+    }
 }
 struct Akis<'a, W: Write> {
     w: &'a mut W,
@@ -943,6 +973,8 @@ fn gonder(w: &mut impl Write, oid: &str) {
         x["boy"] = json!(boy);
         (o, file, boy, kl)
     };
+    let _uyanik = crate::uyanik::Tut::yeni();
+    let mut w = Soket { w, koptu: false };
     let result = (|| -> io::Result<()> {
         write!(
             w,
@@ -957,7 +989,7 @@ fn gonder(w: &mut impl Write, oid: &str) {
         if klasor {
             write!(w, "Transfer-Encoding: chunked\r\n\r\n")?;
             let out = Akis {
-                w,
+                w: &mut w,
                 oid: oid.into(),
                 chunk: true,
             };
@@ -985,7 +1017,7 @@ fn gonder(w: &mut impl Write, oid: &str) {
         } else {
             write!(w, "Content-Length: {boy}\r\n\r\n")?;
             let mut out = Akis {
-                w,
+                w: &mut w,
                 oid: oid.into(),
                 chunk: false,
             };
@@ -1016,15 +1048,24 @@ fn gonder(w: &mut impl Write, oid: &str) {
                 o["hiz"] = json!(mbs(n(&c["alinan"]), simdi() - c["bas"].as_f64().unwrap()));
                 o["bitis"] = json!(simdi());
             } else {
-                o["durum"] = json!("hata");
-                o["neden"] = json!(if result
+                let degisti = result
                     .err()
-                    .is_some_and(|e| e.to_string() == "Dosya değişti")
-                {
-                    crate::kabuk::m("Dosya değişti", "File changed")
+                    .is_some_and(|e| e.to_string() == "Dosya değişti");
+                // yalnız kopan bağlantı yeniden denenir; okunamayan dosya hemen hatadır
+                let deneme = n(&o["deneme"]) + u64::from(w.koptu);
+                o["deneme"] = json!(deneme);
+                if w.koptu && deneme < DENEME_SINIR {
+                    o["durum"] = json!("bekliyor"); // telefon sonraki yoklamada baştan alır
                 } else {
-                    crate::kabuk::m("Bağlantı koptu", "Connection lost")
-                });
+                    o["durum"] = json!("hata");
+                    o["neden"] = json!(if degisti {
+                        crate::kabuk::m("Dosya değişti", "File changed")
+                    } else if !w.koptu {
+                        crate::kabuk::m("Dosya açılmadı", "Could not open file")
+                    } else {
+                        crate::kabuk::m("Bağlantı koptu", "Connection lost")
+                    });
+                }
             }
         }
     }
@@ -1534,8 +1575,7 @@ pub fn k_kopru(app: &AppHandle, ad: &str, m: &str, args: &Value) -> Result<Value
         "yeniden" => {
             for o in &mut d.giden {
                 if k.ids.iter().any(|i| i == s(&o["id"])) && o["durum"] == "hata" {
-                    o["durum"] = json!("bekliyor");
-                    o["neden"] = json!("")
+                    yeniden_sirala(o)
                 }
             }
             d.pencereler.get_mut(ad).unwrap().bit = 0.0;
@@ -1670,8 +1710,7 @@ pub fn kopru(app: &AppHandle, m: &str, args: &Value) -> Result<Value, String> {
                 .iter_mut()
                 .find(|o| s(&o["id"]) == st(0) && o["durum"] == "hata")
             {
-                o["durum"] = json!("bekliyor");
-                o["neden"] = json!("");
+                yeniden_sirala(o);
             }
         }
         "kaldir" => {
@@ -1879,6 +1918,21 @@ mod dene {
         fn write(&mut self, b: &[u8]) -> io::Result<usize> {
             self.c.extend_from_slice(b);
             Ok(b.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    /// Bu kadar bayttan sonra kopan bağlantı.
+    struct KopukHat(usize);
+    impl Write for KopukHat {
+        fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+            if self.0 == 0 {
+                return Err(io::ErrorKind::ConnectionReset.into());
+            }
+            let n = b.len().min(self.0);
+            self.0 -= n;
+            Ok(n)
         }
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
@@ -2101,6 +2155,34 @@ mod dene {
         }
         assert!(getir(&ids[2]).starts_with(b"HTTP/1.1 200"));
         aldim(&ids[2]);
+        // Kopan indirme kendiliğinden sıraya döner; sınırda "hata", elle yeniden deneme hakkı sıfırlar.
+        let p2 = kabuk::VERI.join("kopan.bin");
+        fs::write(&p2, &b).unwrap();
+        let ki = ekle(&mut D.lock().unwrap(), &[json!(p2)])[0].clone();
+        let hal = || bul(&D.lock().unwrap(), &ki).unwrap().0["durum"].clone();
+        for tur in 0..2 {
+            for i in 1..=DENEME_SINIR {
+                gonder(&mut KopukHat(PARCA + 512), &ki);
+                assert_eq!(hal(), if i < DENEME_SINIR { "bekliyor" } else { "hata" }, "{tur}/{i}");
+            }
+            assert!(getir(&ki).starts_with(b"HTTP/1.1 409"));
+            yeniden_sirala(D.lock().unwrap().giden.iter_mut().find(|o| o["id"] == ki.as_str()).unwrap());
+        }
+        assert_eq!(govde(&getir(&ki)), b);
+        aldim(&ki);
+        assert_eq!(hal(), "gitti");
+        // Klasörde okunamayan dosya: bağlantı sağlam, ilk denemede hata. Kopan klasör aktarımı yine sıraya döner.
+        let ky = ekle(&mut D.lock().unwrap(), &[json!(kl)])[0].clone();
+        let klh = || bul(&D.lock().unwrap(), &ky).unwrap().0.clone();
+        gonder(&mut KopukHat(PARCA + 512), &ky);
+        assert_eq!(klh()["durum"], "bekliyor");
+        let kilit = fs::OpenOptions::new().read(true).share_mode(0).open(kl.join("Alt/b.bin")).unwrap();
+        getir(&ky);
+        assert_eq!((&klh()["durum"], &klh()["neden"]), (&json!("hata"), &json!(kabuk::m("Dosya açılmadı", "Could not open file"))));
+        drop(kilit);
+        yeniden_sirala(D.lock().unwrap().giden.iter_mut().find(|o| o["id"] == ky.as_str()).unwrap());
+        assert!(getir(&ky).ends_with(b"0\r\n\r\n"));
+        aldim(&ky);
         {
             let d = D.lock().unwrap();
             let p = partiler(&d).into_iter().find(|p| p["toplam"] == 5).unwrap();

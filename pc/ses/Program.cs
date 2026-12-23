@@ -150,6 +150,8 @@ static class Program
 
     static string Ad(string a, string b) => string.IsNullOrEmpty(a) ? b : a;
 
+    static readonly bool En = Environment.GetEnvironmentVariable("MOORLINE_DIL") == "en";
+
     static void Bildir(string m)   // sessiz Windows bildirimi; aynı etiket öncekinin yerine geçer
     {
         try
@@ -177,7 +179,7 @@ static class Program
             if (akis && !oy.Caliyor)
             {
                 try { if (!oy.Baslat().GetAwaiter().GetResult()) Hata(oy.Hata); else Uygula(); }
-                catch (Exception e) { oy.Hata = e.Message; Hata("oynatıcı: " + e.Message); }
+                catch (Exception e) { oy.Hata = "cikis: " + e.Message; Hata(oy.Hata); }
             }
             if (akis) bitti = 0;
             else if (oy.Caliyor) { if (bitti == 0) bitti = sw.ElapsedMilliseconds; else if (sw.ElapsedMilliseconds - bitti > 3000) oy.Durdur(); }
@@ -188,8 +190,8 @@ static class Program
             string ba = yol == "bt" ? bt.Asama : "kapali";
             if (ba != btAsama && (ba == "bagli" || btAsama == "bagli"))
             {
-                if (ba == "bagli") { lock (bt.Cihazlar) btAd = bt.Cihazlar.GetValueOrDefault(bt.Secili, ""); medya.Bt(btAd); Bildir(Ad(btAd, "Telefon") + " bağlandı"); }
-                else { medya.Bt(null); if (bt.Secili != "") Bildir(Ad(btAd, "Telefon") + " koptu"); }
+                if (ba == "bagli") { lock (bt.Cihazlar) btAd = bt.Cihazlar.GetValueOrDefault(bt.Secili, ""); medya.Bt(btAd); Bildir(Ad(btAd, En ? "Phone" : "Telefon") + (En ? " connected" : " bağlandı")); }
+                else { medya.Bt(null); if (bt.Secili != "") Bildir(Ad(btAd, En ? "Phone" : "Telefon") + (En ? " disconnected" : " koptu")); }
             }
             btAsama = ba;
             Kisayol.Medya(medyaTus && yol == "bt" && medya.Destek);

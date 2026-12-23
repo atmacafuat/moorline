@@ -97,6 +97,10 @@ pub fn deneme_pano(metin: Option<String>, gizli: bool) -> Value {
     let mut s = SAHTE.lock().unwrap();
     if metin.is_some() || gizli {
         *s = (s.0 + 1, metin, gizli);
+        let h = crate::pano_gecmis::Ham { dis: gizli, gecmis: None, bulut: None, sira: s.0, metin: s.1.clone() };
+        drop(s); // pano_ver kilitleri ters sırada alır
+        crate::pano_gecmis::ekle(h); // deneme kipinde dinleyici yok
+        s = SAHTE.lock().unwrap();
     }
     json!({"metin": s.1})
 }
@@ -145,8 +149,9 @@ fn pano_al(cid: &str) -> Value {
         };
         if let Some(y) = yeni.filter(|y| *y != p.2) {
             p.1 += 1;
+            // Telefonun metni PC'de geri kopyalandıysa yine onun: öteki telefona geçmez.
+            p.3 = y.as_deref().map(crate::pano_gecmis::sahibi).unwrap_or_default();
             p.2 = y;
-            p.3.clear();
         }
     }
     pano_yanit(p.1, &p.2, &p.3, cid)
@@ -159,10 +164,10 @@ fn pano_yanit(surum: u64, metin: &Option<String>, kaynak: &str, cid: &str) -> Va
     json!({"surum": surum, "metin": if ver { metin.clone() } else { None }, "kaynak": if telefon { "telefon" } else { "pc" }})
 }
 
-fn pano_ver(cid: &str, m: &str) -> Option<u64> {
+fn pano_ver(cid: &str, cihaz: &str, m: &str) -> Option<u64> {
     let mut p = PANO.lock().unwrap();
-    // Telefonun metni PC geçmişine girmez: yazma sonrası sıra numarası geçmiş dinleyicisine bildirilir.
-    p.0 = Some(crate::pano_gecmis::telefondan(|| yaz(m).then(sira))?);
+    // Geçmişe telefonun adıyla girer; yazma sonrası sıra numarası dinleyiciye bildirilir ki PC kopyası saymasın.
+    p.0 = Some(crate::pano_gecmis::telefondan(cid, cihaz, m, || yaz(m).then(sira))?);
     p.1 += 1;
     p.2 = Some(m.into());
     p.3 = cid.into();
@@ -187,6 +192,42 @@ fn hiz_tamam(cid: &str) -> bool {
     true
 }
 
+// ---------- PC'de aç ----------
+
+const URL_SINIR: usize = 2048;
+
+/// Telefonun yolladığı bağlantı: yalnız http(s), kullanıcı adı/parola ve denetim karakteri yok. Ham metin değil, çözülüp yeniden yazılmışı döner.
+fn ac_url(ham: &str) -> Option<String> {
+    // Çözücü sekme/satır sonunu sessizce siler: önce ham metne bakılır.
+    if ham.len() > URL_SINIR || ham.chars().any(char::is_control) {
+        return None;
+    }
+    let u = url::Url::parse(ham).ok()?;
+    if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none_or(str::is_empty) || !u.username().is_empty() || u.password().is_some() {
+        return None;
+    }
+    // Virgül adreste geçerli ama ac_hedefi almaz; kodlanınca uzayabilir, sınır yeniden bakılır.
+    let s = String::from(u).replace(',', "%2C");
+    if s.len() > URL_SINIR { None } else { kabuk::ac_hedefi(&s) }
+}
+
+/// Deneme kipinde açılmayan bağlantılar: (sayı, son); testler goz.deneme_ac ile okur.
+static SON_AC: Mutex<(u64, String)> = Mutex::new((0, String::new()));
+
+pub fn deneme_ac() -> Value {
+    let s = SON_AC.lock().unwrap();
+    json!({"sayi": s.0, "son": s.1})
+}
+
+fn ac(url: &str) -> bool {
+    if kabuk::deneme() {
+        let mut s = SON_AC.lock().unwrap();
+        *s = (s.0 + 1, url.into());
+        return true;
+    }
+    kabuk::hedef_ac(url)
+}
+
 // ---------- HTTP ----------
 
 /// /telefon/* (onaylı cihaz). Gövde sınırı okumadan önce.
@@ -206,14 +247,21 @@ pub(crate) fn http<S: Read + Write>(r: &mut BufReader<S>, i: &crate::sunucu::Ist
     let bos = json!({});
     match (i.yontem.as_str(), yol) {
         (_, "/telefon/pano" | "/telefon/pano/gecmis") if !iz("pano") => yanit(r, 403, json!({"hata": "izin"})),
-        ("GET", "/telefon/pano/gecmis") => yanit(r, 200, crate::pano_gecmis::liste()),
+        ("GET", "/telefon/pano/gecmis") => yanit(r, 200, crate::pano_gecmis::liste(Some(cid))),
         ("GET", "/telefon/pano") => yanit(r, 200, pano_al(cid)),
         ("POST", "/telefon/pano") => match g().and_then(|g| g["metin"].as_str().map(String::from)) {
             None => yanit(r, 400, json!({"hata": "govde"})),
-            Some(m) => match pano_ver(cid, &m) {
+            Some(m) => match pano_ver(cid, c["ad"].as_str().unwrap_or(""), &m) {
                 Some(s) => yanit(r, 200, json!({"surum": s})),
                 None => yanit(r, 503, json!({"hata": "pano"})),
             },
+        },
+        (_, "/telefon/ac") if !iz("ac") => yanit(r, 403, json!({"hata": "izin"})),
+        ("POST", "/telefon/ac") => match g().and_then(|g| g["url"].as_str().and_then(ac_url)) {
+            None => yanit(r, 400, json!({"hata": "url"})),
+            Some(_) if !hiz_tamam(&format!("ac:{cid}")) => yanit(r, 429, json!({"hata": "cok"})), // bildirimle ayrı sayaç
+            Some(u) if ac(&u) => yanit(r, 200, bos),
+            Some(_) => yanit(r, 503, json!({"hata": "ac"})),
         },
         ("POST", "/telefon/pil") => {
             let g = g().unwrap_or_default();
@@ -248,6 +296,33 @@ pub(crate) fn http<S: Read + Write>(r: &mut BufReader<S>, i: &crate::sunucu::Ist
             yanit(r, 200, json!({"son": k.0, "ogeler": l}))
         }
         _ => yanit(r, 404, json!({"hata": "yok"})),
+    }
+}
+
+#[cfg(test)]
+mod ac_dene {
+    use super::{URL_SINIR, ac_url};
+
+    #[test]
+    fn yalniz_temiz_http() {
+        for (ham, son) in [
+            ("https://example.org", "https://example.org/"),
+            ("HTTP://Example.org/a?x=1&y=2#z", "http://example.org/a?x=1&y=2#z"),
+            ("https://example.org/@41.0,29.0", "https://example.org/@41.0%2C29.0"),
+            ("https://example.org/a b\"c", "https://example.org/a%20b%22c"),
+            ("https://müze.example/ş", "https://xn--mze-hoa.example/%C5%9F"),
+        ] {
+            assert_eq!(ac_url(ham).as_deref(), Some(son), "{ham}");
+        }
+        let uzun = format!("https://example.org/{}", "a".repeat(URL_SINIR));
+        let acilan = format!("https://example.org/{}", "ş".repeat(900)); // ham sınırda, kodlanınca aşar
+        for ham in [
+            "", "example.org", "file:///C:/Windows/win.ini", "file://sunucu/p", "javascript:alert(1)", "ms-settings:privacy", "data:text/html,x",
+            r"\\sunucu\paylasim", "//sunucu/paylasim", r"C:\Windows\notepad.exe", "https://", "https://ada@example.org/", "https://ada:p@example.org/",
+            "https://:p@example.org/", "https://example.org/a\nb", "java\tscript:alert(1)", "https://example.org/\0", "\thttps://example.org/", &uzun, &acilan,
+        ] {
+            assert_eq!(ac_url(ham), None, "{ham:?}");
+        }
     }
 }
 

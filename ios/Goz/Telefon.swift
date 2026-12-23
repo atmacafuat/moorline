@@ -25,6 +25,7 @@ final class Telefon: NSObject, UNUserNotificationCenterDelegate {
     private var panoMesgul = false
     private var panoSusma = Date.distantPast        // 403 izin sonrası bir süre sorma
     private var telefonSayac: Int?                   // son işlenen UIPasteboard.changeCount
+    private var panoBekleyen: (sayac: Int, metin: String, deneme: Int)?   // PC'nin henüz almadığı kopya
     private var sonMetin: String?                    // son yollanan / PC'den yazılan metin
     private var pcSurum: Int?                        // PC panosunun son görülen sürümü (nil: ilk GET)
 
@@ -87,7 +88,8 @@ final class Telefon: NSObject, UNUserNotificationCenterDelegate {
             let gecilen = [20, 10].filter { o > $0 && seviye <= $0 && !pilEsikler.contains($0) }
             if !gecilen.isEmpty {
                 pilEsikler.formUnion(gecilen)
-                bildir(tur: "pil", baslik: "Telefon pili düşük", metin: "%\(seviye)")
+                bildir(tur: "pil", baslik: L("Telefon pili düşük"),
+                       metin: (Double(seviye) / 100).formatted(.percent.precision(.fractionLength(0))))
             }
         }
         pilOnceki = seviye
@@ -113,19 +115,28 @@ final class Telefon: NSObject, UNUserNotificationCenterDelegate {
         // Telefon → PC: sayaç değiştiyse ve metin varsa (kendi yazdığımız değişiklik sayılmaz).
         let sayac = pb.changeCount
         if sayac != telefonSayac {
-            guard pb.hasStrings else { telefonSayac = sayac; return await pcPano(taban) }
-            if let m = pb.string, !m.isEmpty, m != sonMetin, m.utf8.count <= 256 * 1024 {
-                guard let (kod, d) = await istek("POST", "telefon/pano", taban, ["metin": m]) else { return }   // ağ yok: sonra yeniden
-                telefonSayac = sayac
-                if kod == 403 { panoSusma = Date().addingTimeInterval(30); return }
-                if kod == 200 {
-                    sonMetin = m
-                    if let s = (try? JSONDecoder().decode([String: Int].self, from: d))?["surum"] { pcSurum = s }
-                    bildir(tur: "pano", baslik: "Pano PC'ye gitti", metin: "Telefondan kopyalanan metin")
+            // Metin bir kez okunur: her denemede iOS'un yapıştırma sorusu çıkmasın.
+            if panoBekleyen?.sayac != sayac {
+                panoBekleyen = nil
+                if pb.hasStrings, let m = pb.string, !m.isEmpty, m != sonMetin, m.utf8.count <= 256 * 1024 {
+                    panoBekleyen = (sayac, m, 0)
                 }
-            } else {
-                telefonSayac = sayac
             }
+            if let b = panoBekleyen {
+                guard let (kod, d) = await istek("POST", "telefon/pano", taban, ["metin": b.metin]) else { return }   // ağ yok: sonra yeniden
+                if kod == 403 { panoSusma = Date().addingTimeInterval(30); return }
+                if kod == 503, b.deneme < 4 {   // PC panosu meşgul: sonraki yoklamada, toplam 5 kez
+                    panoBekleyen = (b.sayac, b.metin, b.deneme + 1)
+                    return
+                }
+                if kod == 200 {
+                    sonMetin = b.metin
+                    if let s = (try? JSONDecoder().decode([String: Int].self, from: d))?["surum"] { pcSurum = s }
+                    bildir(tur: "pano", baslik: L("Pano PC'ye gitti"), metin: L("Telefondan kopyalanan metin"))
+                }
+            }
+            panoBekleyen = nil
+            telefonSayac = sayac
         }
         await pcPano(taban)
     }

@@ -30,7 +30,7 @@ CIHAZ = {"eslesme": {"var": True, "kimlik": "Ada'nın iPhone'u, iPhone 16 Pro", 
 MEDYA = {"destek": True, "baslik": "Midnight City", "sanatci": "M83", "caliyor": True}
 PANO = [{"id": 5, "metin": "Kancayı soru olarak yaz", "zaman": SIMDI - 35 * 60},
         {"id": 4, "metin": "https://github.com/remotion-dev/skills", "zaman": SIMDI - 3600},
-        {"id": 3, "metin": "192.168.1.23", "zaman": SIMDI - 2 * 3600},
+        {"id": 3, "metin": "192.168.1.23", "zaman": SIMDI - 2 * 3600, "kaynak": "telefon", "cihaz": "<b>Ada</b>'nın iPhone'u"},
         {"id": 2, "metin": "ffmpeg -i in.mov -crf 20 out.mp4\nikinci satır", "zaman": SIMDI - 26 * 3600},
         {"id": 1, "metin": "Perşembe 14:00 toplantı", "zaman": SIMDI - 50 * 3600}]
 S = {"medya": None, "bt": False, "pano": PANO, "sayfa": ""}
@@ -132,6 +132,7 @@ with sync_playwright() as pw:
         ikonlar = p.evaluate(f"[...{P}.querySelectorAll('.satir[data-id] .ikon use')].map(u=>u.getAttribute('href'))")
         bak(f"tür simgesi: bağlantı / metin ({t})", ikonlar[1] == "#link" and ikonlar[0] == "#text", str(ikonlar))
         bak(f"kaynak + zaman ({t})", p.evaluate(f"{P}.querySelector('.satir[data-id] .m2').textContent").startswith("PC · "))
+        bak(f"telefondan gelen: telefonun adı, düz metin ({t})", p.evaluate(f"{P}.querySelector('.satir[data-id=\"3\"] .m2').textContent").startswith("<b>Ada</b>'nın iPhone'u · "))
         p.wait_for_timeout(300)
         p.screenshot(path=str(OUT / f"pano-{t}.png"))
         p.fill(".pn-ara input", "ffmpeg")

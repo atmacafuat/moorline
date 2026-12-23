@@ -3,6 +3,9 @@ MOORLINE_EXE=<mutlak hedef> python pc/tests/d4_p3_dene.py
 Gerçek AppData/HKCU, ekran, ses, sürücü, dış URL kullanılmaz.
 """
 import json
+import socket
+import subprocess
+import time
 from pathlib import Path
 from d4_exe_destek import Exe, processes, ses_fixture
 
@@ -13,7 +16,7 @@ def fixture(x):
     (actions / 'eylemler.txt').write_text('# yorum korunmalı\n', encoding='utf-8')
     flux = x.tmp / 'appdata/Flux'
     flux.mkdir()
-    (flux / 'settings.json').write_text('\ufeff' + json.dumps({'Mode': 'wifi', 'WifiMbps': 37, 'Res': 'dengeli'}), encoding='utf-8')
+    (flux / 'settings.json').write_text('\ufeff' + json.dumps({'Mode': 'wifi', 'WifiMbps': 25, 'UsbMbps': 37, 'Res': 'dengeli'}), encoding='utf-8')
     for key in ('FLUX_EXE', 'ODAK_EXE', 'SES_EXE'):
         x.env[key] = str(x.tmp / (key + '-yok.exe'))
 
@@ -46,7 +49,13 @@ with Exe(fixture=fixture) as x:
     assert big['hata'] == 'buyuk' and big['sinir'] == 8192 and big['bayt'] > 8192, big
     assert x.call('kumanda.calistir', 'a', True)['durum'] == 'kuru'
     assert all(v == 0 for v in x.call('helm.mesgul_ayrinti').values())
-    assert len(x.call('helm.ayarlar')['bagimlilik']) == 5
+    b = {r['id']: r for r in x.call('helm.ayarlar')['bagimlilik']}
+    assert list(b) == ['uc', 'ag', 'duvar', 'net', 'apple', 'ffmpeg', 'ytdlp', 'ekran', 'kamera'], b
+    assert b['uc']['hal'] == 'tamam' and all(r['hal'] in ('tamam', 'sorun', 'bilinmiyor', 'bekle') for r in b.values()), b
+    assert all(r['hal'] == 'sorun' for r in b.values() if r['duzelt']), b
+    for i, h in (('duvar', 'powershell.exe'), ('ag', 'ms-settings:'), ('net', 'https://dotnet.microsoft.com/'), ('apple', 'ms-windows-store:')):
+        assert h in x.call('helm.teshis_duzelt', i)['kayit'][1], i  # yalnız kaydedilir, açılmaz
+    assert x.call('helm.teshis_duzelt', 'calc.exe') == {'ok': False}
     isler = x.call('goz.isler')  # Conch UI fixture'ındaki null'dan bağımsız gerçek köprü.
     assert isinstance(isler, dict) and isinstance(isler['projeler'], list) and isinstance(isler['isler'], list), isler
     x.check_tree()
@@ -69,3 +78,51 @@ with Exe(fixture=child_fixture) as x:
     x.p.kill();x.p.wait(5)
     assert x.wait(lambda:not any(r['ProcessId'] in children for r in processes()),5),'Job Object alt süreci kapatmadı'
 print('D4-P3: C# JSON borusu ve ani bitişte Job Object temizliği geçti (fixture)',flush=True)
+
+
+# Kurulum başarısızsa eski sürüm "--yeniden" ile açılır: eski süreç (stdin borusu) kapanana dek bekler, sonra açılır.
+with Exe() as x:
+    y=subprocess.Popen([x.exe,'--yeniden'],env=x.env,stdin=subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        time.sleep(1.5)
+        assert y.poll() is None,'--yeniden eski süreci beklemedi'
+        x.p.kill();x.p.wait(5)
+        y.stdin.close()
+        assert x.wait(lambda:x.call('helm.sayfalar').get('sayfalar')),'--yeniden açılmadı'
+        assert y.poll() is None
+    finally:
+        x.p.kill();x.p=y;x.ids.add(y.pid)
+print('D4-P3: --yeniden eski sürecin kapanmasını bekleyip açıldı',flush=True)
+
+
+# ffmpeg yokken Başlat: indirme sürerken "basliyor" (kilitlenme yok), bitince araç kendiliğinden ve ffmpeg yoluyla başlar; inmezse açık hata.
+# İnternete çıkılmaz: HTTPS_PROXY yerel bir dinleyicidir, bağlantıyı tutar; "indi" anı PATH'e konan boş ffmpeg.exe ile taklit edilir.
+def ffmpegsiz(x):
+    x.vekil = socket.create_server(('127.0.0.1', 0))
+    x.bin = x.tmp / 'bin'
+    x.bin.mkdir()
+    fx = str(ses_fixture(x.tmp))
+    x.env.update(FLUX_EXE=fx, ODAK_EXE=fx, D4_KOMUT_LOG=str(x.tmp / 'stdin.log'), LOCALAPPDATA=str(x.tmp / 'yerel'), NO_PROXY='', no_proxy='',
+                 HTTPS_PROXY=f'http://127.0.0.1:{x.vekil.getsockname()[1]}', PATH=x.env['PATH'] + ';' + str(x.bin))
+
+
+for ad in ('ekran', 'kamera'):
+    with Exe(fixture=ffmpegsiz) as x:
+        x.vekil.settimeout(20)
+        log = x.tmp / 'stdin.log'
+        bilgi = lambda: (lambda d: (d['asama'], d.get('metin') or d.get('durum') or d.get('hata')))(x.call(ad + '.durum'))
+        assert bilgi()[0] == 'kapali', bilgi()     # ffmpeg eksikliği Başlat'ı kapatmaz
+        x.call(ad + '.ac')
+        s, _ = x.vekil.accept()
+        assert bilgi() == ('basliyor', 'indiriliyor'), bilgi()
+        assert not log.exists()
+        s.close()                                   # indirme düştü
+        assert x.wait(lambda: bilgi() == ('hata', 'indirilemedi')), bilgi()
+        x.call(ad + '.ac')                          # yeniden Başlat → yeniden iner
+        s, _ = x.vekil.accept()
+        (x.bin / 'ffmpeg.exe').write_bytes(b'')
+        s.close()
+        assert x.wait(lambda: log.exists() and '"baglan"' in log.read_text(encoding='utf-8')), bilgi()
+        x.call(ad + ('.durdur' if ad == 'ekran' else '.kapat'))
+        x.vekil.close()
+    print(f'D4-P3: {ad} ffmpeg indirmesini bekleyip kendiliğinden başladı', flush=True)

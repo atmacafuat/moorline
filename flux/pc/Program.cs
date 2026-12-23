@@ -31,6 +31,7 @@ static class Program
             if (a.Contains("--list")) { foreach (var t in Display.List()) Console.WriteLine(t); return 0; }
             if (a.Contains("--probe")) { try { using var s = Mux.Connect(Link.Port); Console.WriteLine("tunel acildi"); } catch (Exception e) { Console.WriteLine("usbmux: " + e.Message); } return 0; }
             if (a.Contains("crypto")) return CryptoTest();
+            if (a.Contains("yakalama")) return YakalamaTest(a.Contains("hedefsiz"), a.Contains("kayip"), a.Contains("son"));
             return SelfTest(a.Contains("vdd"), a.Contains("portrait"));
         }
         bool headless = a.Contains("--headless"), demo = a.Any(x => x.StartsWith("--demo"));
@@ -121,6 +122,40 @@ static class Program
         if (ses.FfmpegErr != "") Console.WriteLine("ffmpeg stderr: " + ses.FfmpegErr.Trim());
         if (vdd) Display.Detach(tg.Device);
         return n > 0 && vps ? 0 : 1;
+    }
+
+    /// <summary>--test yakalama [hedefsiz | kayip [son]]: gercek Session, sahte telefon (loopback), sahte ffmpeg (MOORLINE_FFMPEG; pc/tests/yakalama_dene.py).
+    /// Ekran yakalanmaz, monitor modu degismez. Cikti: bitis kodu, canli degisimleri, kare sayisi.</summary>
+    static int YakalamaTest(bool hedefsiz, bool kayip, bool kalici)
+    {
+        // sanal ekran takili/kurulu makinede hedefsiz deneme gercek ekrani degistirirdi
+        if (hedefsiz && Display.VddDevice() != null) { Console.WriteLine("ATLANDI"); return 0; }
+        var tg = hedefsiz ? null : new Target(@"\\.\YOK", "", "NVIDIA", 0, 0, 0, 0, 640, 360, false);
+        var lis = new TcpListener(IPAddress.Loopback, 0); lis.Start();
+        int kare = 0;
+        new Thread(() =>
+        {
+            try
+            {
+                using var c = lis.AcceptTcpClient(); var s = c.Client; var wl = new object();
+                Wire.Read(s);
+                Wire.Send(s, wl, Wire.Hello, "{\"name\":\"Test\",\"w\":2532,\"h\":1170,\"hz\":60}"u8);
+                new Thread(() => { try { while (true) { Wire.Send(s, wl, Wire.Ping, default); Thread.Sleep(1000); } } catch { } }) { IsBackground = true }.Start();
+                while (true) { var (t, d) = Wire.Read(s); if (t == Wire.Video) { kare++; Wire.Send(s, wl, Wire.Ack, d.AsSpan(0, 8)); } }
+            }
+            catch { }
+        }) { IsBackground = true }.Start();
+        var ses = new Session(); var sock = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        sock.Connect(IPAddress.Loopback, ((IPEndPoint)lis.LocalEndpoint).Port);
+        if (kayip) ses.HedefDene = () => { if (ses.Sent > 0) throw new DurumHata("hata_sanal_ekran", kalici); };   // kare geldikten sonra hedef yok
+        string kod = "surdu"; bool son = false; var canli = new List<int>(); bool onceki = false;
+        var run = new Thread(() => { try { ses.Run(sock, "usb", new Cfg(), tg); } catch (DurumHata e) { kod = e.Kod; son = e.Son; } catch (Exception e) { kod = e.GetType().Name; } }) { IsBackground = true };
+        var sw = System.Diagnostics.Stopwatch.StartNew(); run.Start();
+        while (run.IsAlive && sw.ElapsedMilliseconds < (kayip ? 40000 : 25000)) { if (ses.Live != onceki) { onceki = !onceki; canli.Add(onceki ? 1 : 0); } Thread.Sleep(20); }
+        bool sonCanli = ses.Live;
+        if (run.IsAlive) { ses.Close(); run.Join(3000); kod = "surdu"; }
+        Console.WriteLine(JsonSerializer.Serialize(new { kod, son, canli, sonCanli, kare, ms = sw.ElapsedMilliseconds }));
+        return 0;
     }
 
     // ---- --test crypto: PC el sikismasi + GCM cerceve, loopback'te C# telefonla ----

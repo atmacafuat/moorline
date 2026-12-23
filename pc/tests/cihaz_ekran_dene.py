@@ -179,6 +179,9 @@ with sync_playwright() as pw:
             and p.evaluate("document.querySelectorAll('#cb-liste .cb-t.on').length") == 0)
         p.click("#cb-liste .cb-t[data-i=conch]"); p.wait_for_timeout(300)
         bak(f"izin köprüye gider ({t})", ES["cihazlar"][0]["izinler"] == ["conch"])
+        p.click("#cb-liste .cb-t[data-i=ac]"); p.wait_for_timeout(300)
+        bak(f"link açma izni kapalı başlar, köprüye gider ({t})", ES["cihazlar"][0]["izinler"] == ["ac", "conch"]
+            and p.inner_text("#cb-liste .cb-t[data-i=ac] span") == T("Link aç"))
         p.screenshot(path=str(OUT / f"cihaz-5-cekmece-{t}.png"))
         p.keyboard.press("Escape"); p.wait_for_timeout(300)
         # Ayarlar "Telefon ekle": bağlıyken de QR

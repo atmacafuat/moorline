@@ -2,11 +2,13 @@ import SwiftUI
 import UIKit
 
 // PC sekmesi "Diğer" menüsü: PC pano geçmişi (GET /telefon/pano/gecmis; PC'de cihaz başına "pano" izni).
-// PC son 20 metin kopyasını yalnız bellekte tutar; parola yöneticisi kopyaları listeye girmez. Dokun = telefona kopyala.
+// PC, kendisinin ve telefonların son 20 metin kopyasını yalnız bellekte tutar; burada PC'ninkiler ve bu telefonunkiler görünür; parola yöneticisi kopyaları listeye girmez. Dokun = telefona kopyala.
 struct PanoOgesi: Decodable, Identifiable {
     let id: Int
     let metin: String
     let zaman: Double
+    let kaynak: String?   // "pc" | "telefon"; eski PC yollamaz
+    var telefondan: Bool { kaynak == "telefon" }
 }
 
 private struct PanoListesi: Decodable { let ogeler: [PanoOgesi] }
@@ -52,7 +54,7 @@ struct PanoGecmisi: View {
         } else if ogeler == nil, !hata {
             ProgressView()
         } else {
-            ContentUnavailableView(hata ? "PC'ye ulaşılamadı" : "Pano boş",
+            ContentUnavailableView(L(hata ? "PC'ye ulaşılamadı" : "Pano boş"),
                                    systemImage: hata ? "wifi.exclamationmark" : "clipboard")
                 .foregroundStyle(T.gumus)
         }
@@ -73,6 +75,7 @@ struct PanoGecmisi: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(o.metin))
+        .accessibilityValue(Text(o.telefondan ? "iPhone" : "PC"))
         .accessibilityHint(Text("Telefona kopyala"))
     }
 
@@ -80,7 +83,11 @@ struct PanoGecmisi: View {
         let zaman: Date = Date(timeIntervalSince1970: o.zaman)
         return VStack(alignment: .leading, spacing: 2) {
             Text(o.metin).font(F.govde).foregroundStyle(T.murekkep).lineLimit(3)
-            Text(zaman, style: .relative).font(F.dip).foregroundStyle(T.gumus)
+            HStack(spacing: 4) {
+                Image(systemName: o.telefondan ? "iphone" : "desktopcomputer")
+                Text(zaman, style: .relative)
+            }
+            .font(F.dip).foregroundStyle(T.gumus)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

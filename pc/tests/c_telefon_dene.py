@@ -154,6 +154,23 @@ with Exe() as x:
         and o[0]["metin"] == "rapor.txt" and o[0]["id"] == b2["son"], b2)
     bak("son = imleç: liste boş", iste("GET", f"/telefon/bildirimler/{b2['son']}", jeton=J)[1]["ogeler"] == [])
 
+    # ---- PC'de aç (deneme kipinde açılmaz, kaydedilir) ----
+    LINK = "https://Example.org/a,b?x=1&y=2"
+    ac = lambda u: iste("POST", "/telefon/ac", {"url": u}, J)  # noqa: E731
+    bak("ac izni varsayılan kapalı: 403", ac(LINK) == (403, {"hata": "izin"}) and x.call("goz.deneme_ac")["sayi"] == 0)
+    x.call("goz.cihaz_izin", CID, "ac", True)
+    KOTU_URL = ["file:///C:/Windows/win.ini", "javascript:alert(1)", "ms-settings:privacy", r"\\sunucu\p", "//sunucu/p", "https://a:b@example.org/",
+                "https://example.org/a\nb", "https://example.org/" + "a" * 2048, "", None, 5]
+    kotu = [ac(u) for u in KOTU_URL]
+    bak("ac: http(s) dışı, UNC, parola, denetim karakteri, uzun: 400", kotu == [(400, {"hata": "url"})] * len(KOTU_URL), kotu)
+    bak("ac: reddedilen açılmadı", x.call("goz.deneme_ac")["sayi"] == 0)
+    bak("ac: geçerli 200, yeniden yazılmış adres açılır", ac(LINK) == (200, {})
+        and x.call("goz.deneme_ac") == {"sayi": 1, "son": "https://example.org/a%2Cb?x=1&y=2"}, x.call("goz.deneme_ac"))
+    kodlar = [ac("https://example.org/")[0] for _ in range(10)]
+    bak("ac: dakikada 10, fazlası 429 ve açılmaz", kodlar == [200] * 9 + [429] and x.call("goz.deneme_ac")["sayi"] == 10, kodlar)
+    x.call("goz.cihaz_izin", CID, "ac", False)
+    bak("ac izni kapatılınca hemen 403", ac(LINK) == (403, {"hata": "izin"}))
+
     # ---- Kumanda conch ----
     bak("conch izinsiz 403", kum("/kumanda/calistir", b'{"id":"conch"}') == (403, {"hata": "izin"}))
     st, kd = kum("/kumanda/durum", yontem="GET")
@@ -167,6 +184,27 @@ with Exe() as x:
     bak("conch basladi", kum("/kumanda/calistir", b'{"id":"conch"}') == (200, {"durum": "basladi"}))
     bak("conch zaten", kum("/kumanda/calistir", b'{"id":"conch"}') == (200, {"durum": "zaten"}))
     bak("izin listesinde pano/conch", set(kd["izinler"]) >= {"pano", "conch"}, kd["izinler"])
+
+    # ---- ortak pano geçmişi: A'nın metni B'ye geçmez ----
+    q = parse_qs(urlsplit(x.call("goz.eslestirme_ac")["metin"]).query)
+    st, e = iste("POST", "/eslestir", {"sir": q["s"][0], "ad": "İkinci"})
+    J2 = e["jeton"]
+    x.call("goz.cihaz_onayla", e["cihaz"])
+    bak("geçmiş: izinsiz 403", iste("GET", "/telefon/pano/gecmis", jeton=J2) == (403, {"hata": "izin"}))
+    x.call("goz.cihaz_izin", e["cihaz"], "pano", True)
+    A_METNI = "yalnız A'nın"
+    gor = lambda j: {o["metin"]: (o["kaynak"], o["cihaz"]) for o in iste("GET", "/telefon/pano/gecmis", jeton=j)[1]["ogeler"]}  # noqa: E731
+    iste("POST", "/telefon/pano", {"metin": A_METNI}, J)
+    pc = {o["metin"]: (o["kaynak"], o["cihaz"]) for o in x.call("helm.pano_gecmis")["ogeler"]}
+    bak("geçmiş: telefonun metni PC'de adıyla", pc.get(A_METNI) == ("telefon", "Deneme"), pc.get(A_METNI))
+    bak("geçmiş: A kendi metnini ve PC'ninkini görür", gor(J).get(A_METNI) == ("telefon", "Deneme") and gor(J).get("yeni pc") == ("pc", ""))
+    bak("geçmiş: B yalnız PC'ninkini görür", A_METNI not in gor(J2) and gor(J2).get("yeni pc") == ("pc", "") and all(v[0] == "pc" for v in gor(J2).values()))
+    x.call("goz.deneme_pano", "araya giren", False)
+    iste("GET", "/telefon/pano", jeton=J2)
+    x.call("goz.deneme_pano", A_METNI, False)  # Pano sayfasından geri kopya
+    st, p5 = iste("GET", "/telefon/pano", jeton=J2)
+    bak("A'nın metni PC'de geri kopyalanınca da B'ye geçmez", A_METNI not in gor(J2) and p5["metin"] is None and p5["kaynak"] == "telefon", p5)
+    bak("geçmiş: parola yöneticisi kopyası yok", "gizli parola" not in str(x.call("helm.pano_gecmis")))
 
 print(f"\n{sum(SONUC)}/{len(SONUC)} geçti")
 sys.exit(0 if all(SONUC) else 1)

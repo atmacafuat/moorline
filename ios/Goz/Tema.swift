@@ -333,6 +333,16 @@ struct FazRozeti: View {
     }
 }
 
+// PC bulunamayınca bakılacaklar (UyariBlogu ve eşleştirme hatası): tek satır.
+struct PCIpucu: View {
+    var body: some View {
+        Label("Aynı Wi-Fi · Moorline açık · Güvenlik duvarı", systemImage: "wifi")
+            .font(F.minik)
+            .foregroundStyle(T.gumus)
+            .lineLimit(2)
+    }
+}
+
 // Kritik uyarı (.palert): "PC yok" gibi; simge + büyük başlık + alt satır + tek ana düğme. Arıyorken döner.
 struct UyariBlogu: View {
     var simge = "link"
@@ -350,6 +360,7 @@ struct UyariBlogu: View {
                 .accessibilityHidden(true)
             Text(L(baslik)).font(F.baslik).foregroundStyle(T.murekkep).padding(.top, 10)
             if let alt { Text(L(alt)).font(F.alt).foregroundStyle(T.gumus).padding(.top, 2) }
+            PCIpucu().padding(.top, 8)
             Button(action: eylem) {
                 if araniyor {
                     HStack(spacing: 8) { ProgressView().tint(.white); Text("Aranıyor") }

@@ -33,6 +33,7 @@ pc/tests/eslesme_ekran/
 pc/tests/tepsi_ekran/
 pc/tests/kabuk_ekran/
 pc/tests/bugun_pano/
-# İlk kullanımda indirilen ffmpeg (masaustu/src/ffmpeg.rs)
+# İlk kullanımda indirilen ffmpeg ve yt-dlp (masaustu/src/ffmpeg.rs)
 pc/ffmpeg/
 pc/ffmpeg.yeni/
+pc/yt-dlp/

@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 // PC adresi eşleşmedeki (Keychain, app group) son Göz adresi, sabitlenmiş TLS 8787. Dosyadan akışla gider (belleğe alınmaz).
 // Klasör paylaşılırsa içindeki dosyalar yapısıyla (X-Klasor) gider. PC'ye ulaşılamazsa WakeSira'ya bırakır ("Sırada"),
 // uygulama PC'yi bulunca aynı X-Id ile yollar; 60 MB üstü sıraya sığmaz → "PC yok".
+// Dosyasız web bağlantısı (Safari) PC'nin tarayıcısında açılır: POST /telefon/ac, PC'de "ac" izni.
 final class ShareViewController: UIViewController {
     private let simge = UIImageView()
     private let donen = UIActivityIndicatorView(style: .large)
@@ -44,6 +45,7 @@ final class ShareViewController: UIViewController {
 
     private func isle() async {
         let saglayicilar = (extensionContext?.inputItems as? [NSExtensionItem])?.flatMap { $0.attachments ?? [] } ?? []
+        if let link = await webLinki(saglayicilar) { return await pcdeAc(link) }
         let fm = FileManager.default
         let kok = fm.temporaryDirectory.appendingPathComponent("wake-" + UUID().uuidString, isDirectory: true)
         defer { try? fm.removeItem(at: kok) }
@@ -82,6 +84,46 @@ final class ShareViewController: UIViewController {
         }
         alt.text = (parcalar.count > 1 ? String(localized: "\(parcalar.count) dosya · ") : "") + Self.hiz(toplam, bas)
         await bitir("checkmark.circle.fill", .systemGreen, "Gitti")
+    }
+
+    // Yalnız gerçek dosya yoksa. Tarayıcı bağlantının yanına özellik listesi ya da düz metin koyar; onlar dosya sayılmaz.
+    private func webLinki(_ l: [NSItemProvider]) async -> URL? {
+        for p in l {
+            if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) { return nil }
+            let turler: [UTType] = p.registeredTypeIdentifiers.compactMap { UTType($0) }
+            for t in turler where !t.conforms(to: .url) && !t.conforms(to: .propertyList) && !t.conforms(to: .plainText) {
+                if t.conforms(to: .data) || t.conforms(to: .directory) { return nil }
+            }
+        }
+        for p in l where p.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+            if let u = (try? await p.loadItem(forTypeIdentifier: UTType.url.identifier)) as? URL,
+               let s = u.scheme?.lowercased(), s == "http" || s == "https" { return u }
+        }
+        return nil
+    }
+
+    // Tek deneme, sıraya alınmaz: saatler sonra PC'de sekme açılmasın.
+    private func pcdeAc(_ u: URL) async {
+        guard Kasa.kayit?.onay == true else { return await bitir("lock.fill", .systemOrange, "Eşleşme yok") }
+        guard let taban = Kasa.pcURL,
+              let govde = try? JSONSerialization.data(withJSONObject: ["url": u.absoluteString]) else {
+            return await bitir("wifi.slash", .systemOrange, "PC yok")
+        }
+        var r = Gonderici.istek("telefon/ac", taban)
+        r.httpMethod = "POST"
+        r.timeoutInterval = 8
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        guard let (d, y) = try? await Gonderici.oturum.upload(for: r, from: govde) else {
+            return await bitir("wifi.slash", .systemOrange, "PC yok")
+        }
+        let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
+        let izinYok: Bool = (j?["hata"] as? String) == "izin"
+        switch (y as? HTTPURLResponse)?.statusCode {
+        case 200?: await bitir("checkmark.circle.fill", .systemGreen, "PC'de açıldı")
+        case 403? where izinYok: await bitir("lock.fill", .systemOrange, "İzin kapalı")
+        case 401?, 403?: await bitir("lock.fill", .systemOrange, "Eşleşme yok")
+        default: await bitir("exclamationmark.triangle.fill", .systemRed, "Gönderilemedi")
+        }
     }
 
     // PC yok: sığanlar WakeSira'ya (uygulama PC'yi bulunca yollar). Biri sığmadıysa dürüstçe "PC yok".
