@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 ODAK = Path(os.environ.get("ODAK_EXE") or Path(__file__).resolve().parents[2] / "odak/panel/bin/Release/net10.0-windows/Odak.exe")
-tmp = Path(tempfile.mkdtemp(prefix="moorline-kamera-"))
+tmp = Path(tempfile.mkdtemp(prefix="moorline-kamera-")).resolve()  # CI TEMP kısa ad (RUNNER~1); .NET uzununu döner
 GIZLI = subprocess.CREATE_NO_WINDOW
 
 
