@@ -590,9 +590,6 @@ pub fn istek_basi(t: &str) -> String {
         format!("**Senin notun:** {t}\n\n")
     }
 }
-fn cmd(a: &[&str], sn: u64) -> Result<Output, String> {
-    calistir(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>(), sn)
-}
 /// a[0] = "ffmpeg" | "ffprobe": kurulu kopya, yoksa ilk kullanımda indirilir (ffmpeg.rs).
 fn ff(a: &[&str]) -> Result<Output, String> {
     let mut c = Command::new(ff_yol(a[0])?);
