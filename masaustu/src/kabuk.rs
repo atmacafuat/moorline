@@ -273,59 +273,9 @@ pub fn pencere_yeri() -> Value {
     json!({"x": x, "y": y, "w": w.min(sw), "h": h.min(sh), "max": p.get("max").and_then(Value::as_bool).unwrap_or(false)})
 }
 
-/// helm.ayarlar: Ayarlar sayfası açılınca bir kez. Araçların dış gereksinimleri yalnız okunur (kurma yok).
+/// helm.ayarlar: Ayarlar sayfası açılınca bir kez. Bağlantı kontrolü yalnız okunur (teshis.rs).
 pub fn ayarlar() -> Value {
-    use std::{net::TcpStream, time::Duration};
-    use windows::Win32::System::Registry::*;
-    use windows::core::{HSTRING, PWSTR};
-    let pf = std::env::var_os("ProgramFiles").map_or_else(|| PathBuf::from(r"C:\Program Files"), PathBuf::from);
-    let net = std::fs::read_dir(pf.join(r"dotnet\shared\Microsoft.WindowsDesktop.App"))
-        .is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("10.")));
-    let ffmpeg = crate::ffmpeg::yol("ffmpeg").is_some();
-    // usbmuxd (Apple Devices / iTunes) 27015'te dinler: yalnız bağlan-kapat
-    let apple = TcpStream::connect_timeout(&([127, 0, 0, 1], 27015).into(), Duration::from_millis(300)).is_ok();
-    let anahtar_var = |yol: &str| unsafe {
-        let mut h = HKEY::default();
-        let ok = RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(yol), None, KEY_READ, &mut h).is_ok();
-        if ok {
-            let _ = RegCloseKey(h);
-        }
-        ok
-    };
-    // ROOT\DISPLAY\* içinde Root\MttVDD donanım kimliği
-    let vdd = || unsafe {
-        let kok = r"SYSTEM\CurrentControlSet\Enum\ROOT\DISPLAY";
-        let mut h = HKEY::default();
-        if RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(kok), None, KEY_READ, &mut h).is_err() {
-            return false;
-        }
-        let mut bulundu = false;
-        for i in 0.. {
-            let mut ad = [0u16; 256];
-            let mut n = ad.len() as u32;
-            if RegEnumKeyExW(h, i, Some(PWSTR(ad.as_mut_ptr())), &mut n, None, None, None, None).is_err() {
-                break;
-            }
-            let alt = format!(r"{kok}\{}", String::from_utf16_lossy(&ad[..n as usize]));
-            let mut b = [0u16; 2048];
-            let mut bayt = (b.len() * 2) as u32;
-            if RegGetValueW(HKEY_LOCAL_MACHINE, &HSTRING::from(alt), &HSTRING::from("HardwareID"), RRF_RT_REG_MULTI_SZ, None, Some(b.as_mut_ptr().cast()), Some(&mut bayt)).is_ok()
-                && String::from_utf16_lossy(&b[..bayt as usize / 2]).to_lowercase().contains("mttvdd")
-            {
-                bulundu = true;
-                break;
-            }
-        }
-        let _ = RegCloseKey(h);
-        bulundu
-    };
-    json!({"surum": surum(), "bagimlilik": [
-        {"ad": ".NET 10", "kim": m("İkinci ekran · Kamera", "Ekran · Kamera"), "var": net},
-        {"ad": if crate::ffmpeg::indiriliyor() {m("ffmpeg (indiriliyor)", "ffmpeg (downloading)")} else {"ffmpeg"}, "kim": m("Göz · İkinci ekran · Kamera (ilk kullanımda iner)", "Göz · Ekran · Kamera (downloads on first use)"), "var": ffmpeg},
-        {"ad": "Apple Devices", "kim": m("USB bağlantısı", "USB connection"), "var": apple},
-        {"ad": m("Sanal ekran sürücüsü", "Virtual display driver"), "kim": m("İkinci ekran", "Ekran"), "var": vdd()},
-        {"ad": m("Sanal kamera", "Virtual camera"), "kim": "Kamera", "var": anahtar_var(r"SOFTWARE\Classes\CLSID\{E496FA53-5A62-4F67-A155-F668356D0CD6}\InprocServer32")},
-    ]})
+    json!({"surum": surum(), "bagimlilik": crate::teshis::liste()})
 }
 
 #[cfg(test)]

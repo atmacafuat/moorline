@@ -47,7 +47,13 @@ with Exe(fixture=fixture) as x:
     assert big['hata'] == 'buyuk' and big['sinir'] == 8192 and big['bayt'] > 8192, big
     assert x.call('kumanda.calistir', 'a', True)['durum'] == 'kuru'
     assert all(v == 0 for v in x.call('helm.mesgul_ayrinti').values())
-    assert len(x.call('helm.ayarlar')['bagimlilik']) == 5
+    b = {r['id']: r for r in x.call('helm.ayarlar')['bagimlilik']}
+    assert list(b) == ['uc', 'ag', 'duvar', 'net', 'apple', 'ffmpeg', 'ytdlp', 'ekran', 'kamera'], b
+    assert b['uc']['hal'] == 'tamam' and all(r['hal'] in ('tamam', 'sorun', 'bilinmiyor', 'bekle') for r in b.values()), b
+    assert all(r['hal'] == 'sorun' for r in b.values() if r['duzelt']), b
+    for i, h in (('duvar', 'powershell.exe'), ('ag', 'ms-settings:'), ('net', 'https://dotnet.microsoft.com/'), ('apple', 'ms-windows-store:')):
+        assert h in x.call('helm.teshis_duzelt', i)['kayit'][1], i  # yalnız kaydedilir, açılmaz
+    assert x.call('helm.teshis_duzelt', 'calc.exe') == {'ok': False}
     isler = x.call('goz.isler')  # Conch UI fixture'ındaki null'dan bağımsız gerçek köprü.
     assert isinstance(isler, dict) and isinstance(isler['projeler'], list) and isinstance(isler['isler'], list), isler
     x.check_tree()

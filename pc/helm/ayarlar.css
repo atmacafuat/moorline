@@ -60,14 +60,13 @@
 #a-smb-url{font-size:14px}
 .a-tehlike .m1,.a-tehlike .ikon{color:var(--kirmizi)!important}
 
-/* Hakkında: bağımlılık hapları */
-.gerek{display:flex;gap:8px;flex-wrap:wrap;padding:6px var(--a-pad) 14px}
-.gk{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 8px;border-radius:15px;background:var(--dolgu2);font:500 13px var(--f);color:var(--etiket);min-width:0;max-width:100%}
-.gk .tk-y{width:18px;height:18px;border-radius:9px;background:var(--yesil-n);color:#fff;display:grid;place-items:center;flex:none}
-.gk.yok{color:var(--etiket2)}
-.gk.yok .tk-y{background:var(--dolgu);color:var(--etiket2)}
-.gk .tk-y .ic{width:12px;height:12px;stroke-width:2.6}
-.gk .gk-k{font-size:12px;color:var(--etiket2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Bağlantı kontrolü: özet satırı + satırlar; renk yalnız simge ve durumda */
+.a-oz .m1{font-weight:600}
+.a-oz>.ic:last-child{transition:transform .2s var(--yay)}
+.a-oz[aria-expanded=true]>.ic:last-child{transform:rotate(90deg)}
+.a-k>.ic{color:var(--etiket3);flex:none}
+.a-oz[data-h=tamam] .ikon,.a-k[data-h=tamam]>.ic{color:var(--yesil)!important}
+.a-oz[data-h=sorun] .ikon,.a-k[data-h=sorun] .ikon,.a-k[data-h=sorun] .a-kd{color:var(--turuncu)!important}
 
 /* kısayollar: Hakkında'nın altında kart */
 .a-kisa{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;gap:0 24px;padding:4px var(--a-pad);margin-top:12px;border-radius:18px}
