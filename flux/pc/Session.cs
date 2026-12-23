@@ -50,6 +50,7 @@ public sealed class Session
     /// <summary>Telefon "Ayir" dedi (SETTINGS ayir:1): Link bir sure yeniden baglanmaz.</summary>
     public volatile bool Ayrildi;
     public Action<byte[], bool> Tap;   // self-test: gonderilen birimleri gozlemle
+    public Action HedefDene;   // self-test: hedef ekranin kaybolmasini taklit et (Start basinda, firlatir)
 
     public void Close() { try { s?.Close(); } catch { } }
 
@@ -112,6 +113,7 @@ public sealed class Session
     /// <summary>rc kilidi altinda: (gerekirse) sanal ekrani ayarla, CONFIG yolla, yakalamayi baslat.</summary>
     void Start(bool attach)
     {
+        HedefDene?.Invoke();
         var (w, h) = cfg.Size(nw, nh);
         Target tg = attach ? fixedTg : Tgt;
         if (tg == null)
@@ -138,7 +140,8 @@ public sealed class Session
     static void Log(string m) { try { if (new FileInfo(LogPath) is { Exists: true, Length: > 262144 }) File.Delete(LogPath); File.AppendAllText(LogPath, $"{DateTime.Now:HH:mm:ss} {m}\n"); } catch { } }
 
     // ffmpeg'in NVENC'i hic acamadigini soyleyen satirlari ("nvenc" tek basina olmaz: her satirin onekinde gecebilir)
-    static readonly Regex Nv = new("nvcuda|nvEncodeAPI|No capable devices|required nvenc API|required Nvidia driver", RegexOptions.IgnoreCase);
+    static readonly Regex Nv = new("nvcuda|nvEncodeAPI|No capable devices", RegexOptions.IgnoreCase),
+        EskiSurucu = new("required nvenc API|required Nvidia driver", RegexOptions.IgnoreCase);   // kart var, surucu eski
 
     /// <summary>ddagrab masaustu erisimini kaybedince (yeni pencere, mod degisimi) ffmpeg kapanir; yeniden baslat (Yeniden sirasiyla, sonra vazgec).</summary>
     void Watchdog()
@@ -159,8 +162,10 @@ public sealed class Session
                 {
                     // kilit ekrani / UAC: masaustu yakalanamaz ama gecici; deneme hakki harcanmaz
                     if (!Display.MasaustuAcik()) { Live = false; bekleAt = simdi + 1000; return; }
-                    string kod = Nv.IsMatch(err) ? "hata_nvidia" : sonKod ?? "hata_yakalama";
-                    int ms = kod == "hata_nvidia" && Sent == 0 ? -1 : Dene.Sonraki(ilkKare > 0 && sonKare - ilkKare >= 3000);
+                    string kod = EskiSurucu.IsMatch(err) ? "hata_surucu" : Nv.IsMatch(err) ? "hata_nvidia" : sonKod ?? "hata_yakalama";
+                    bool saglam = ilkKare > 0 && sonKare - ilkKare >= 3000;
+                    ilkKare = sonKare = 0;   // bir kez sayilir: Start kare gelmeden firlatirsa sayac yeniden sifirlanmasin
+                    int ms = kod is "hata_nvidia" or "hata_surucu" && Sent == 0 ? -1 : Dene.Sonraki(saglam);
                     if (ms < 0) { Log("vazgecildi: " + kod); bitis = new DurumHata(kod, true); Close(); return; }
                     if (ms > 0) { Live = false; bekleAt = simdi + ms; return; }
                 }
@@ -172,7 +177,13 @@ public sealed class Session
                 if (Tgt != null) Tgt = Display.List().FirstOrDefault(t => t.Device == Tgt.Device) ?? (Tgt.Vdd && fixedTg == null ? null : Tgt);
                 Start(false);
             }
-            catch (Exception e) { sonKod = (e as DurumHata)?.Kod; Log("yeniden baslatma hatasi: " + e.Message); }
+            catch (Exception e)
+            {
+                Live = false;
+                var d = e as DurumHata; sonKod = d?.Kod;
+                Log("yeniden baslatma hatasi: " + e.Message);
+                if (d?.Son == true) { bitis = d; Close(); }
+            }
         }
     }
 

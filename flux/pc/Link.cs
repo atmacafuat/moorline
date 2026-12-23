@@ -48,6 +48,7 @@ public sealed class Link
         "hata_usbmuxd" => "Apple Devices yok",
         "hata_sanal_ekran" => "Sanal ekran sürücüsü yok ya da kapalı",
         "hata_nvidia" => "NVIDIA ekran kartı gerekli",
+        "hata_surucu" => "NVIDIA sürücüsünü güncelle",
         "hata_yakalama" => "Ekran yakalanamadı",
         _ => "Bağlantı hatası",
     };

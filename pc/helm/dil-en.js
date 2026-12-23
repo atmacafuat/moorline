@@ -492,6 +492,7 @@
   'ekran.h_apple': "Apple Devices needed",
   'ekran.h_sanal_ekran': "Virtual display driver missing or off",
   'ekran.h_nvidia': "NVIDIA graphics card needed",
+  'ekran.h_surucu': "Update the NVIDIA driver",
   'ekran.h_yakalama': "Couldn’t capture the screen",
   'ekran.h_baglanti': "Connection error",
   'ekran.arac': "Display tool",
