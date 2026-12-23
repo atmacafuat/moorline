@@ -309,7 +309,7 @@ struct EslesSayfasi: View {
         ContentUnavailableView {
             Label(L(metin), systemImage: simge).font(F.baslik)
         } description: {
-            EmptyView()
+            if simge == "wifi.slash" { PCIpucu() }   // PC'ye ulaşılamadı
         } actions: {
             Button { yenidenTara() } label: {
                 Label("Tekrar dene", systemImage: "qrcode.viewfinder").lineLimit(1)
