@@ -67,8 +67,8 @@ Needs iOS 26 or later. With a free Apple ID the app has to be signed again every
 
 These two work over USB only, and the installer does not set up their Windows drivers yet. Both scripts need an administrator PowerShell and a copy of this repository.
 
-- **Display** needs the virtual display driver in [`flux/surucu`](flux/surucu): run `kur.ps1`.
-- **Camera** needs the virtual camera in [`odak/vcam`](odak/vcam): build it with `build.bat` (Visual Studio 2026 Community with C++ tools), then run `kur.ps1`.
+- **Display** needs an NVIDIA graphics card (it encodes with NVENC) and the virtual display driver in [`flux/surucu`](flux/surucu): run `kur.ps1`. Without the driver it stops with an error instead of mirroring your main screen.
+- **Camera** needs the virtual camera in [`odak/vcam`](odak/vcam): build it with `build.bat` (Visual Studio 2026 Community with C++ tools), then run `kur.ps1`. Keep the folder where it is: Windows and the installed app both use the files in `odak/vcam/bin`. If you move it, run `kur.ps1` again.
 
 ## Security
 
