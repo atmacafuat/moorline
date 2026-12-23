@@ -118,15 +118,15 @@ targets:
           - tr
           - en
         MoorlineBundlePrefix: $(MOORLINE_BUNDLE_PREFIX)
-        NSLocalNetworkUsageDescription: "Moorline Aktarım, paylaştığın dosyaları aynı Wi-Fi ağındaki bilgisayarına olduğu gibi gönderir."
+        NSLocalNetworkUsageDescription: "Moorline Aktarım, paylaştığın dosya ve bağlantıları aynı Wi-Fi ağındaki bilgisayarına olduğu gibi gönderir."
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
           NSExtensionAttributes:
-            # Dosya, foto, video ve klasör (Dosyalar). Web bağlantısı (public.url) tek başına eşleşmez.
-            NSExtensionActivationRule: 'SUBQUERY(extensionItems, $e, SUBQUERY($e.attachments, $a, SUBQUERY($a.registeredTypeIdentifiers, $t, ($t UTI-CONFORMS-TO "public.data" AND NOT ($t UTI-CONFORMS-TO "public.url")) OR $t UTI-CONFORMS-TO "public.directory").@count >= 1).@count >= 1).@count >= 1'
+            # Dosya, foto, video, klasör (Dosyalar) ve web bağlantısı (public.url: PC'de açılır).
+            NSExtensionActivationRule: 'SUBQUERY(extensionItems, $e, SUBQUERY($e.attachments, $a, SUBQUERY($a.registeredTypeIdentifiers, $t, $t UTI-CONFORMS-TO "public.data" OR $t UTI-CONFORMS-TO "public.url" OR $t UTI-CONFORMS-TO "public.directory").@count >= 1).@count >= 1).@count >= 1'
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(MOORLINE_BUNDLE_PREFIX).goz.wake

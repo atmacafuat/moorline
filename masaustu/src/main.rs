@@ -356,8 +356,8 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
         "helm.bagimliliklar" => Ok(kabuk::ayarlar()["bagimlilik"].clone()),
         "helm.surum" => Ok(json!(kabuk::surum())),
         "helm.guncel" => Ok(guncel_durum()),
-        // Pano sayfası: PC'nin son 20 metin kopyası (yalnız bellek) ve geri kopyalama; yerel köprü, ağ ucu yok
-        "helm.pano_gecmis" => Ok(pano_gecmis::liste()),
+        // Pano sayfası: PC'nin ve telefonların son 20 metin kopyası (yalnız bellek) ve geri kopyalama; yerel köprü, ağ ucu yok
+        "helm.pano_gecmis" => Ok(pano_gecmis::liste(None)),
         "helm.pano_kopyala" => Ok(json!(goz_pano(Some(&s(0))) == "ok")),
         #[cfg(feature = "guncelleme")]
         "helm.guncel_indir" => Ok(json!(guncel_indir(app))),
@@ -397,6 +397,7 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
         }
         "helm.bildirim" => Ok(telefon::bildirim_ayar(args.get(0).filter(|a| a.is_object()))),
         "goz.deneme_pano" if kabuk::deneme() => Ok(telefon::deneme_pano(args[0].as_str().map(String::from), args[1] == true)),
+        "goz.deneme_ac" if kabuk::deneme() => Ok(telefon::deneme_ac()),
         "goz.deneme_toast" if kabuk::deneme() => {
             let t = kabuk::SON_TOAST.lock().unwrap();
             Ok(json!({"sayi": t.0, "son": t.1}))
