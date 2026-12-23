@@ -11,7 +11,7 @@
   const KOD = { bekliyor: t('ekran.bekleniyor'), baglaniyor: t('ekran.baglaniyor'), ayrildi: t('ekran.ayrildi'), koptu: t('ekran.koptu'), iphone_yok: t('ekran.iphone_tak'),
     uygulama_kapali: t('ekran.uygulama_kapali'), telefon_araniyor: t('ekran.telefon_araniyor'), telefon_yanitsiz: t('ekran.telefon_yanitsiz'),
     indiriliyor: t('ekran.indiriliyor'), indirilemedi: t('ekran.indirilemedi'), hata_usbmuxd: t('ekran.h_apple'), hata_sanal_ekran: t('ekran.h_sanal_ekran'),
-    hata_nvidia: t('ekran.h_nvidia'), hata_yakalama: t('ekran.h_yakalama'), hata_baglanti: t('ekran.h_baglanti') };
+    hata_nvidia: t('ekran.h_nvidia'), hata_surucu: t('ekran.h_surucu'), hata_yakalama: t('ekran.h_yakalama'), hata_baglanti: t('ekran.h_baglanti') };
   const kod = m => KOD[m] || /^(kod|code) -?\d+|^(başlamadı|failed to start): .+/.exec(m || '')?.[0] || '';
   const KOSAN = new Set(['basliyor', 'bekliyor', 'canli', 'hata']);
   const kosuyor = x => !!x && (x.surec ?? KOSAN.has(x.asama));  // Flux süreci açık: Durdur + yoklama (ölü süreç hatası → Aç)
@@ -168,7 +168,7 @@
     }
     b.disabled = as === 'eksik';
     b.classList.toggle('yukle', (mesgul && !acik) || as === 'basliyor');
-    b.setAttribute('aria-busy', mesgul || as === 'basliyor' ? 'true' : 'false');
+    b.setAttribute('aria-busy', mesgul || as === 'basliyor' && d.metin !== 'indiriliyor' ? 'true' : 'false');  // ffmpeg inerken Durdur tıklanabilir kalır
     $('[data-e=ayir]').hidden = !canli;
     // ayarlar
     $$('.segm').forEach(s => { const v = String(a[s.dataset.a]); if (s.querySelector('button.on')?.dataset.v !== v) s._sec?.(v); });

@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 final class WakeAlici {
     static let ortak = WakeAlici()
     private var mesgul = false
+    private var siraTakildi = false   // son denemede sıradan hiçbir şey gitmedi
 
     static var klasor: URL {
         let k = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Wake", isDirectory: true)
@@ -28,10 +29,13 @@ final class WakeAlici {
         let kod = (cevap?.1 as? HTTPURLResponse)?.statusCode
         WakeGunluk.ortak.erisim = kod
         guard let (d, _) = cevap, kod == 200 else { return }
-        if WakeSira.pano.numberOfItems > 0 {   // PC yokken uzantının sıraya aldıkları
-            UyanikTut.ayarla("aktarimSira", true)
+        let sirada = WakeSira.pano.numberOfItems
+        if sirada > 0 {   // PC yokken uzantının sıraya aldıkları
+            // Takılan sıra her yoklamada ekranı uyanık tutup bırakmaz (kilit sayacı hep baştan başlardı); biri gidince yine tutar.
+            if !siraTakildi { UyanikTut.ayarla("aktarimSira", true) }
             await WakeSira.gonder(t)
             UyanikTut.ayarla("aktarimSira", false)
+            siraTakildi = WakeSira.pano.numberOfItems >= sirada
         }
         guard let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
               let l = j["ogeler"] as? [[String: Any]] else { return }

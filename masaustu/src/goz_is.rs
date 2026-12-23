@@ -357,6 +357,10 @@ fn isci() {
         let meta = goz::oku(k.join("meta.json"));
         // İptal alt süreci öldürür; o anki hata ne olursa olsun iptaldir, yeniden denenmez.
         let sonuc = isle(&meta, &k).map_err(|e| kontrol().err().unwrap_or(e));
+        // Kapanış alt süreci öldürdü: hata sayılmaz, öğe açılışta yeniden sıraya girer (iptal yine işlenir)
+        if sonuc.as_ref().is_err_and(|e| e != "iptal") && D.lock().unwrap().dur {
+            return;
+        }
         let mut vade = None;
         match sonuc {
             Ok((klasor, tekrar)) => {
@@ -389,9 +393,6 @@ fn isci() {
                 let sebep: String = e.chars().take(200).collect();
                 {
                     let mut d = D.lock().unwrap();
-                    if d.dur {
-                        return; // kapanış alt süreci öldürdü: öğe açılışta yeniden sıraya girer
-                    }
                     d.son_hata = e.chars().take(300).collect();
                     let n = d.deneme.entry(id.clone()).or_default();
                     vade = aralik(*n);
@@ -626,7 +627,10 @@ pub fn hata_sinifi(stderr: &str) -> (&'static str, String) {
         .find(|l| l.starts_with("ERROR"))
         .unwrap_or(stderr.trim());
     let k = l.to_lowercase();
-    let sinif = if [
+    // "Unable to download webpage: HTTP Error 404" geçici değildir; öteki kalıcı kalıplar 503 "Service Unavailable" ile karışır, sonra bakılır
+    let sinif = if ["http error 404", "http error 410"].iter().any(|s| k.contains(s)) {
+        "erisilemez"
+    } else if [
         "timed out",
         "unable to download webpage",
         "getaddrinfo",
@@ -645,7 +649,6 @@ pub fn hata_sinifi(stderr: &str) -> (&'static str, String) {
         "private",
         "removed",
         "does not exist",
-        "http error 404",
         "deleted",
         "has been terminated",
     ]
@@ -754,7 +757,7 @@ fn galeri(u: &str, d: &Path, n: usize) -> Result<(usize, bool), String> {
 /// py -3.13 bulunamadı ("No suitable Python runtime" / "No runtime installed") ya da gallery_dl kurulu değil.
 fn python_eksik(o: &Output) -> bool {
     let h = String::from_utf8_lossy(&o.stderr);
-    !o.status.success() && (h.contains("No module named") || h.contains("untime"))
+    !o.status.success() && (["No module named", "No suitable Python runtime", "No runtime"].iter().any(|s| h.contains(s)))
 }
 // Küçük HTML ayrıştırıcı: script/style ve gezinme içeriğini atlar, meta + paragraf metnini toplar.
 fn html_unescape(t: &str) -> String {
@@ -2070,6 +2073,10 @@ mod dene {
         );
         assert_eq!(hata_sinifi("ERROR: Video unavailable").0, "erisilemez");
         assert_eq!(hata_sinifi("ERROR: timed out").0, "gecici");
+        for (kod, sinif) in [("404: Not Found", "erisilemez"), ("410: Gone", "erisilemez"), ("503: Service Unavailable", "gecici")] {
+            let l = format!("WARNING: x\nERROR: [generic] Unable to download webpage: HTTP Error {kod} (caused by <HTTPError {kod}>)\n");
+            assert_eq!(hata_sinifi(&l).0, sinif, "{l}");
+        }
         let cikti = |kod: u32, e: &str| Output {
             status: std::os::windows::process::ExitStatusExt::from_raw(kod),
             stdout: vec![],
@@ -2077,6 +2084,8 @@ mod dene {
         };
         assert!(python_eksik(&cikti(103, "No suitable Python runtime found")));
         assert!(python_eksik(&cikti(1, "python.exe: No module named gallery_dl")));
+        assert!(python_eksik(&cikti(103, "[ERROR] No runtime installed that matches 3.13")));
+        assert!(!python_eksik(&cikti(1, "RuntimeError: cannot schedule new futures")));
         assert!(!python_eksik(&cikti(4, "[instagram][error] HttpError: 404")) && !python_eksik(&cikti(0, "")));
         assert_eq!(hata_sinifi("ERROR: logged-in cookies").0, "giris");
     }

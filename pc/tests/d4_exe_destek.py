@@ -178,8 +178,9 @@ class Exe:
                 self.p.wait(5)
         self.stop.set()
         self.watcher.join(2)
-        kalan = lambda: [r for r in processes() if r['ProcessId'] in self.ids and r['ProcessId'] != self.p.pid]
-        self.wait(lambda: not kalan(), 3)  # conhost.exe, konsollu alt süreçten bir an sonra kapanır
+        kalan = lambda: [r for r in processes() if r['ProcessId'] in self.ids and r['ProcessId'] != self.p.pid
+                         and r['Name'].lower() != 'vctip.exe']  # MSVC telemetrisi: derleyiciden sonra kendi kapanır
+        self.wait(lambda: not kalan(), 10)  # conhost.exe, konsollu alt süreçten bir an sonra kapanır
         live = kalan()
         assert not live, ('Moorline alt süreci kaldı', live)
         # ACL engeli varsa üretim ACL'sine dokunulmaz, yol raporlanır.

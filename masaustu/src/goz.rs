@@ -867,6 +867,10 @@ pub fn hata_sil(id: &str) -> bool {
     true
 }
 pub fn hata_tekrar(id: &str) -> bool {
+    // Satır yazıldı ama işçi öğeyi henüz bırakmadı: şimdi sıraya alınamaz, satır kalır
+    if crate::goz_is::D.lock().unwrap().calisan.contains_key(id) {
+        return false;
+    }
     let l = hatalar();
     let Some(h) = l
         .as_array()
@@ -884,7 +888,7 @@ pub fn hata_tekrar(id: &str) -> bool {
         crate::goz_is::yeniden_sirala(id);
         return ok;
     }
-    !s(&h["url"]).is_empty() && hata_cikar(id) && crate::goz_is::link_ekle(s(&h["url"]), json!({"oge":h["oge"]}))
+    !s(&h["url"]).is_empty() && crate::goz_is::link_ekle(s(&h["url"]), json!({"oge":h["oge"]})) && hata_cikar(id)
 }
 pub fn gizle(id: &str, gizli: bool) -> bool {
     gecerli_id(id)
@@ -2201,7 +2205,7 @@ mod dene {
         assert!(l.len() == 1 && l[0]["oid"] == oid.as_str() && l[0]["tekrar"] == false, "{l:?}");
         crate::goz_is::sira_yonet("devam", "");
         olana("sınırda hata", &|| !hatalar().as_array().unwrap().is_empty());
-        olana("parti hata", &|| durumu(&oid) == "hata");
+        olana("parti hata", &|| durumu(&oid) == "hata" && crate::goz_is::mesgul() == 0);
         assert!(!VERI.join("gelen").join(&oid).exists() && hatalar()[0]["url"] == "https://example.org/hep-gecici");
         // Beklerken iptal: geri gelmez. (Elle yeniden deneme yeni öğe açar.)
         assert!(hata_tekrar(&oid) && hatalar().as_array().unwrap().is_empty());
@@ -2216,8 +2220,12 @@ mod dene {
         assert!(iste("POST", "/oge", vec![1; 3], h, "yerel").starts_with("HTTP/1.0 200"));
         let foto = VERI.join("gelen/foto-1/veri");
         for _ in 0..2 {
-            olana("foto hata", &|| !hatalar().as_array().unwrap().is_empty() && durumu("foto-1") == "hata");
+            olana("foto hata", &|| !hatalar().as_array().unwrap().is_empty() && durumu("foto-1") == "hata" && crate::goz_is::mesgul() == 0);
             assert!(foto.exists() && hatalar()[0]["dosya"] == true);
+            // İşçi öğeyi bırakmadan basılırsa satır kaybolmaz
+            crate::goz_is::D.lock().unwrap().calisan.insert("foto-1".into(), json!({}));
+            assert!(!hata_tekrar("foto-1") && hatalar()[0]["id"] == "foto-1");
+            crate::goz_is::D.lock().unwrap().calisan.shift_remove("foto-1");
             assert!(hata_tekrar("foto-1") && hatalar().as_array().unwrap().is_empty());
         }
         olana("foto hata", &|| !hatalar().as_array().unwrap().is_empty() && durumu("foto-1") == "hata");

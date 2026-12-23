@@ -26,6 +26,7 @@
   };
 
   const api = () => Helm.api('kamera');
+  const acikMi = d => d.asama === 'acik' || d.asama === 'basliyor';  // ffmpeg inerken de Durdur
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ik = i => `<svg class="ic"><use href="#${i}"/></svg>`;
   const yaz = (el, t) => { if (el.textContent !== t) el.textContent = t; };
@@ -76,7 +77,7 @@
     const bas = async b => {
       if (b.disabled || b._bas) return;
       b._bas = true; b.setAttribute('aria-busy', 'true');
-      try { ciz(await (D.asama === 'acik' ? api().kapat() : api().ac())); } finally { b._bas = false; ciz(D); }
+      try { ciz(await (acikMi(D) ? api().kapat() : api().ac())); } finally { b._bas = false; ciz(D); }
     };
     $('.acb').onclick = e => bas(e.currentTarget);
     Helm.seg($('.mod'), v => gonder({ komut: 'baglanti', mode: v }));
@@ -183,7 +184,7 @@
     if (a === 'canli') { yuvarla($('.hf'), String(Math.round(d.fps || 0))); yuvarla($('.hm'), (+d.mbps || 0).toFixed(1)); }
     yaz($('.ln'), cam ? LENS(cam) : '');
     // başlıkta tek düğme: kapalıyken Başlat (mavi), açıkken Durdur
-    const b = $('.acb'), kapat = d.asama === 'acik';
+    const b = $('.acb'), kapat = acikMi(d);
     const ne = kapat ? 'kapat' : a === 'hata' || a === 'zaten' ? 'yeniden' : 'ac';
     if (b.dataset.n !== ne) {
       b.dataset.n = ne;
@@ -191,8 +192,7 @@
       b.classList.toggle('ana', !kapat);
     }
     b.disabled = a === 'eksik';
-    const mesgul = a === 'basliyor' || !!b._bas;
-    b.toggleAttribute('aria-busy', mesgul);
+    b.toggleAttribute('aria-busy', !!b._bas || a === 'basliyor' && d.durum !== 'indiriliyor');  // çift tık yeni açılanı durdurmasın
     // bağlantı
     const ms = $('.mod');
     if (ms.querySelector('.on')?.dataset.v !== mod) ms._sec(mod, false);
@@ -205,7 +205,7 @@
   }
   // Odak durum kodları (Engine.Status) → metin; bilinmeyen kodun ham metni ekrana çıkmaz
   const DURUM = { iphone_yok: t('kamera.iphone_bekleniyor'), kablo_cikti: t('kamera.kablo_cikti'), uygulama_kapali: t('kamera.uygulama_kapali'), uygulama_kapandi: t('kamera.uygulama_kapali'),
-    koptu: t('ekran.koptu'), ip_gir: t('kamera.ip_yok'), indiriliyor: t('ekran.indiriliyor'), indirilemedi: t('ekran.indirilemedi') };
+    koptu: t('ekran.koptu'), ip_gir: t('kamera.ip_yok'), indiriliyor: t('ekran.indiriliyor'), indirilemedi: t('ekran.indirilemedi'), hata: t('kamera.e_cozucu') };
   const kod = x => DURUM[x] || /^(kod|code) -?\d+|^(başlamadı|failed to start): .+/.exec(x || '')?.[0] || '';
   const AYRINTI = new Set(['sanal_kamera', 'cozucu', 'donanim', 'telefon']);  // iki noktadan sonrası Windows/ffmpeg/telefon iletisi: alt satırda
   const TR = { set_kaydet: t('kamera.e_set_kaydet'), set_yukle: t('kamera.e_set_yukle'), set_sil: t('kamera.e_set_sil'), goruntu: t('kamera.e_lut'), set: t('kamera.e_set'),

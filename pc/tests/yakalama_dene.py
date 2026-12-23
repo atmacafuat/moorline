@@ -27,10 +27,17 @@ def kos(kip, *ek):
 
 d, n = kos("nv")
 assert d["kod"] == "hata_nvidia" and d["son"] and d["canli"] == [] and n == 1 and d["ms"] < 5000, (d, n)
+d, n = kos("surucu")
+assert d["kod"] == "hata_surucu" and d["son"] and n == 1 and d["ms"] < 5000, (d, n)
 d, n = kos("olu")
 assert d["kod"] == "hata_yakalama" and d["son"] and d["canli"] == [] and n == 7 and 15000 < d["ms"] < 25000, (d, n)
 d, n = kos("kurtar")
 assert d["kod"] == "surdu" and d["sonCanli"] and d["canli"][0] == 1 and n == 4 and d["kare"] > 200, (d, n)
+# 3 sn'den uzun kareden sonra hedef ekran kaybolur: deneme hakkı bir kez yenilenir, sonra biter; kalıcı hata hemen biter
+d, n = kos("kayip", "kayip")
+assert d["kod"] == "hata_sanal_ekran" and d["son"] and d["canli"] == [1, 0] and n == 1 and d["ms"] < 35000, (d, n)
+d, n = kos("kayipson", "kayip", "son")
+assert d["kod"] == "hata_sanal_ekran" and d["son"] and d["canli"][0] == 1 and not d["sonCanli"] and n == 1 and d["ms"] < 12000, (d, n)
 d, n = kos("yok", "hedefsiz")
 if d:
     assert d["kod"] == "hata_sanal_ekran" and d["son"] and n == 0, (d, n)

@@ -492,6 +492,7 @@
   'ekran.h_apple': "Apple Devices gerekli",
   'ekran.h_sanal_ekran': "Sanal ekran sürücüsü yok ya da kapalı",
   'ekran.h_nvidia': "NVIDIA ekran kartı gerekli",
+  'ekran.h_surucu': "NVIDIA sürücüsünü güncelle",
   'ekran.h_yakalama': "Ekran yakalanamadı",
   'ekran.h_baglanti': "Bağlantı hatası",
   'ekran.arac': "Ekran aracı",

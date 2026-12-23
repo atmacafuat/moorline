@@ -362,7 +362,6 @@ public sealed unsafe class Engine
         for (int i = 0; i < 30 && !HasState && !stop && !restart; i++) Thread.Sleep(50);
         if (restart) { try { sock?.Close(); } catch { } return; }
         Status = "bagli"; Connected = true; lost = false;
-        SetThreadExecutionState(0x80000001);   // goruntu akarken PC uyumasin (CONTINUOUS|SYSTEM); finally'de kalkar
         var key = KeyOf(); var (codec, W, H) = Target();
         int FS = W * H * 3 / 2;
         runKey = key;
@@ -386,6 +385,7 @@ public sealed unsafe class Engine
         long t0 = Environment.TickCount64; bool got = false;
         try
         {
+            SetThreadExecutionState(0x80000001);   // goruntu akarken PC uyumasin (CONTINUOUS|SYSTEM); finally'de kalkar
             Stream ns = test == null ? new NetworkStream(sock) : File.OpenRead(test);
             var stdin = p.StandardInput.BaseStream;
             var buf = new byte[65536];

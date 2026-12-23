@@ -31,7 +31,7 @@ static class Program
             if (a.Contains("--list")) { foreach (var t in Display.List()) Console.WriteLine(t); return 0; }
             if (a.Contains("--probe")) { try { using var s = Mux.Connect(Link.Port); Console.WriteLine("tunel acildi"); } catch (Exception e) { Console.WriteLine("usbmux: " + e.Message); } return 0; }
             if (a.Contains("crypto")) return CryptoTest();
-            if (a.Contains("yakalama")) return YakalamaTest(a.Contains("hedefsiz"));
+            if (a.Contains("yakalama")) return YakalamaTest(a.Contains("hedefsiz"), a.Contains("kayip"), a.Contains("son"));
             return SelfTest(a.Contains("vdd"), a.Contains("portrait"));
         }
         bool headless = a.Contains("--headless"), demo = a.Any(x => x.StartsWith("--demo"));
@@ -124,9 +124,9 @@ static class Program
         return n > 0 && vps ? 0 : 1;
     }
 
-    /// <summary>--test yakalama [hedefsiz]: gercek Session, sahte telefon (loopback), sahte ffmpeg (MOORLINE_FFMPEG; pc/tests/yakalama_dene.py).
+    /// <summary>--test yakalama [hedefsiz | kayip [son]]: gercek Session, sahte telefon (loopback), sahte ffmpeg (MOORLINE_FFMPEG; pc/tests/yakalama_dene.py).
     /// Ekran yakalanmaz, monitor modu degismez. Cikti: bitis kodu, canli degisimleri, kare sayisi.</summary>
-    static int YakalamaTest(bool hedefsiz)
+    static int YakalamaTest(bool hedefsiz, bool kayip, bool kalici)
     {
         // sanal ekran takili/kurulu makinede hedefsiz deneme gercek ekrani degistirirdi
         if (hedefsiz && Display.VddDevice() != null) { Console.WriteLine("ATLANDI"); return 0; }
@@ -147,10 +147,11 @@ static class Program
         }) { IsBackground = true }.Start();
         var ses = new Session(); var sock = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         sock.Connect(IPAddress.Loopback, ((IPEndPoint)lis.LocalEndpoint).Port);
+        if (kayip) ses.HedefDene = () => { if (ses.Sent > 0) throw new DurumHata("hata_sanal_ekran", kalici); };   // kare geldikten sonra hedef yok
         string kod = "surdu"; bool son = false; var canli = new List<int>(); bool onceki = false;
         var run = new Thread(() => { try { ses.Run(sock, "usb", new Cfg(), tg); } catch (DurumHata e) { kod = e.Kod; son = e.Son; } catch (Exception e) { kod = e.GetType().Name; } }) { IsBackground = true };
         var sw = System.Diagnostics.Stopwatch.StartNew(); run.Start();
-        while (run.IsAlive && sw.ElapsedMilliseconds < 25000) { if (ses.Live != onceki) { onceki = !onceki; canli.Add(onceki ? 1 : 0); } Thread.Sleep(20); }
+        while (run.IsAlive && sw.ElapsedMilliseconds < (kayip ? 40000 : 25000)) { if (ses.Live != onceki) { onceki = !onceki; canli.Add(onceki ? 1 : 0); } Thread.Sleep(20); }
         bool sonCanli = ses.Live;
         if (run.IsAlive) { ses.Close(); run.Join(3000); kod = "surdu"; }
         Console.WriteLine(JsonSerializer.Serialize(new { kod, son, canli, sonCanli, kare, ms = sw.ElapsedMilliseconds }));

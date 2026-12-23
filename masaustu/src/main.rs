@@ -921,6 +921,12 @@ fn guncel_durum() -> Value {
 #[cfg(feature = "guncelleme")]
 fn guncel_yaz(app: &AppHandle, v: Value) {
     *GDURUM.lock().unwrap() = v.clone();
+    guncel_bildir(app, &v);
+}
+
+/// Yalnız arayüze söyler; GDURUM'u kilit altında yazan yer bunu kullanır (sonradan ikinci yazış araya gireni ezerdi).
+#[cfg(feature = "guncelleme")]
+fn guncel_bildir(app: &AppHandle, v: &Value) {
     if let Some(w) = app.get_webview_window("ana") {
         let _ = w.eval(format!("window.Helm&&Helm.guncel&&Helm.guncel({v})"));
     }
@@ -946,7 +952,10 @@ fn guncelleme_denetle(app: &AppHandle) {
 #[cfg(feature = "guncelleme")]
 fn guncel_denetle(app: &AppHandle) -> Value {
     use tauri_plugin_updater::UpdaterExt;
-    let u = match tauri::async_runtime::block_on(async { app.updater()?.check().await }) {
+    // Denetim toplam 30 sn; indirmede toplam sınır yok, 30 sn hiç veri gelmezse kopmuş sayılır (ayar Update'e de geçer)
+    let sn = std::time::Duration::from_secs(30);
+    let kur = app.updater_builder().timeout(sn).configure_client(move |c| c.connect_timeout(sn).read_timeout(sn)).build();
+    let u = match tauri::async_runtime::block_on(async { kur?.check().await }) {
         Ok(u) => u,
         Err(e) => {
             kayit(&format!("güncelleme denetlenemedi: {e}"));
@@ -973,7 +982,7 @@ fn guncel_denetle(app: &AppHandle) -> Value {
         *BULUNAN.lock().unwrap() = Some(u);
         *d = v.clone();
     }
-    guncel_yaz(app, v.clone());
+    guncel_bildir(app, &v);
     v
 }
 
@@ -1018,13 +1027,14 @@ fn guncel_indir(app: &AppHandle) -> bool {
         if let Some(p) = gecici_kurulum() {
             kayit(&format!("güncelleme reddedildi, kurulum yeri geçici: {}", p.display()));
             let v = json!({"d": "hata", "s": u.version, "k": "gecici"});
+            *d = v.clone();
             drop(d);
-            guncel_yaz(app, v);
+            guncel_bildir(app, &v);
             return false;
         }
         *d = json!({"d": "iniyor", "s": u.version, "p": 0});
     }
-    guncel_yaz(app, json!({"d": "iniyor", "s": u.version, "p": 0}));
+    guncel_bildir(app, &json!({"d": "iniyor", "s": u.version, "p": 0}));
     let app = app.clone();
     std::thread::spawn(move || {
         let s = u.version.clone();
@@ -1071,6 +1081,11 @@ fn guncelleme_kur(app: &AppHandle) {
                     .title("Moorline")
                     .kind(MessageDialogKind::Error)
                     .blocking_show(); // sayfalar kapandı: arayüz yerine sistem kutusu
+            }
+            if yeniden {
+                // Eski sürüm yeniden açılır: tek örnek kilidi için stdin borusunun (bu sürecin) kapanmasını bekler
+                let c = std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--yeniden").stdin(std::process::Stdio::piped()).spawn());
+                std::mem::forget(c);
             }
         }
     }
@@ -1154,6 +1169,10 @@ fn main() {
         if wake::spool_yaz(yollar, cihaz).is_err() {
             return;
         }
+    }
+    if args.first().is_some_and(|a| a == "--yeniden") {
+        let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
+        std::thread::sleep(std::time::Duration::from_millis(500)); // boru kapandı, kilit de bırakılsın
     }
     if !kabuk::tek_ornek() {
         return; // başka Moorline/Helm açık: o öne geldi

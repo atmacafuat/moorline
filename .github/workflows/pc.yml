@@ -53,6 +53,14 @@ jobs:
       # Every test is headless: Chromium headless, exe with MOORLINE_PENCERESIZ, temp data, servers on 127.0.0.1 only.
       - name: Language tables
         run: python pc/tests/dil_anahtar_dene.py
+      - name: iPhone language tables (Swift sources, no Mac)
+        run: python pc/tests/ios_dil_dene.py
+      - name: Display capture retries (fake ffmpeg and phone)
+        run: python pc/tests/yakalama_dene.py
+      - name: Camera helper (filters, host lookup)
+        run: python pc/tests/kamera_arac_dene.py
+      - name: Kumanda, Display and Camera pages (fake bridge)
+        run: python pc/tests/sayfa_kek_ekran_dene.py "$env:RUNNER_TEMP\cikti\kek"
       - name: Settings page (fake bridge)
         run: python pc/tests/ayarlar_ekran_dene.py "$env:RUNNER_TEMP\cikti\ayarlar"
       - name: Update button (fake bridge)

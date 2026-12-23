@@ -4,6 +4,8 @@ Gerçek AppData/HKCU, ekran, ses, sürücü, dış URL kullanılmaz.
 """
 import json
 import socket
+import subprocess
+import time
 from pathlib import Path
 from d4_exe_destek import Exe, processes, ses_fixture
 
@@ -70,6 +72,21 @@ with Exe(fixture=child_fixture) as x:
     x.p.kill();x.p.wait(5)
     assert x.wait(lambda:not any(r['ProcessId'] in children for r in processes()),5),'Job Object alt süreci kapatmadı'
 print('D4-P3: C# JSON borusu ve ani bitişte Job Object temizliği geçti (fixture)',flush=True)
+
+
+# Kurulum başarısızsa eski sürüm "--yeniden" ile açılır: eski süreç (stdin borusu) kapanana dek bekler, sonra açılır.
+with Exe() as x:
+    y=subprocess.Popen([x.exe,'--yeniden'],env=x.env,stdin=subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        time.sleep(1.5)
+        assert y.poll() is None,'--yeniden eski süreci beklemedi'
+        x.p.kill();x.p.wait(5)
+        y.stdin.close()
+        assert x.wait(lambda:x.call('helm.sayfalar').get('sayfalar')),'--yeniden açılmadı'
+        assert y.poll() is None
+    finally:
+        x.p.kill();x.p=y;x.ids.add(y.pid)
+print('D4-P3: --yeniden eski sürecin kapanmasını bekleyip açıldı',flush=True)
 
 
 # ffmpeg yokken Başlat: indirme sürerken "basliyor" (kilitlenme yok), bitince araç kendiliğinden ve ffmpeg yoluyla başlar; inmezse açık hata.
