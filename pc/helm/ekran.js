@@ -7,6 +7,12 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MON = { x: 100, y: 76, w: 200, h: 112 }, BOSLUK = 14, TW = 58, TH = 27;  // SVG birimleri (monitör 16:9, telefon boyu ≈ monitörün yarısı)
   const ASAMA = { kapali: t('ekran.kapali'), basliyor: t('ekran.basliyor'), bekliyor: t('ekran.bekleniyor'), canli: t('ekran.canli'), hata: t('ekran.hata'), eksik: t('ekran.eksik'), zaten: t('ekran.zaten') };
+  // Flux durum kodları (Link.Status) → metin; bilinmeyen kodun ham metni ekrana çıkmaz
+  const KOD = { bekliyor: t('ekran.bekleniyor'), baglaniyor: t('ekran.baglaniyor'), ayrildi: t('ekran.ayrildi'), koptu: t('ekran.koptu'), iphone_yok: t('ekran.iphone_tak'),
+    uygulama_kapali: t('ekran.uygulama_kapali'), telefon_araniyor: t('ekran.telefon_araniyor'), telefon_yanitsiz: t('ekran.telefon_yanitsiz'),
+    indiriliyor: t('ekran.indiriliyor'), indirilemedi: t('ekran.indirilemedi'), hata_usbmuxd: t('ekran.h_apple'), hata_sanal_ekran: t('ekran.h_sanal_ekran'),
+    hata_nvidia: t('ekran.h_nvidia'), hata_yakalama: t('ekran.h_yakalama'), hata_baglanti: t('ekran.h_baglanti') };
+  const kod = m => KOD[m] || /^(kod|code) -?\d+|^(başlamadı|failed to start): .+/.exec(m || '')?.[0] || '';
   const KOSAN = new Set(['basliyor', 'bekliyor', 'canli', 'hata']);
   const kosuyor = x => !!x && (x.surec ?? KOSAN.has(x.asama));  // Flux süreci açık: Durdur + yoklama (ölü süreç hatası → Aç)
   const RES = ['Retina', t('ekran.dengeli'), t('ekran.buyuk')], KONUM = [t('ekran.sol'), t('ekran.ust'), t('ekran.sag')];
@@ -82,7 +88,8 @@
           <section class="kutu ek-op" data-g><ul class="opts">
             <li>${COZ}<span>${t('ekran.cozunurluk')}</span><em class="kalite-d"></em><div class="seg kucuk segm" data-a="res">${RES.map((r, i) => `<button data-v="${i}">${r}</button>`).join('')}</div></li>
             <li class="hiz">${HIZ}<span>${t('ekran.bit_hizi')}</span><input type="range" min="10" max="150" step="5" aria-label="${t('ekran.bit_hizi')}"><em class="mbv"></em></li>
-            <li>${I.usb}<span>${t('ekran.baglanti')}</span><div class="seg kucuk segm" data-a="mode"><button data-v="usb">USB</button><button data-v="wifi">Wi-Fi</button></div></li>
+            <!-- Wi-Fi v1'de kapalı (Flux Link.WifiEnabled): tek seçenek USB, satır gizli -->
+            <li hidden>${I.usb}<span>${t('ekran.baglanti')}</span><div class="seg kucuk segm" data-a="mode"><button data-v="usb">USB</button><button data-v="wifi">Wi-Fi</button></div></li>
             <li class="wifi">${I.wifi}<input class="alan ip" placeholder="${t('ekran.otomatik')}" spellcheck="false" aria-label="${t('ekran.telefon_ip')}"><input class="alan kod" inputmode="numeric" maxlength="6" placeholder="${t('ekran.kod')}" spellcheck="false" aria-label="${t('ekran.esleme_kodu')}"></li>
           </ul></section>
           <div class="stats ek-ol">${stat('ms', t('ekran.gecikme'), 'ms')}${stat('fps', t('ekran.kare'), 'fps')}${stat('mbps', t('ekran.bit_hizi'), MBSN)}</div>
@@ -115,11 +122,9 @@
   function hedef(p) { $$('.hayal rect').forEach(r => r.classList.toggle('hedef', p !== null && +r.dataset.p === p && p !== simdi().pos)); }
 
   function metinOf(x) {
-    if (x.asama === 'bekliyor') return x.metin === 'iPhone bekleniyor' ? t('ekran.iphone_tak') : x.metin === 'Wi-Fi: telefon aranıyor' ? t('ekran.telefon_araniyor') : x.metin;
     if (x.asama === 'canli') return x.telefon || 'iPhone';
-    if (x.asama === 'zaten') return t('ekran.flux_ayri');
-    if (x.asama === 'hata') return x.metin;
-    return '';
+    if (x.asama === 'zaten') return t('ekran.ayri_pencere');
+    return kod(x.metin);
   }
   const kisa = n => String(Math.round(+n || 0));
   function ustYaz(x) {  // sayfa başlığı altı
@@ -142,13 +147,12 @@
     adaYaz(yeni);
     const a = { ...d.ayar, ...bekle }, ek = $('.ek'), as = d.asama, canli = as === 'canli', acik = kosuyor(d);
     ek.dataset.asama = as; ek.dataset.mode = a.mode; ek.dataset.surec = acik ? 1 : 0;
-    // turuncu blok yalnız dikkat isteyen durumda (bekliyor / hata / zaten / araç eksik)
-    const uy = $('.ek-uy'), uyVar = ['bekliyor', 'hata', 'zaten', 'eksik'].includes(as);
+    // turuncu blok yalnız dikkat isteyen durumda (iniyor / bekliyor / hata / zaten / araç eksik)
+    const uy = $('.ek-uy'), uyVar = ['bekliyor', 'hata', 'zaten', 'eksik'].includes(as) || d.metin === 'indiriliyor';
     if (uy.hidden === uyVar) uy.hidden = !uyVar;
     $('.dad').textContent = ASAMA[as] || as;
     $('.dmet').textContent = uyVar ? metinOf(d) || '' : '';
-    $('.dmet').title = d.metin || '';
-    $('.eks').innerHTML = as === 'eksik' ? (d.eksik || []).map(e => `<li>${ic('x')}<span>${esc(e)}</span></li>`).join('') : '';
+    $('.eks').innerHTML = as === 'eksik' ? (d.eksik || []).map(e => `<li>${ic('x')}<span>${esc(e.endsWith('.exe') ? t('ekran.arac') : e)}</span>${e === '.NET 10' ? `<button class="btn kucuk" data-url="https://dotnet.microsoft.com/download/dotnet/10.0">${t('ekran.net_indir')}</button>` : ''}</li>`).join('') : '';
     // ölçüler: yalnız canlıyken gerçek değer
     for (const [k, v] of [['ms', d.ms], ['fps', d.fps], ['mbps', d.mbps]]) {
       const el = $(`.stat[data-o=${k}] i`), x = canli && v ? kisa(v) : '–';

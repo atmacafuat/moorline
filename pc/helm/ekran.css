@@ -22,6 +22,8 @@
 [data-sayfa="ekran"] .ayirb .ic{width:16px;height:16px}
 
 /* dikkat bloğu (kabuk .uyari) */
+[data-sayfa="ekran"] .ek-uy{position:relative;z-index:1}  /* yerleşim çiziminin taşan tıklama bölgesi üstünü kapatmasın */
+[data-sayfa="ekran"] .ek-uy>div{margin-left:0}
 [data-sayfa="ekran"] .ek-uy b{font-size:20px}
 [data-sayfa="ekran"] .ek-uy .eks{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--etiket2)}
 [data-sayfa="ekran"] .ek-uy .eks:empty{display:none}

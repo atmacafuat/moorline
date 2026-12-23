@@ -40,6 +40,8 @@ def durum():
     a = dict(AYAR, yol={"kapali": "kapali", "bt": "bt"}.get(ad, "yayin"))
     if ad == "bt":
         a["bt_id"] = "bt-1"
+    if ad == "net":
+        return {"ayar": a, "surec": False, "eksik": True, "net_yok": True, "s": {}}
     if ad == "kapali":
         return {"ayar": a, "surec": False, "s": {}}
     s = {"tur": "durum", "kisayol": KIS, "bt": {"asama": "bagli" if ad == "bt" else "", "id": "bt-1" if ad == "bt" else "", "ad": CIHAZ[0]["ad"] if ad == "bt" else "",
@@ -115,7 +117,11 @@ try:
             def cek(ad):
                 p.screenshot(path=str(OUT / f"conch-{ad}-{t}.png"))
 
+            DURUM["ad"] = "net"; p.click('[data-sayfa="ses"] .cn-guc'); p.wait_for_timeout(400); cek("net")
+            bak(f".NET eksik: indirme bağlantısı ({t})", p.is_visible('[data-sayfa="ses"] .net') and ".NET 10" in p.inner_text('[data-sayfa="ses"] .cip'))
+            DURUM["ad"] = "kapali"; p.click('[data-sayfa="ses"] .cn-guc')
             p.wait_for_timeout(900); cek("kapali")
+            bak(f".NET varken bağlantı yok ({t})", not p.is_visible('[data-sayfa="ses"] .net'))
             bak(f"kapalı ({t})", p.get_attribute('[data-sayfa="ses"] .cn', "data-an") == "kapali")
             # Conch açılınca (gonder→ciz) yoklama başlar: güç düğmesiyle aç
             DURUM["ad"] = "bagliyor"; p.click('[data-sayfa="ses"] .cn-guc'); p.wait_for_timeout(700)
