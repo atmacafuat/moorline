@@ -1075,6 +1075,27 @@ fn guncelleme_kur(app: &AppHandle) {
     }
 }
 
+/// Panik günlük satırı: yer + ileti, tek satır. Kullanıcı metni taşıyabilen kuyruk (dilimlenen metin, hata içindeki "…") kesilir.
+fn panik_satiri(yer: &str, ileti: &str) -> String {
+    let son = [" of `", "slicing `", "\""].iter().filter_map(|k| ileti.find(k)).min().unwrap_or(ileti.len());
+    let ileti: String = ileti[..son].chars().map(|c| if c.is_control() { ' ' } else { c }).take(200).collect();
+    format!("panik {yer}: {}", ileti.trim())
+}
+
+/// Çökme iz bıraksın. kayit() değil: onun kilidi panikleyen iş parçacığında olabilir.
+fn panik_kaydi() {
+    let onceki = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |p| {
+        use std::io::Write;
+        let yer = p.location().map_or_else(String::new, |l| format!("{}:{}", l.file(), l.line()));
+        let s = panik_satiri(&yer, p.payload_as_str().unwrap_or("?"));
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(kabuk::VERI.join("sunucu.log")) {
+            let _ = write!(f, "{} {s}\r\n", chrono::Local::now().format("%d.%m %H:%M:%S"));
+        }
+        onceki(p);
+    }));
+}
+
 #[cfg(test)]
 mod dene {
     use super::*;
@@ -1092,6 +1113,19 @@ mod dene {
     }
 
     #[test]
+    fn panik_kullanici_metni_yazmaz() {
+        let ileti = |f: fn()| {
+            let e = std::panic::catch_unwind(f).unwrap_err();
+            e.downcast_ref::<String>().cloned().unwrap_or_default()
+        };
+        let a = panik_satiri("a.rs:1", &ileti(|| { let _ = &std::hint::black_box("ğizli metin")[1..]; }));
+        assert!(a.starts_with("panik a.rs:1: ") && a.contains("char boundary") && !a.contains("izli"), "{a}");
+        let b = panik_satiri("b.rs:2", &ileti(|| { Err::<(), _>("gizli".to_string()).unwrap() }));
+        assert!(b.contains("Result::unwrap()") && !b.contains("gizli"), "{b}");
+        assert_eq!(panik_satiri("c.rs:3", "iki\r\nsatır"), "panik c.rs:3: iki  satır");
+    }
+
+    #[test]
     fn gecici_yol() {
         let t = std::env::temp_dir();
         assert!(icinde(&t.join("yok-boyle-klasor"), &t.canonicalize().unwrap()) || t.to_string_lossy().contains('~'));
@@ -1102,6 +1136,7 @@ mod dene {
 }
 
 fn main() {
+    panik_kaydi();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "--wake-gonder") {
         let (cihaz, yollar) = if args.get(1).is_some_and(|a| a == "--cihaz") {
