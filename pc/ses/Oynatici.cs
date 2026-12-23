@@ -129,9 +129,9 @@ sealed class Oynatici
             DesiredRenderDeviceAudioProcessing = Windows.Media.AudioProcessing.Raw,
         };
         var g = await AudioGraph.CreateAsync(ayar);
-        if (g.Status != AudioGraphCreationStatus.Success) { Hata = "AudioGraph: " + g.Status; return false; }
+        if (g.Status != AudioGraphCreationStatus.Success) { Hata = "cikis: " + g.Status; return false; }
         var cikis = await g.Graph.CreateDeviceOutputNodeAsync();
-        if (cikis.Status != AudioDeviceNodeCreationStatus.Success) { g.Graph.Dispose(); Hata = "çıkış: " + cikis.Status; return false; }
+        if (cikis.Status != AudioDeviceNodeCreationStatus.Success) { g.Graph.Dispose(); Hata = "cikis: " + cikis.Status; return false; }
         var enc = AudioEncodingProperties.CreatePcm(SR, 2, 32);
         enc.Subtype = MediaEncodingSubtypes.Float;
         var n = g.Graph.CreateFrameInputNode(enc);

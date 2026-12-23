@@ -161,7 +161,7 @@ try:
     except OSError:
         kapandi = True
     s.close()
-    dogru("yanlış biçim reddedildi", kapandi and bekle(lambda d: d["yayin"]["hata"] == "biçim desteklenmiyor"))
+    dogru("yanlış biçim reddedildi", kapandi and bekle(lambda d: d["yayin"]["hata"] == "bicim"))
 
     for ad, tit, hiz in (("düz", 0, 1.0), ("titreşim 0-25 ms", 0.025, 1.0), ("saat kayması +%0,1", 0, 1.001)):
         d0 = dict(SON["yayin"]); gc0 = SON["gc"]
