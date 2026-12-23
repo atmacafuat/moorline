@@ -11,11 +11,17 @@ struct BugunEkrani: View {
 
     private var bekleyenler: [Oge] { model.ogeler.filter { $0.durum == "bekliyor" } }
     private var gidenler: [Oge] { model.ogeler.filter { $0.durum == "gitti" } }
-    // İmza bitişine 2 gün ya da az kaldıysa kalan gün (yukarı yuvarlı); 0 = bitti.
-    private var imzaKalan: Int? {
-        guard let b = Sira.bitis else { return nil }
-        let g = Int((b.timeIntervalSinceNow / 86400).rounded(.up))
-        return g <= 2 ? max(g, 0) : nil
+    // İmza bitişine 2 gün ya da az kaldıysa kalan gün; 0 = bitti.
+    private var imzaKalan: Int? { Sira.imzaGun.flatMap { $0 <= 2 ? $0 : nil } }
+    // PC ile telefonun ana.alt sürümü farklıysa eski kalan taraf; sürüm bildirmeyen PC eskidir.
+    private var guncelle: String? {
+        guard bulucu.taban != nil, let pc = bulucu.pcSurum,
+              let tel = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String else { return nil }
+        if pc.isEmpty { return "PC uygulamasını güncelle" }
+        let p: [Int] = pc.split(separator: ".").prefix(2).compactMap { Int($0) }
+        let t: [Int] = tel.split(separator: ".").prefix(2).compactMap { Int($0) }
+        guard p.count == 2, t.count == 2, p != t else { return nil }
+        return p.lexicographicallyPrecedes(t) ? "PC uygulamasını güncelle" : "iPhone uygulamasını güncelle"
     }
     private var siradaki: String? { bekleyenler.last?.id }   // sıra en eskiden gider
     // Süren yükleme: arka plan oturumunda yolda, ya da gönderim sürerken sıradaki / yüklemesi başlamış öğe.
@@ -45,6 +51,12 @@ struct BugunEkrani: View {
                     ListeSatiri(simge: "arrow.triangle.2.circlepath", renk: k <= 1 ? T.tehlike : T.turuncu,
                                 baslik: k > 0 ? String(localized: "İmzayı yenile · \(k) gün") : String(localized: "İmza süresi doldu"))
                         .listRowInsets(EdgeInsets())   // kırmızı yalnız son gün
+                }
+            }
+            if let g = guncelle {
+                Section {
+                    ListeSatiri(simge: "arrow.down.circle", renk: T.turuncu, baslik: g)
+                        .listRowInsets(EdgeInsets())
                 }
             }
             if let p = depo.canli?.parti {

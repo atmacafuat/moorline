@@ -41,7 +41,7 @@ struct GozEkrani: View {
     var body: some View {
         NavigationStack(path: $yol) {
             bolumler
-                .navigationTitle(Self.adlar[bolum])
+                .navigationTitle(L(Self.adlar[bolum]))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     // İncelemeler kendi arama alanını taşır (.srch); diğer bölümlerde büyüteç.

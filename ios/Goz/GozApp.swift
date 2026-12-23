@@ -41,6 +41,18 @@ final class Temsilci: NSObject, UIApplicationDelegate {
     }
 }
 
+// Ekranın kendiliğinden kilitlenmesini durduran tek yer: isteyen varken açık kalır, biri bırakınca diğerlerininki düşmez.
+@MainActor
+enum UyanikTut {
+    private static var isteyenler: Set<String> = []
+
+    static func ayarla(_ kim: String, _ acik: Bool) {
+        if acik { isteyenler.insert(kim) } else { isteyenler.remove(kim) }
+        let tut = !isteyenler.isEmpty
+        if UIApplication.shared.isIdleTimerDisabled != tut { UIApplication.shared.isIdleTimerDisabled = tut }
+    }
+}
+
 // Ekran ve Kamera sekmelerinden açılan iki tam ekran akış. Açıkken Göz'ün ağ işleri durur (Model.akisAcik).
 enum Kapak: String, Identifiable {
     case ikinciEkran, kamera

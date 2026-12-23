@@ -52,7 +52,7 @@ struct PanoGecmisi: View {
         } else if ogeler == nil, !hata {
             ProgressView()
         } else {
-            ContentUnavailableView(hata ? "PC'ye ulaşılamadı" : "Pano boş",
+            ContentUnavailableView(L(hata ? "PC'ye ulaşılamadı" : "Pano boş"),
                                    systemImage: hata ? "wifi.exclamationmark" : "clipboard")
                 .foregroundStyle(T.gumus)
         }

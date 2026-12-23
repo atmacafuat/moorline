@@ -218,7 +218,7 @@ final class Kumanda: ObservableObject {
             let ms = { Int(Date().timeIntervalSince(t0) * 1000) }
             do {
                 let (d, y) = try await Gonderici.oturum.data(for: r)
-                guard let h = y as? HTTPURLResponse else { tani?("\(ne) · yanıt yok · \(ms()) ms"); return nil }
+                guard let h = y as? HTTPURLResponse else { tani?("\(ne) · \(L("yanıt yok")) · \(ms()) ms"); return nil }
                 let hata = ((try? JSONSerialization.jsonObject(with: d)) as? [String: Any])?["hata"] as? String
                 tani?("\(ne) · HTTP \(h.statusCode)\(h.statusCode == 200 || hata == nil ? "" : " \(hata!)") · \(ms()) ms")
                 if h.statusCode == 401, deneme == 0, ["zaman", "nonce", "imza", "tekrar"].contains(hata ?? "") { continue }
@@ -226,7 +226,7 @@ final class Kumanda: ObservableObject {
             } catch let e as URLError {
                 tani?("\(ne) · URLError \(e.code.rawValue) · \(ms()) ms")
             } catch {
-                tani?("\(ne) · hata · \(ms()) ms")
+                tani?("\(ne) · \(L("hata")) · \(ms()) ms")
             }
             return nil
         }
@@ -246,7 +246,7 @@ final class Kumanda: ObservableObject {
 
     private func geriSay(_ e: Eylem, _ sure: Int) {
         zamanlayici?.cancel()
-        kapsul = Kapsul(metin: Self.bekleyen[e.id] ?? e.ad, id: e.id, kalan: sure)
+        kapsul = Kapsul(metin: Self.bekleyen[e.id].map(L) ?? e.ad, id: e.id, kalan: sure)
         zamanlayici = Task {
             for k in stride(from: sure - 1, through: 0, by: -1) {
                 try? await Task.sleep(for: .seconds(1))

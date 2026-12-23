@@ -13,6 +13,8 @@ struct Deneme: Identifiable, Equatable {
 final class Bulucu: ObservableObject {
     @Published var taban: URL?
     @Published var ad: String?
+    // /durum "uygulama_surum": nil henüz bilinmiyor, "" alan yok (eski PC uygulaması).
+    @Published private(set) var pcSurum: String?
     @Published private(set) var servisler: [String] = []
     @Published private(set) var denemeler: [Deneme] = []
 
@@ -113,12 +115,12 @@ final class Bulucu: ObservableObject {
         denemeler = []
         for a in sirali {
             guard let u = URL(string: "https://\(a)") else { continue }
-            let (yanit, metin) = await dene(u)
+            let (yanit, metin, surum) = await dene(u)
             guard n == nesil else { return }
             var kabul = false
             if yanit, let isim = await dogrula(u, servis) {
                 guard n == nesil else { return }
-                taban = u; ad = isim; kabul = true
+                taban = u; ad = isim; pcSurum = surum; kabul = true
                 UserDefaults.standard.set(a, forKey: sonAnahtar)
                 Kasa.adres(a)
             }
@@ -132,23 +134,28 @@ final class Bulucu: ObservableObject {
     }
 
     // Herhangi bir HTTP yanıtı (401 dahil) = adres erişilebilir; sabit uyuşmazsa TLS kesilir (URLError -999 → "kimlik").
-    private func dene(_ u: URL) async -> (Bool, String) {
+    private func dene(_ u: URL) async -> (Bool, String, String?) {
         var r = Gonderici.istek("durum", u)
         r.timeoutInterval = 3
         let t0 = Date()
         var yanit = false
-        var metin = "hata"
+        var metin = L("hata")
+        var surum: String?
         do {
-            let (_, y) = try await Gonderici.oturum.data(for: r)
+            let (d, y) = try await Gonderici.oturum.data(for: r)
             let kod = (y as? HTTPURLResponse)?.statusCode ?? 0
             yanit = kod > 0
             metin = "HTTP \(kod)"
+            if kod == 200 {
+                let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
+                surum = j?["uygulama_surum"] as? String ?? ""
+            }
         } catch let e as URLError {
-            metin = e.code == .cancelled ? "TLS kimlik" : "URLError \(e.code.rawValue)"
+            metin = e.code == .cancelled ? L("TLS kimlik") : "URLError \(e.code.rawValue)"
         } catch {
-            metin = "hata"
+            metin = L("hata")
         }
-        return (yanit, "\(metin) · \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+        return (yanit, "\(metin) · \(Int(Date().timeIntervalSince(t0) * 1000)) ms", surum)
     }
 
     // Eski yol: Bonjour endpoint'ine bağlanıp karşı IPv4 adresini alır (3 sn sınır).
