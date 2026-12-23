@@ -208,6 +208,8 @@ with sync_playwright() as pw:
                 bak(f"ekran: {kod} çevrildi", m and "_" not in m and "Flux" not in m and m not in ("indiriliyor", "koptu"), m)
             CAGRI.clear(); p.click("[data-e=ac]", timeout=3000); p.wait_for_timeout(300)  # son durum: indiriliyor
             bak("ekran: ffmpeg inerken Durdur çalışır", cagrildi("ekran", "durdur"))
+            CAGRI.clear(); p.dblclick("[data-e=ac]", delay=0); p.wait_for_timeout(500)
+            bak("ekran: çift tık tek eylem", sum(c[:2] in (["ekran", "ac"], ["ekran", "durdur"], ("ekran", "ac"), ("ekran", "durdur")) for c in CAGRI) == 1, str(CAGRI))
             DURUM["ekran"].update(asama="eksik", metin="", surec=False, eksik=["Flux.exe", ".NET 10"])
             p.evaluate("Helm.git('kumanda')"); p.evaluate("Helm.git('ekran')"); p.wait_for_timeout(300)
             CAGRI.clear(); m = p.inner_text(".ek"); p.click(".eks [data-url]"); p.wait_for_timeout(200)
@@ -253,6 +255,8 @@ with sync_playwright() as pw:
             CAGRI.clear(); DURUM["kamera"].update(asama="basliyor", durum="indiriliyor", eksik=False, net_yok=False); p.wait_for_timeout(700)
             p.click(".acb", timeout=3000); p.wait_for_timeout(300)
             bak("kamera: ffmpeg inerken Durdur çalışır", cagrildi("kamera", "kapat") and not cagrildi("kamera", "ac"))
+            CAGRI.clear(); p.dblclick(".acb", delay=0); p.wait_for_timeout(500)
+            bak("kamera: çift tık tek eylem", sum(tuple(c[:2]) in (("kamera", "ac"), ("kamera", "kapat")) for c in CAGRI) == 1, str(CAGRI))
             DURUM["kamera"].update(asama="eksik", durum="", eksik=True, net_yok=True); p.wait_for_timeout(700)
             CAGRI.clear(); p.mouse.move(1, 1); p.screenshot(path=str(OUT / f"kamera-net-{t}.png")); p.click(".bekle .net"); p.wait_for_timeout(200)
             bak("kamera: .NET eksik → resmî indirme sayfası", any(c[1] == "disari" for c in CAGRI))

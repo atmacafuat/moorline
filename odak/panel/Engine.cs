@@ -398,6 +398,10 @@ public sealed unsafe class Engine
                 stdin.Flush();
             }
         }
+        catch (IOException) when (!stop && !restart && p.WaitForExit(300))
+        {
+            throw new ApplicationException(err ?? "ffmpeg kapandi");   // boru koptu cunku cozucu kapandi; telefon yerinde (Why: "hata")
+        }
         finally
         {
             runKey = null;

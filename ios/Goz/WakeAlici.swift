@@ -11,7 +11,13 @@ import UniformTypeIdentifiers
 final class WakeAlici {
     static let ortak = WakeAlici()
     private var mesgul = false
-    private var siraTakildi = false   // son denemede sıradan hiçbir şey gitmedi
+    private var siraTakildi = false   // son denemede sıradan hiçbir şey gitmedi (uygulama yeniden öne gelince unutulur)
+
+    private init() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { WakeAlici.ortak.siraTakildi = false }
+        }
+    }
 
     static var klasor: URL {
         let k = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Wake", isDirectory: true)

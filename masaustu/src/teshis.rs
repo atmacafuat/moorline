@@ -113,7 +113,7 @@ struct Kural {
     kapi: String,
     exe: String,
     uzak: String,
-    /// yerel adres, arayüz, kullanıcı ya da IPsec sınırı var: sonucu kesin söylenemez
+    /// yerel adres, uzak kapı, arayüz, kullanıcı ya da IPsec sınırı var: sonucu kesin söylenemez
     sinirli: bool,
 }
 
@@ -127,11 +127,12 @@ fn kapi_uyar(s: &str) -> bool {
 
 /// Windows kuralı: engel izinden önce gelir; hiç kural yoksa profilin varsayılanı.
 fn karar(kurallar: &[Kural], exe: &str, varsayilan_izin: bool) -> Duvar {
-    let (mut izin, mut belirsiz, mut engel) = (false, false, None);
+    let (mut izin, mut sinirli_izin, mut sinirli_engel, mut engel) = (false, false, false, None);
     for k in kurallar.iter().filter(|k| kapi_uyar(&k.kapi) && (k.exe.is_empty() || k.exe.eq_ignore_ascii_case(exe))) {
         let yerel_ag = k.uzak.is_empty() || k.uzak.split(',').any(|u| u.trim() == "*" || u.trim().eq_ignore_ascii_case("LocalSubnet"));
         if k.sinirli || !yerel_ag {
-            belirsiz = true;
+            // sınırlı izin kesin bir izni bozmaz; sınırlı engel bozabilir
+            if k.izin { sinirli_izin = true } else { sinirli_engel = true }
         } else if k.izin {
             izin = true;
         } else {
@@ -140,8 +141,9 @@ fn karar(kurallar: &[Kural], exe: &str, varsayilan_izin: bool) -> Duvar {
     }
     match engel {
         Some(bizim) => Duvar::Engelli { bizim },
-        None if belirsiz => Duvar::Belirsiz,
+        None if sinirli_engel => Duvar::Belirsiz,
         None if izin || varsayilan_izin => Duvar::Acik,
+        None if sinirli_izin => Duvar::Belirsiz,
         None => Duvar::IzinYok,
     }
 }
@@ -182,6 +184,7 @@ unsafe fn duvar_oku(profil: i32) -> Sonuc<Duvar> {
             if kullanici == Some(false) {
                 continue; // başka hesabın kuralı (ör. korumalı alan kullanıcıları)
             }
+            let uzak_kapi = if protokol == 6 { k.RemotePorts()?.to_string() } else { String::new() };
             let (yerel, tip) = (k.LocalAddresses()?.to_string(), k.InterfaceTypes()?.to_string());
             l.push(Kural {
                 izin: k.Action()? == NET_FW_ACTION_ALLOW,
@@ -189,6 +192,7 @@ unsafe fn duvar_oku(profil: i32) -> Sonuc<Duvar> {
                 exe: ac_ortam(&k.ApplicationName()?.to_string()),
                 uzak: k.RemoteAddresses()?.to_string(),
                 sinirli: !(yerel.is_empty() || yerel == "*")
+                    || !(uzak_kapi.is_empty() || uzak_kapi == "*")
                     || !(tip.is_empty() || tip.eq_ignore_ascii_case("All"))
                     || !k.Interfaces()?.is_empty()
                     || k.SecureFlags()? != 0
@@ -375,7 +379,8 @@ mod dene {
         assert_eq!(karar(&[k(true, "8788", "", "*")], EXE, false), Duvar::IzinYok);
         // yalnız bir adrese ya da sınırlı kural: kesin değil, "açık" denmez
         assert_eq!(karar(&[k(true, "8787", "", "10.0.0.5/255.255.255.255")], EXE, false), Duvar::Belirsiz);
-        assert_eq!(karar(&[izin, Kural { sinirli: true, ..engel }], EXE, false), Duvar::Belirsiz);
+        assert_eq!(karar(&[izin.clone(), Kural { sinirli: true, ..engel }], EXE, false), Duvar::Belirsiz);
+        assert_eq!(karar(&[izin.clone(), Kural { sinirli: true, ..izin }], EXE, false), Duvar::Acik); // sınırlı ek izin, kesin izni bozmaz
     }
 
     #[test]

@@ -79,7 +79,7 @@
       b._bas = true; b.setAttribute('aria-busy', 'true');
       try { ciz(await (acikMi(D) ? api().kapat() : api().ac())); } finally { b._bas = false; ciz(D); }
     };
-    $('.acb').onclick = e => bas(e.currentTarget);
+    $('.acb').onclick = e => { if (e.detail < 2) bas(e.currentTarget); };  // çift tıkın ikincisi yeni başlayanı durdurmasın
     Helm.seg($('.mod'), v => gonder({ komut: 'baglanti', mode: v }));
     for (const [s, k] of [['.ip input', 'ip'], ['.kod input', 'code']]) {
       const i = $(s);

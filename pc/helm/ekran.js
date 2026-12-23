@@ -274,7 +274,7 @@
       don();
     });
 
-    $('[data-e=ac]').addEventListener('click', () => eylem('ac'));
+    $('[data-e=ac]').addEventListener('click', e => { if (e.detail < 2) eylem('ac'); });  // çift tıkın ikincisi yeni başlayanı durdurmasın
     $('[data-e=ayir]').addEventListener('click', () => eylem('ayir'));
     const r = $('.hiz input');
     r.addEventListener('input', mbYaz);

@@ -137,6 +137,11 @@ pub(crate) fn ekle(h: Ham) -> bool {
     h.metin.is_some_and(|m| koy(m, "", ""))
 }
 
+/// Satır sonu farkı sayılmaz: telefonun \n'i PC'de yapıştırılıp yeniden kopyalanınca \r\n olur, metin yine telefonundur.
+fn ayni(a: &str, b: &str) -> bool {
+    a.chars().filter(|c| *c != '\r').eq(b.chars().filter(|c| *c != '\r'))
+}
+
 /// Aynı kaynağın aynı metni başa geçer. Telefonun metni PC'de yeniden kopyalanınca (Pano sayfası) telefonun kalır, PC'nin olmaz.
 fn koy(metin: String, kaynak: &str, cihaz: &str) -> bool {
     if metin.trim().is_empty() || metin.len() > UZUN {
@@ -144,8 +149,8 @@ fn koy(metin: String, kaynak: &str, cihaz: &str) -> bool {
     }
     let mut g = GECMIS.lock().unwrap();
     let (mut kaynak, mut cihaz) = (kaynak.to_string(), cihaz.to_string());
-    let i = g.1.iter().position(|o| o.metin == metin && o.kaynak == kaynak);
-    let i = i.or_else(|| g.1.iter().position(|o| o.metin == metin && kaynak.is_empty()));
+    let i = g.1.iter().position(|o| ayni(&o.metin, &metin) && o.kaynak == kaynak);
+    let i = i.or_else(|| g.1.iter().position(|o| ayni(&o.metin, &metin) && kaynak.is_empty()));
     if let Some(eski) = i.and_then(|i| g.1.remove(i)).filter(|_| kaynak.is_empty()) {
         (kaynak, cihaz) = (eski.kaynak, eski.cihaz);
     }
@@ -159,7 +164,7 @@ fn koy(metin: String, kaynak: &str, cihaz: &str) -> bool {
 /// Metin yalnız bir telefondan geldiyse o cihazın kimliği; PC'de de kopyalandıysa ya da listede yoksa "".
 pub(crate) fn sahibi(m: &str) -> String {
     let g = GECMIS.lock().unwrap();
-    let mut l = g.1.iter().filter(|o| o.metin == m);
+    let mut l = g.1.iter().filter(|o| ayni(&o.metin, m));
     let ilk = l.next().map_or("", |o| &o.kaynak);
     if l.any(|o| o.kaynak.is_empty()) { String::new() } else { ilk.into() }
 }
@@ -254,6 +259,9 @@ mod test {
             assert_eq!(sahibi("tel-a"), "a");
             assert!(kopya(false, None, "tel-a")); // Pano sayfasından geri kopya: dinleyiciden PC kopyası gibi gelir
         }
+        // Not Defteri'ne yapıştırılıp yeniden kopyalanan çok satırlı metin \r\n ile gelir: yine telefonun
+        assert!(koy("bir\niki".into(), "a", "A") && kopya(false, None, "bir\r\niki"));
+        assert!(!var(Some("b"), "bir\r\niki") && sahibi("bir\niki") == "a");
         // PC'nin kendi kopyasını telefon da yollarsa PC'ninki durur, öteki telefon görmeye devam eder.
         assert!(kopya(false, None, "ortak"));
         assert!(koy("ortak".into(), "a", "A"));

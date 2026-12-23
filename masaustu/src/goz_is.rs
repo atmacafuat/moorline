@@ -19,6 +19,7 @@ pub fn agac_oldur(pid: u32) {
 }
 pub fn komut(cmd: &mut Command, input: Option<String>, sn: u64) -> Result<Output, String> {
     kontrol()?;
+    kapanis()?;
     let mut p = cmd
         .creation_flags(0x0800_0000)
         .stdin(if input.is_some() {
@@ -61,7 +62,11 @@ pub fn komut(cmd: &mut Command, input: Option<String>, sn: u64) -> Result<Output
         }
     };
     ALT.lock().unwrap().remove(&pid);
+    kapanis()?; // kapanışta öldürülen süreç "başarılı ama eksik" sayılmasın
     r.map_err(|e| e.to_string())
+}
+fn kapanis() -> Result<(), String> {
+    if D.lock().unwrap().dur { Err("kapanıyor".into()) } else { Ok(()) }
 }
 pub fn calistir(args: &[String], sn: u64) -> Result<Output, String> {
     let mut c = Command::new(&args[0]);
