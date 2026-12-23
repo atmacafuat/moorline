@@ -113,6 +113,9 @@ Same paths, headers (except `X-Cihaz`) and JSON bodies as `protocol-goz.md`:
 `GET /isler`, `POST /is`, `GET /ozet`, `POST /geri`, `GET /canli`, `POST /sira`, `POST /inceleme`, `POST /hata`,
 `POST /soru`, `POST /goruldu`.
 
+`GET /durum` returns `{"ad": "<PC>", "uygulama_surum": "<x.y.z>"}` (PC app version). A missing `uygulama_surum` means an
+older PC app.
+
 ### 6.2 Wake (moved from port 8791 to 8787)
 Same paths and payloads as before (`masaustu/src/wake.rs`, `protocol-goz.md` "Wake"):
 `GET /wake/durum`, `POST /wake/al`, `GET /wake/kuyruk`, `GET /wake/dosya/<id>`, `POST /wake/aldim/<id>`.

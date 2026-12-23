@@ -36,7 +36,7 @@ for r in INC:
 HATA = [{"id": "h1", "url": "https://instagram.com/reel/C9xQ", "sebep": "indirilemedi", "eylem": "Hesap gizli olabilir", "tarih": ts(5)}]
 DURUM = {"acik": True, "api": "", "duraklatildi": False, "sira": 2, "ad": "MASAUSTU", "ipler": ["192.168.1.20"], "port": 8765, "ayar": {"sekme": "bugun"},
          "islenenler": [{"id": "o1", "tur": "link", "ad": "https://instagram.com/reel/E5", "adim": "incele", "adimlar": {"indir": {"bitti": True}, "dokum": {"bitti": True}, "incele": {"bilgi": ""}}}],
-         "bekleyenler": [{"id": "o2", "tur": "link", "ad": "https://youtube.com/shorts/F6"}, {"id": "o3", "tur": "link", "ad": "https://tiktok.com/@a/video/7"}],
+         "bekleyenler": [{"id": "o2", "tur": "link", "ad": "https://youtube.com/shorts/F6"}, {"id": "o3", "tur": "link", "ad": "https://tiktok.com/@a/video/7", "tekrar": True}],
          "parti": {"id": "p1", "toplam": 6, "bitti": False, "kalan_sn": 240, "maliyet": .12, "son": None,
                    "ogeler": [{"oid": "a", "durum": "hazir", "inceleme": "r1", "ad": "x"}, {"oid": "b", "durum": "hazir", "inceleme": "r2", "ad": "x"},
                               {"oid": "c", "durum": "inceleniyor", "ad": "x"}, {"oid": "d", "durum": "geldi", "ad": "x"}]},
@@ -46,7 +46,13 @@ PROFIL = {"toplam": 42, "oruntuler": [{"ad": "Tek plan, kesme yok", "sayi": 4, "
 ISLER = {"isler": [{"id": "i1", "proje": "Keskin", "metin": "Gölge hilesini dene", "tarih": ts(30), "yapildi": False, "inceleme": "r2"}], "projeler": ["Genel", "Keskin", "Shorts fabrikası"]}
 
 
+EKLENEN = []
+
+
 def kopru(ad, metod, args):
+    if metod == "link_ekle":
+        EKLENEN.append(args[0])
+        return True
     if ad == "helm" and metod == "sayfalar":
         return {"sayfalar": ["goz", "ses", "ayarlar"], "tema": "", "ad": "Moorline", "sayfa": "goz"}
     if ad != "goz":
@@ -104,6 +110,10 @@ try:
             p.wait_for_timeout(1800)
             bak(f"başlık Göz ({t})", p.inner_text(G + ".sbas b").strip() == T("Göz"), p.inner_text(G + ".sbas b"))
             p.screenshot(path=str(OUT / f"goz-bugun-{t}.png"))
+            EKLENEN.clear()
+            for u in ("https://youtube.com/shorts/F6", "https://tiktok.com/@a/video/7"):  # sırada: eklenmez; hatadan sonra bekleyen: yeniden denenir
+                p.fill("#linkk", u); p.press("#linkk", "Enter"); p.wait_for_timeout(300)
+            bak(f"yalnız hata bekleyen link yeniden eklenir ({t})", EKLENEN == ["https://tiktok.com/@a/video/7"], EKLENEN)
             p.click(G + '#gseg [data-v=inc]'); p.wait_for_timeout(900)
             bak(f"başlık sekmede de Göz ({t})", p.inner_text(G + ".sbas b").strip() == T("Göz"))
             puanlar = p.evaluate(f"[...document.querySelectorAll('{G}.gc .puan3')].map(e=>e.textContent.trim())")
