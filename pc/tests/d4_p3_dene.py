@@ -3,6 +3,7 @@ MOORLINE_EXE=<mutlak hedef> python pc/tests/d4_p3_dene.py
 Gerçek AppData/HKCU, ekran, ses, sürücü, dış URL kullanılmaz.
 """
 import json
+import socket
 from pathlib import Path
 from d4_exe_destek import Exe, processes, ses_fixture
 
@@ -69,3 +70,36 @@ with Exe(fixture=child_fixture) as x:
     x.p.kill();x.p.wait(5)
     assert x.wait(lambda:not any(r['ProcessId'] in children for r in processes()),5),'Job Object alt süreci kapatmadı'
 print('D4-P3: C# JSON borusu ve ani bitişte Job Object temizliği geçti (fixture)',flush=True)
+
+
+# ffmpeg yokken Başlat: indirme sürerken "basliyor" (kilitlenme yok), bitince araç kendiliğinden ve ffmpeg yoluyla başlar; inmezse açık hata.
+# İnternete çıkılmaz: HTTPS_PROXY yerel bir dinleyicidir, bağlantıyı tutar; "indi" anı PATH'e konan boş ffmpeg.exe ile taklit edilir.
+def ffmpegsiz(x):
+    x.vekil = socket.create_server(('127.0.0.1', 0))
+    x.bin = x.tmp / 'bin'
+    x.bin.mkdir()
+    fx = str(ses_fixture(x.tmp))
+    x.env.update(FLUX_EXE=fx, ODAK_EXE=fx, D4_KOMUT_LOG=str(x.tmp / 'stdin.log'), LOCALAPPDATA=str(x.tmp / 'yerel'), NO_PROXY='', no_proxy='',
+                 HTTPS_PROXY=f'http://127.0.0.1:{x.vekil.getsockname()[1]}', PATH=x.env['PATH'] + ';' + str(x.bin))
+
+
+for ad in ('ekran', 'kamera'):
+    with Exe(fixture=ffmpegsiz) as x:
+        x.vekil.settimeout(20)
+        log = x.tmp / 'stdin.log'
+        bilgi = lambda: (lambda d: (d['asama'], d.get('metin') or d.get('durum') or d.get('hata')))(x.call(ad + '.durum'))
+        assert bilgi()[0] == 'kapali', bilgi()     # ffmpeg eksikliği Başlat'ı kapatmaz
+        x.call(ad + '.ac')
+        s, _ = x.vekil.accept()
+        assert bilgi() == ('basliyor', 'indiriliyor'), bilgi()
+        assert not log.exists()
+        s.close()                                   # indirme düştü
+        assert x.wait(lambda: bilgi() == ('hata', 'indirilemedi')), bilgi()
+        x.call(ad + '.ac')                          # yeniden Başlat → yeniden iner
+        s, _ = x.vekil.accept()
+        (x.bin / 'ffmpeg.exe').write_bytes(b'')
+        s.close()
+        assert x.wait(lambda: log.exists() and '"baglan"' in log.read_text(encoding='utf-8')), bilgi()
+        x.call(ad + ('.durdur' if ad == 'ekran' else '.kapat'))
+        x.vekil.close()
+    print(f'D4-P3: {ad} ffmpeg indirmesini bekleyip kendiliğinden başladı', flush=True)
