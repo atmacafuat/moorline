@@ -267,6 +267,8 @@
 "fotoğraf" = "photo";
 "Dosya yok" = "No files";
 "Gönderilemedi" = "Couldn't send";
+"PC'de açıldı" = "Opened on PC";
+"İzin kapalı" = "Permission off";
 "%lld dosya · " = "%lld files · ";
 "Son 5 dk" = "Last 5 min";
 "Ekran görüntüsü" = "Screenshot";

@@ -20,7 +20,7 @@
 | | |
 | --- | --- |
 | **Remote** | Touchpad and keyboard, volume, brightness, media keys, app shortcut grid, lock, sleep, restart, shut down and Wake-on-LAN. Live CPU, memory and NVIDIA GPU load on the phone. |
-| **Transfer** | Files and folders both ways: the share sheet on the iPhone, right-click or drag and drop on the PC. |
+| **Transfer** | Files and folders both ways: the share sheet on the iPhone, right-click or drag and drop on the PC. Share a web page to Transfer and it opens in the PC's browser. |
 | **Clipboard** | With sync turned on and Moorline open on the phone, copied text is shared between the two. The PC keeps its last 20 copies in memory only and skips what password managers mark as private. |
 | **Sound** | Phone audio through your PC speakers, over Bluetooth or USB. |
 | **Göz** (optional) | Share a Reel, Short or article and get a short AI review of it. Uses your own API key. |

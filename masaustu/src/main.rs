@@ -397,6 +397,7 @@ fn ana_kopru(app: &AppHandle, yol: &str, args: Value) -> Result<Value, String> {
         }
         "helm.bildirim" => Ok(telefon::bildirim_ayar(args.get(0).filter(|a| a.is_object()))),
         "goz.deneme_pano" if kabuk::deneme() => Ok(telefon::deneme_pano(args[0].as_str().map(String::from), args[1] == true)),
+        "goz.deneme_ac" if kabuk::deneme() => Ok(telefon::deneme_ac()),
         "goz.deneme_toast" if kabuk::deneme() => {
             let t = kabuk::SON_TOAST.lock().unwrap();
             Ok(json!({"sayi": t.0, "son": t.1}))

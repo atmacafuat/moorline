@@ -145,7 +145,7 @@ X-Imza:  hex( HMAC-SHA256( key, METHOD + "\n" + PATH + "\n" + X-Zaman + "\n" + X
 **Only actions the device is permitted to run are listed.** `ses` is `null` without the `ses` permission.
 
 Permissions (`izinler`), all off for a new device, toggled only on the PC (Moorline ▸ Göz ▸ Settings ▸ device):
-`ses` (volume keys) · `kilitle` (lock) · `uyku` (sleep) · `guc` (restart + shutdown + cancel) · `uygulama:<id>` (one app) · `deck` (shortcut grid: read + press) · `deck_duzen` (edit grid keys).
+`ses` (volume keys) · `kilitle` (lock) · `uyku` (sleep) · `guc` (restart + shutdown + cancel) · `uygulama:<id>` (one app) · `deck` (shortcut grid: read + press) · `deck_duzen` (edit grid keys) · `ac` (open a web link, `C-PROTOKOL.md` §6).
 With no permissions the PC tab shows an empty state: "Enable actions on the PC (Moorline ▸ Göz ▸ Settings)".
 
 **Shortcut grid (deck).** Stored in `%APPDATA%\Kumanda\deck.json` (replaces `eylemler.txt`; on first start the old file is imported once and left in place).

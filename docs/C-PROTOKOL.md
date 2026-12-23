@@ -8,7 +8,7 @@
 
 - Hepsi `https://<pc>:8787`, `Authorization: Bearer <jeton>`, **onaylı** cihaz. Onaysız → `403 {"hata":"onay"}`,
   bilinmeyen jeton → `401 {"hata":"jeton"}`.
-- `/telefon/*` uçları HMAC istemez (komut çalıştırmaz, yalnız veri). Kumanda eylemleri (§5) her zamanki gibi
+- `/telefon/*` uçları HMAC istemez (komut çalıştırmaz, yalnız veri; tek istisna §6, kendi izniyle). Kumanda eylemleri (§5) her zamanki gibi
   `X-Zaman` / `X-Nonce` / `X-Imza` ile `/kumanda/calistir`'dan gider.
 - Gövde `Content-Type: application/json`, UTF-8. Gövde sınırı: `/telefon/pano` 256 KB, diğerleri 8 KB → üstü `413`.
 - Bozuk JSON / eksik alan → `400 {"hata":"govde"}`.
@@ -124,3 +124,15 @@ GET /telefon/bildirimler/<son>
 - Niyetler uygulamayı açmaz; sonucu Siri kısa bir cümleyle söyler ("Kilitlendi", "İzin yok — PC'de aç", "PC bulunamadı").
 - PC adresi aranmaz: eşleşmedeki son çalışan adres (`Kasa.pcURL`). PC'ye 8 sn'de ulaşılamazsa "PC bulunamadı".
 - Son fotoğraf PC'ye gidemezse Wake sırasında kalır, uygulama açılınca gider.
+
+## 6. PC'de aç
+
+```
+POST /telefon/ac
+{"url": "https://..."}
+```
+- `ac` izni (varsayılan kapalı); kapalıysa `403 {"hata":"izin"}`.
+- PC adresi çözer ve yeniden yazar, varsayılan tarayıcıya yalnız bunu verir. `http`/`https` dışı, kullanıcı adı/parola
+  ya da denetim karakteri taşıyan, 2048 baytı aşan → `400 {"hata":"url"}`.
+- `200 {}` açıldı · `429 {"hata":"cok"}` cihaz başına dakikada 10 (bildirimden ayrı sayılır) · `503 {"hata":"ac"}` açılamadı.
+- Telefon: Paylaş › Aktarım, yalnız dosyasız web bağlantısında. Tek deneme; PC yoksa sıraya alınmaz.

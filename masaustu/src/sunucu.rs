@@ -32,7 +32,7 @@ use crate::kabuk::VERI;
 const SIR_SN: f64 = 120.0;
 pub const YANLIS_EN_COK: u32 = 5;
 const PENCERE_SN: f64 = 30.0;
-const IZINLER: [&str; 11] = ["ses", "kilitle", "uyku", "guc", "pano", "conch", "ekran", "deck", "deck_duzen", "caldir", "dokunmatik"];
+const IZINLER: [&str; 12] = ["ses", "kilitle", "uyku", "guc", "pano", "conch", "ekran", "deck", "deck_duzen", "caldir", "dokunmatik", "ac"];
 const EN_COK_BAGLANTI: usize = 64;
 
 fn simdi() -> f64 {

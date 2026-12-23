@@ -154,6 +154,23 @@ with Exe() as x:
         and o[0]["metin"] == "rapor.txt" and o[0]["id"] == b2["son"], b2)
     bak("son = imleç: liste boş", iste("GET", f"/telefon/bildirimler/{b2['son']}", jeton=J)[1]["ogeler"] == [])
 
+    # ---- PC'de aç (deneme kipinde açılmaz, kaydedilir) ----
+    LINK = "https://Example.org/a,b?x=1&y=2"
+    ac = lambda u: iste("POST", "/telefon/ac", {"url": u}, J)  # noqa: E731
+    bak("ac izni varsayılan kapalı: 403", ac(LINK) == (403, {"hata": "izin"}) and x.call("goz.deneme_ac")["sayi"] == 0)
+    x.call("goz.cihaz_izin", CID, "ac", True)
+    KOTU_URL = ["file:///C:/Windows/win.ini", "javascript:alert(1)", "ms-settings:privacy", r"\\sunucu\p", "//sunucu/p", "https://a:b@example.org/",
+                "https://example.org/a\nb", "https://example.org/" + "a" * 2048, "", None, 5]
+    kotu = [ac(u) for u in KOTU_URL]
+    bak("ac: http(s) dışı, UNC, parola, denetim karakteri, uzun: 400", kotu == [(400, {"hata": "url"})] * len(KOTU_URL), kotu)
+    bak("ac: reddedilen açılmadı", x.call("goz.deneme_ac")["sayi"] == 0)
+    bak("ac: geçerli 200, yeniden yazılmış adres açılır", ac(LINK) == (200, {})
+        and x.call("goz.deneme_ac") == {"sayi": 1, "son": "https://example.org/a%2Cb?x=1&y=2"}, x.call("goz.deneme_ac"))
+    kodlar = [ac("https://example.org/")[0] for _ in range(10)]
+    bak("ac: dakikada 10, fazlası 429 ve açılmaz", kodlar == [200] * 9 + [429] and x.call("goz.deneme_ac")["sayi"] == 10, kodlar)
+    x.call("goz.cihaz_izin", CID, "ac", False)
+    bak("ac izni kapatılınca hemen 403", ac(LINK) == (403, {"hata": "izin"}))
+
     # ---- Kumanda conch ----
     bak("conch izinsiz 403", kum("/kumanda/calistir", b'{"id":"conch"}') == (403, {"hata": "izin"}))
     st, kd = kum("/kumanda/durum", yontem="GET")
